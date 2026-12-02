@@ -263,7 +263,8 @@ const (
 //   - an email step makes one draft per round and waits for it: sent moves
 //     on, skipped moves on, waiting or approved holds;
 //   - a person without an email skips the email step;
-//   - a wait moves on once its days have passed since the step began;
+//   - a wait moves on once its days have passed since the step began (a
+//     step after a sent email begins the day the email went);
 //   - a LinkedIn task holds until a touch of ours with the person is
 //     logged on or after the day it began;
 //   - a switch moves to the next person in SwitchOrder and back to the
@@ -496,8 +497,13 @@ func (a *advancer) email(i int, step *Step, cur PersonView, left bool) bool {
 	if mine != nil {
 		switch mine.Status {
 		case DraftSent:
+			// The next step counts from the day the email went, not the
+			// day this run noticed it.
 			a.st.LastSentAt = dayKey(mine.SentAt)
 			a.next(i, "")
+			if a.st.LastSentAt != "" {
+				a.st.StepSince = a.st.LastSentAt
+			}
 			return true
 		case DraftSkipped:
 			a.next(i, "the owner skipped the draft")

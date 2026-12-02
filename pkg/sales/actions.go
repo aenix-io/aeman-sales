@@ -15,15 +15,17 @@ import (
 
 // The action groups, most urgent first.
 const (
-	ActionPush    = "push"         // hand the company over to Pipedrive
-	ActionWrite   = "write"        // a reason to write an offer
-	ActionConnect = "connect"      // send the connection request
-	ActionInvite  = "invite_guest" // invite on the podcast or into our media
-	ActionShare   = "share"        // share the piece made for them
-	ActionPing    = "ping"         // they went quiet
-	ActionEngage  = "engage"       // like or comment: warming, no public touch for a week
-	ActionNews    = "news"         // react to company news
-	ActionUpdate  = "update"       // today's research batch
+	ActionPush    = "push"          // hand the company over to Pipedrive
+	ActionApprove = "approve"       // a sequence's draft waits for approval
+	ActionTask    = "linkedin_task" // a sequence's LinkedIn step, done by hand
+	ActionWrite   = "write"         // a reason to write an offer
+	ActionConnect = "connect"       // send the connection request
+	ActionInvite  = "invite_guest"  // invite on the podcast or into our media
+	ActionShare   = "share"         // share the piece made for them
+	ActionPing    = "ping"          // they went quiet
+	ActionEngage  = "engage"        // like or comment: warming, no public touch for a week
+	ActionNews    = "news"          // react to company news
+	ActionUpdate  = "update"        // today's research batch
 )
 
 // engageAfterDays is how long a warming person goes without a public touch
@@ -47,6 +49,10 @@ type ActionItem struct {
 	// Research and People say which passes of the update group are due.
 	Research bool `json:"research,omitempty"`
 	People   bool `json:"people,omitempty"`
+	// DraftID is the draft an approve row decides; Sequence the company
+	// whose sequence a task row belongs to.
+	DraftID  string `json:"draft_id,omitempty"`
+	Sequence string `json:"sequence,omitempty"`
 }
 
 // ActionGroup is one kind of action with its rows in order.
@@ -58,6 +64,8 @@ type ActionGroup struct {
 
 var actionTitles = []struct{ kind, title string }{
 	{ActionPush, "Hand over"},
+	{ActionApprove, "Approve and send"},
+	{ActionTask, "LinkedIn tasks from sequences"},
 	{ActionWrite, "Write"},
 	{ActionConnect, "Connect"},
 	{ActionInvite, "Invite as a guest"},
@@ -106,6 +114,8 @@ func BuildActions(v View, now time.Time) []ActionGroup {
 		b.people[p.ID] = p
 	}
 	b.push()
+	b.approve()
+	b.tasks()
 	b.write()
 	b.connect()
 	b.invite()
@@ -168,6 +178,45 @@ func (b *actionBuilder) push() {
 			}
 		}
 		b.add(ActionPush, "c:"+c.ID, companyItem(c, "", "A commercial answer from "+strings.Join(who, ", ")))
+	}
+}
+
+// approve: the sequences' drafts waiting for the owner, oldest first.
+func (b *actionBuilder) approve() {
+	drafts := append([]Draft(nil), b.v.Drafts...)
+	sort.SliceStable(drafts, func(i, j int) bool { return drafts[i].ID < drafts[j].ID })
+	for _, d := range drafts {
+		p, ok := b.people[d.PersonID]
+		if d.Status != DraftWaiting || !ok {
+			continue
+		}
+		reasons := []string{"“" + d.Subject + "” to " + d.To}
+		if d.Auto {
+			reasons = append(reasons, "edited or personal: needs your approval")
+		}
+		if len(d.Missing) > 0 {
+			reasons = append(reasons, "fill in: "+strings.Join(d.Missing, ", "))
+		}
+		it := b.personItem(p, "", reasons...)
+		it.DraftID, it.Sequence, it.URL = d.ID, d.CompanyID, ""
+		b.add(ActionApprove, "p:"+p.ID, it)
+	}
+}
+
+// tasks: the sequences' LinkedIn steps, by company name.
+func (b *actionBuilder) tasks() {
+	seqs := append([]SequenceView(nil), b.v.Sequences...)
+	sort.SliceStable(seqs, func(i, j int) bool {
+		return lessName(b.companies[seqs[i].CompanyID].Name, b.companies[seqs[j].CompanyID].Name)
+	})
+	for _, s := range seqs {
+		p, ok := b.people[s.PersonID]
+		if s.Task == "" || !ok {
+			continue
+		}
+		it := b.personItem(p, s.TaskTouch, s.Task, s.PlaybookName)
+		it.Sequence = s.CompanyID
+		b.add(ActionTask, "p:"+p.ID, it)
 	}
 }
 
