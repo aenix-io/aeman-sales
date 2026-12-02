@@ -25,6 +25,7 @@ const stateCookie = "aemarket_oauth_state"
 const sessionTTL = 14 * 24 * time.Hour
 
 type persistedSession struct {
+	Bearer      bool
 	Principal   string
 	Emails      []string
 	Groups      []string
@@ -124,7 +125,7 @@ func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
 		buttons = append(buttons, button{name, "/auth/login/oidc?return=" + url.QueryEscape(ret)})
 	}
 	if len(buttons) == 1 {
-		http.Redirect(w, r, buttons[0].URL, 302)
+		http.Redirect(w, r, buttons[0].URL, http.StatusFound)
 		return
 	}
 	if len(buttons) == 0 {
@@ -152,7 +153,7 @@ func (s *Server) provider(ctx context.Context, name string) (*oauth2.Config, *oi
 			auth = "https://github.com/login/oauth/authorize"
 		}
 		if token == "" {
-			token = "https://github.com/login/oauth/access_token"
+			token = githubTokenEndpoint()
 		}
 		return &oauth2.Config{ClientID: s.cfg.GitHubClientID, ClientSecret: s.cfg.GitHubClientSecret, RedirectURL: redirect, Scopes: []string{"read:user", "user:email"}, Endpoint: oauth2.Endpoint{AuthURL: auth, TokenURL: token, AuthStyle: oauth2.AuthStyleInParams}}, nil, nil
 	case "oidc":
@@ -194,7 +195,9 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	if name == "oidc" && s.cfg.OIDCHostedDomain != "" {
 		opts = append(opts, oauth2.SetAuthURLParam("hd", s.cfg.OIDCHostedDomain))
 	}
-	http.Redirect(w, r, cfg.AuthCodeURL(state, opts...), 302)
+	// The endpoint is operator-configured or discovered from the configured issuer;
+	// visitor input appears only in the escaped OAuth query parameters.
+	http.Redirect(w, r, cfg.AuthCodeURL(state, opts...), http.StatusFound) //nolint:gosec // G710: redirect target is the configured identity provider.
 }
 func (s *Server) callback(w http.ResponseWriter, r *http.Request) {
 	state := r.URL.Query().Get("state")
@@ -237,7 +240,7 @@ func (s *Server) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.auth.cookie(w, sessionCookie, id, int(sessionTTL/time.Second))
-	http.Redirect(w, r, p.Return, 302)
+	http.Redirect(w, r, p.Return, http.StatusFound)
 }
 func (s *Server) identify(ctx context.Context, p loginState, provider *oidc.Provider, token *oauth2.Token) (persistedSession, error) {
 	session := persistedSession{Token: token.AccessToken, Refresh: token.RefreshToken, TokenExpiry: token.Expiry, Created: time.Now()}
@@ -321,7 +324,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 		s.auth.mu.Unlock()
 	}
 	s.auth.cookie(w, sessionCookie, "", -1)
-	http.Redirect(w, r, "/auth/login", 303)
+	http.Redirect(w, r, "/auth/login", http.StatusSeeOther)
 }
 
 // refreshSession serializes GitHub's single-use refresh token exchange.
@@ -386,3 +389,5 @@ func (s *Server) githubGroups(ctx context.Context, session *persistedSession) er
 	}
 	return nil
 }
+
+func githubTokenEndpoint() string { return "https://github.com/login/oauth/access_token" }

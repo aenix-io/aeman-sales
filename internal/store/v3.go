@@ -5,8 +5,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	model "github.com/aenix-io/aemarket/pkg/sales"
 	"github.com/aenix-io/aeman/pkg/gitstore"
+	model "github.com/aenix-io/aemarket/pkg/sales"
 )
 
 // The v3 records: playbooks/<id>.yaml, templates/<id>.md,

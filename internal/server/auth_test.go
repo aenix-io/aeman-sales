@@ -22,7 +22,7 @@ func TestEncryptedSessionPersistence(t *testing.T) {
 		}
 	}
 	b := newAuth(cfg)
-	if _, ok := b.session(id); !ok {
+	if restored, ok := b.session(id); !ok || restored.Principal != "github:alice" {
 		t.Fatal("session lost")
 	}
 	b.mu.Lock()

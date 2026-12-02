@@ -25,8 +25,8 @@ import (
 	"github.com/go-git/go-git/v5/storage/filesystem"
 	"gopkg.in/yaml.v3"
 
-	model "github.com/aenix-io/aemarket/pkg/sales"
 	"github.com/aenix-io/aeman/pkg/gitstore"
+	model "github.com/aenix-io/aemarket/pkg/sales"
 )
 
 // The repository layout.

@@ -28,7 +28,7 @@ func (s *Server) serveUI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := s.visitor(r); err != nil {
-		http.Redirect(w, r, "/auth/login?return="+url.QueryEscape(r.URL.RequestURI()), 302)
+		http.Redirect(w, r, "/auth/login?return="+url.QueryEscape(r.URL.RequestURI()), http.StatusFound)
 		return
 	}
 	if s.cfg.UI == nil {

@@ -32,7 +32,7 @@ func (s *Server) visitor(r *http.Request) (service.Visitor, error) {
 		return service.Visitor{}, errors.New("sign-in required")
 	}
 	session, ok := s.refreshSession(r.Context(), cookie.Value)
-	if !ok {
+	if !ok || session.Bearer {
 		return service.Visitor{}, errors.New("sign-in required")
 	}
 	g, err := s.grant(session)

@@ -27,8 +27,12 @@ func addV3(s *mcp.Server, t *tools) {
 }
 
 func (t *tools) connectors(ctx context.Context, _ *mcp.CallToolRequest, _ empty) (*mcp.CallToolResult, any, error) {
-	if _, err := t.visitor(ctx, false); err != nil {
+	v, err := t.visitor(ctx, false)
+	if err != nil {
 		return nil, nil, err
+	}
+	if !v.CanAdmin {
+		return nil, nil, errors.New("admin access required")
 	}
 	return nil, t.svc.Connectors(), nil
 }

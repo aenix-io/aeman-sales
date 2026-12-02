@@ -55,19 +55,28 @@ type Server struct {
 	svc     *service.Service
 	handler http.Handler
 	auth    *authManager
+	oauth   *oauthServer
 }
 
 // New builds the server over the service.
 func New(cfg Config, svc *service.Service) *Server {
+	admins := []string{}
+	for _, principal := range cfg.Admins {
+		if principal = strings.ToLower(strings.TrimSpace(principal)); principal != "" {
+			admins = append(admins, principal)
+		}
+	}
+	cfg.Admins = admins
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	s := &Server{cfg: cfg, svc: svc, auth: newAuth(cfg)}
+	s := &Server{cfg: cfg, svc: svc, auth: newAuth(cfg), oauth: newOAuth(cfg)}
 	mux := http.NewServeMux()
 	s.registerAuth(mux)
+	s.registerOAuth(mux)
 	s.registerAccess(mux)
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /.well-known/", http.NotFound)
@@ -135,9 +144,10 @@ func (s *Server) mcpHandler() http.Handler {
 		DisableLocalhostProtection: true,
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		v, err := s.visitor(r)
+		v, err := s.bearerVisitor(r)
 		if err != nil {
-			api.WriteProblem(w, http.StatusUnauthorized, "notAuthenticated", "not authenticated: "+err.Error())
+			w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+strings.TrimRight(s.cfg.PublicURL, "/")+`/.well-known/oauth-protected-resource/mcp"`)
+			api.WriteProblem(w, http.StatusUnauthorized, "notAuthenticated", "bearer authentication required")
 			return
 		}
 		inner.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), visitorKey{}, v)))
