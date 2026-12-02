@@ -255,7 +255,7 @@ export function SalesApp() {
   }, []);
 
   useEffect(() => {
-    document.title = "Sales · aeman";
+    document.title = "aemarket";
     const onPop = () => setRoute(parseRoute(window.location.pathname, window.location.search));
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -363,11 +363,10 @@ export function SalesApp() {
       <div className="brand">
         <a href={`${SALES_BASE}/`} className="sales-brand" onClick={(e) => { e.preventDefault(); navigate(`${SALES_BASE}/`); }}>
           <Logo className="brand-logo" />
-          <span className="sales-brand-name">Sales</span>
         </a>
       </div>
       {load.kind === "ok" && (
-        <nav className="sales-tabs" aria-label="Sales" data-fb="tabs">
+        <nav className="sales-tabs" aria-label="aemarket" data-fb="tabs">
           {TABS.filter((t) => !["access", "settings", "mailboxes"].includes(t.tab) || state?.can_admin).map((t) => {
             const href = routeHref({ view: t.tab, query: {} });
             return (
@@ -401,10 +400,10 @@ export function SalesApp() {
             title="Comment on any part of the interface (Shift+F)"
             onClick={() => setFeedbackMode(!feedbackMode)}
           >
-            {feedbackMode ? "Leave feedback mode" : "Feedback"}
+            {feedbackMode ? "Leave feedback mode" : "Feedback mode"}
           </button>
         )}
-        {state?.aeman_url && <a href={state.aeman_url} className="btn">aeman</a>}
+        {state?.aeman_url && <a href={state.aeman_url} className="sales-muted">aeman</a>}
         <form method="post" action="/auth/logout"><button className="btn" type="submit">Sign out</button></form>
       </div>
     </header>
