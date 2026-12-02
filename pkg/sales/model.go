@@ -19,13 +19,31 @@ const (
 	SegmentDream100   Segment = "dream100"
 	SegmentIntegrator Segment = "integrator"
 	SegmentFoundation Segment = "foundation"
+	SegmentCommunity  Segment = "community"
 	SegmentIndustry   Segment = "industry"
 	SegmentScience    Segment = "science"
 	SegmentOther      Segment = "other"
 )
 
-// Segments lists every segment in display order.
-var Segments = []Segment{SegmentDream100, SegmentIntegrator, SegmentFoundation, SegmentIndustry, SegmentScience, SegmentOther}
+// Segments lists every segment in display order (the map's segmented
+// control): the company-based ones first, then the person-centred ones.
+var Segments = []Segment{SegmentDream100, SegmentIntegrator, SegmentIndustry, SegmentScience, SegmentFoundation, SegmentCommunity, SegmentOther}
+
+// PersonCentred reports a segment whose people stand on their own: industry
+// leaders, scientists and teachers, foundation people and community leaders
+// are worked with one by one, their organisation is text and a filter, not a
+// structure. The map draws each of them as a node of their own.
+func (s Segment) PersonCentred() bool {
+	switch s {
+	case SegmentIndustry, SegmentScience, SegmentFoundation, SegmentCommunity:
+		return true
+	}
+	return false
+}
+
+// Deals reports a segment whose companies may be handed to Pipedrive:
+// foundations and communities are relationships, not deals.
+func (s Segment) Deals() bool { return s != SegmentFoundation && s != SegmentCommunity }
 
 // Valid reports whether s is a known segment.
 func (s Segment) Valid() bool {
@@ -87,6 +105,12 @@ type Company struct {
 	Notes    string   `yaml:"notes,omitempty" json:"notes,omitempty"`
 	ApolloID string   `yaml:"apollo_id,omitempty" json:"apollo_id,omitempty"`
 	Parked   bool     `yaml:"parked,omitempty" json:"parked,omitempty"`
+	// Employees, RevenueUSD, Industry and Country come from Apollo (or by
+	// hand); the size of the company's bubble on the map is read from them.
+	Employees  int    `yaml:"employees,omitempty" json:"employees,omitempty"`
+	RevenueUSD int64  `yaml:"revenue_usd,omitempty" json:"revenue_usd,omitempty"`
+	Industry   string `yaml:"industry,omitempty" json:"industry,omitempty"`
+	Country    string `yaml:"country,omitempty" json:"country,omitempty"`
 	// ResearchedAt is the day of the latest research pass (an agent's),
 	// PeopleCheckedAt the day of the latest manual pass over its people.
 	ResearchedAt    string         `yaml:"researched_at,omitempty" json:"researched_at,omitempty"`
@@ -115,9 +139,14 @@ type Person struct {
 	Title string `yaml:"title,omitempty" json:"title,omitempty"`
 	// CompanyID is the tracked company they work at now; Employer names an
 	// untracked current employer instead.
-	CompanyID string         `yaml:"company_id,omitempty" json:"company_id,omitempty"`
-	Employer  string         `yaml:"employer,omitempty" json:"employer,omitempty"`
-	Role      Role           `yaml:"role,omitempty" json:"role,omitempty"`
+	CompanyID string `yaml:"company_id,omitempty" json:"company_id,omitempty"`
+	Employer  string `yaml:"employer,omitempty" json:"employer,omitempty"`
+	Role      Role   `yaml:"role,omitempty" json:"role,omitempty"`
+	// Seniority is the level of the role (c_suite … entry): Apollo's, or
+	// set by hand; empty is inferred from the title on read.
+	Seniority Seniority `yaml:"seniority,omitempty" json:"seniority,omitempty"`
+	// Segment is the person's own category; empty is their company's.
+	Segment   Segment        `yaml:"segment,omitempty" json:"segment,omitempty"`
 	LinkedIn  string         `yaml:"linkedin,omitempty" json:"linkedin,omitempty"`
 	Email     string         `yaml:"email,omitempty" json:"email,omitempty"`
 	Location  string         `yaml:"location,omitempty" json:"location,omitempty"`
@@ -159,6 +188,10 @@ const (
 	TouchMediaInvite     TouchKind = "media_invite"
 	TouchMediaAccepted   TouchKind = "media_accepted"
 	TouchMediaPublished  TouchKind = "media_published"
+	// Content made for a target: we shared a piece made for them (or tagged
+	// them in it); they reacted to, commented on or reshared it.
+	TouchContentShared  TouchKind = "content_shared"
+	TouchContentEngaged TouchKind = "content_engaged"
 )
 
 // TouchKinds lists every kind in the order a person meets them.
@@ -167,6 +200,7 @@ var TouchKinds = []TouchKind{
 	TouchReacted, TouchEngaged, TouchConnectSent, TouchConnectAccepted, TouchMessage, TouchOffer,
 	TouchReplied, TouchMeeting, TouchCommercialReply,
 	TouchPodcastInvite, TouchPodcastAccepted, TouchPodcastRecorded, TouchMediaInvite, TouchMediaAccepted, TouchMediaPublished,
+	TouchContentShared, TouchContentEngaged,
 }
 
 // Valid reports whether k is a known kind.
@@ -185,7 +219,7 @@ func (k TouchKind) Ours() bool {
 	switch k {
 	case TouchCommentPost, TouchSameThread, TouchCommentCompanyPost, TouchLike, TouchEmail, TouchMet,
 		TouchConnectSent, TouchMessage, TouchOffer, TouchPodcastInvite, TouchMediaInvite,
-		TouchPodcastRecorded, TouchMediaPublished:
+		TouchPodcastRecorded, TouchMediaPublished, TouchContentShared:
 		return true
 	}
 	return false
@@ -212,7 +246,7 @@ func (k TouchKind) sent() bool {
 // public reports a touch that counts toward "ready to connect" on our side.
 func (k TouchKind) public() bool {
 	switch k {
-	case TouchCommentPost, TouchSameThread, TouchCommentCompanyPost, TouchLike, TouchEmail, TouchMet:
+	case TouchCommentPost, TouchSameThread, TouchCommentCompanyPost, TouchLike, TouchEmail, TouchMet, TouchContentShared:
 		return true
 	}
 	return false
@@ -222,7 +256,7 @@ func (k TouchKind) public() bool {
 func (k TouchKind) reaction() bool {
 	switch k {
 	case TouchReacted, TouchEngaged, TouchMet, TouchReplied,
-		TouchPodcastAccepted, TouchPodcastRecorded, TouchMediaAccepted, TouchMediaPublished:
+		TouchPodcastAccepted, TouchPodcastRecorded, TouchMediaAccepted, TouchMediaPublished, TouchContentEngaged:
 		return true
 	}
 	return false
@@ -230,14 +264,17 @@ func (k TouchKind) reaction() bool {
 
 // Touch is one interaction with a person or with a company's page.
 type Touch struct {
-	ID        string         `yaml:"-" json:"id"`
-	At        string         `yaml:"at" json:"at"`
-	Kind      TouchKind      `yaml:"kind" json:"kind"`
-	PersonID  string         `yaml:"person_id,omitempty" json:"person_id,omitempty"`
-	CompanyID string         `yaml:"company_id,omitempty" json:"company_id,omitempty"`
-	By        string         `yaml:"by,omitempty" json:"by,omitempty"`
-	URL       string         `yaml:"url,omitempty" json:"url,omitempty"`
-	Note      string         `yaml:"note,omitempty" json:"note,omitempty"`
+	ID        string    `yaml:"-" json:"id"`
+	At        string    `yaml:"at" json:"at"`
+	Kind      TouchKind `yaml:"kind" json:"kind"`
+	PersonID  string    `yaml:"person_id,omitempty" json:"person_id,omitempty"`
+	CompanyID string    `yaml:"company_id,omitempty" json:"company_id,omitempty"`
+	By        string    `yaml:"by,omitempty" json:"by,omitempty"`
+	URL       string    `yaml:"url,omitempty" json:"url,omitempty"`
+	Note      string    `yaml:"note,omitempty" json:"note,omitempty"`
+	// ContentID names the content piece a content_shared or
+	// content_engaged touch is about.
+	ContentID string         `yaml:"content_id,omitempty" json:"content_id,omitempty"`
 	Extra     map[string]any `yaml:",inline" json:"-"`
 }
 
@@ -280,9 +317,11 @@ var AppearanceFormats = []string{"talk", "podcast", "article", "webinar", "inter
 // Signal is a market signal about a company or a public appearance by one of
 // its people.
 type Signal struct {
-	ID         string         `yaml:"-" json:"id"`
-	At         string         `yaml:"at" json:"at"`
-	CompanyID  string         `yaml:"company_id" json:"company_id"`
+	ID string `yaml:"-" json:"id"`
+	At string `yaml:"at" json:"at"`
+	// CompanyID is empty for a signal about a person without a tracked
+	// company (the person-centred segments).
+	CompanyID  string         `yaml:"company_id,omitempty" json:"company_id,omitempty"`
 	PersonID   string         `yaml:"person_id,omitempty" json:"person_id,omitempty"`
 	PersonName string         `yaml:"person_name,omitempty" json:"person_name,omitempty"`
 	Category   SignalCategory `yaml:"category" json:"category"`
@@ -312,11 +351,38 @@ type Event struct {
 	Extra     map[string]any `yaml:",inline" json:"-"`
 }
 
-// PipedriveSettings names where a pushed deal lands.
+// PipedriveTarget is a pipeline and its stage.
+type PipedriveTarget struct {
+	PipelineID int64 `yaml:"pipeline_id,omitempty" json:"pipeline_id,omitempty"`
+	StageID    int64 `yaml:"stage_id,omitempty" json:"stage_id,omitempty"`
+}
+
+// PipedriveSettings names where a pushed deal lands: the target of the
+// company's segment, else the general pipeline and stage, else Pipedrive's
+// default.
 type PipedriveSettings struct {
-	PipelineID      int64  `yaml:"pipeline_id,omitempty" json:"pipeline_id,omitempty"`
-	StageID         int64  `yaml:"stage_id,omitempty" json:"stage_id,omitempty"`
-	DealTitleSuffix string `yaml:"deal_title_suffix,omitempty" json:"deal_title_suffix,omitempty"`
+	PipelineID      int64                      `yaml:"pipeline_id,omitempty" json:"pipeline_id,omitempty"`
+	StageID         int64                      `yaml:"stage_id,omitempty" json:"stage_id,omitempty"`
+	DealTitleSuffix string                     `yaml:"deal_title_suffix,omitempty" json:"deal_title_suffix,omitempty"`
+	Targets         map[string]PipedriveTarget `yaml:"targets,omitempty" json:"targets,omitempty"`
+}
+
+// Target is where a deal of a segment lands.
+func (p PipedriveSettings) Target(segment Segment) PipedriveTarget {
+	if t, ok := p.Targets[string(segment)]; ok && t.PipelineID != 0 {
+		return t
+	}
+	return PipedriveTarget{PipelineID: p.PipelineID, StageID: p.StageID}
+}
+
+// DefaultPipedriveTargets are the pipelines Dream 100 and integrators land
+// in: "Dream 100" at "Встреча назначена" (a meeting is booked), and
+// "Интеграторы" at "Демонстрация запланирована" (a demo is planned).
+func DefaultPipedriveTargets() map[string]PipedriveTarget {
+	return map[string]PipedriveTarget{
+		string(SegmentDream100):   {PipelineID: 17, StageID: 99},
+		string(SegmentIntegrator): {PipelineID: 11, StageID: 62},
+	}
 }
 
 // Settings are the module's thresholds and rules, kept in sales.yaml.
@@ -336,8 +402,11 @@ type Settings struct {
 	Pipedrive          PipedriveSettings  `yaml:"pipedrive" json:"pipedrive"`
 	// WeeklyTargets are what a week of outreach should add up to; the
 	// progress tab measures the pace against them. Zero is no target.
-	WeeklyTargets WeeklyTargets  `yaml:"weekly_targets" json:"weekly_targets"`
-	Extra         map[string]any `yaml:",inline" json:"-"`
+	WeeklyTargets WeeklyTargets `yaml:"weekly_targets" json:"weekly_targets"`
+	// PeoplePerCompany is how many people of a company the method works
+	// on; coverage is measured against it.
+	PeoplePerCompany int            `yaml:"people_per_company" json:"people_per_company"`
+	Extra            map[string]any `yaml:",inline" json:"-"`
 }
 
 // WeeklyTargets are a week's goals for the outreach.
@@ -373,8 +442,9 @@ func DefaultSettings() Settings {
 		ResearchRules:         DefaultResearchRules,
 		Currency:              "USD",
 		FX:                    map[string]float64{"EUR": 1.08, "GBP": 1.27, "CHF": 1.12},
-		Pipedrive:             PipedriveSettings{DealTitleSuffix: "Cozystack"},
+		Pipedrive:             PipedriveSettings{DealTitleSuffix: "Cozystack", Targets: DefaultPipedriveTargets()},
 		WeeklyTargets:         WeeklyTargets{Touches: 60, Connections: 5, GuestInvites: 2, Offers: 3, Meetings: 1},
+		PeoplePerCompany:      4,
 	}
 }
 
@@ -411,6 +481,12 @@ func (s Settings) Normalized() Settings {
 	if s.Pipedrive.DealTitleSuffix == "" {
 		s.Pipedrive.DealTitleSuffix = d.Pipedrive.DealTitleSuffix
 	}
+	if s.Pipedrive.Targets == nil {
+		s.Pipedrive.Targets = d.Pipedrive.Targets
+	}
+	if s.PeoplePerCompany <= 0 {
+		s.PeoplePerCompany = d.PeoplePerCompany
+	}
 	return s
 }
 
@@ -422,4 +498,77 @@ type Dataset struct {
 	Touches   []Touch
 	Signals   []Signal
 	Events    []Event
+	Content   []Content
+	Feedback  []Feedback
+}
+
+// ContentKind is what a content piece is.
+type ContentKind string
+
+// The content kinds.
+var ContentKinds = []ContentKind{"article", "post", "episode", "webinar", "video"}
+
+// ContentChannels are where a piece is published.
+var ContentChannels = []string{"habr", "blog", "linkedin", "youtube", "podcast"}
+
+// Content is a piece written or recorded for particular people or
+// companies and shared in our own posts, so that it cannot pass them by.
+type Content struct {
+	ID          string         `yaml:"-" json:"id"`
+	Title       string         `yaml:"title" json:"title"`
+	Kind        ContentKind    `yaml:"kind" json:"kind"`
+	URL         string         `yaml:"url,omitempty" json:"url,omitempty"`
+	PublishedAt string         `yaml:"published_at,omitempty" json:"published_at,omitempty"`
+	Channel     string         `yaml:"channel,omitempty" json:"channel,omitempty"`
+	PersonIDs   []string       `yaml:"person_ids,omitempty" json:"person_ids,omitempty"`
+	CompanyIDs  []string       `yaml:"company_ids,omitempty" json:"company_ids,omitempty"`
+	Notes       string         `yaml:"notes,omitempty" json:"notes,omitempty"`
+	CreatedAt   string         `yaml:"created_at,omitempty" json:"created_at,omitempty"`
+	CreatedBy   string         `yaml:"created_by,omitempty" json:"created_by,omitempty"`
+	Extra       map[string]any `yaml:",inline" json:"-"`
+}
+
+// Targets reports whether the piece was made for a person or a company.
+func (c Content) Targets(id string) bool {
+	for _, x := range c.PersonIDs {
+		if x == id {
+			return true
+		}
+	}
+	for _, x := range c.CompanyIDs {
+		if x == id {
+			return true
+		}
+	}
+	return false
+}
+
+// Feedback statuses.
+const (
+	FeedbackOpen    = "open"
+	FeedbackDone    = "done"
+	FeedbackWontfix = "wontfix"
+)
+
+// FeedbackReply is one answer in a feedback thread.
+type FeedbackReply struct {
+	By   string `yaml:"by" json:"by"`
+	At   string `yaml:"at" json:"at"`
+	Text string `yaml:"text" json:"text"`
+}
+
+// Feedback is a comment of the sales team on one element of the
+// interface: the element's data-fb id, the screen it was on, the label it
+// showed. No screenshot is taken.
+type Feedback struct {
+	ID      string          `yaml:"-" json:"id"`
+	Element string          `yaml:"element" json:"element"`
+	Route   string          `yaml:"route" json:"route"`
+	Label   string          `yaml:"label,omitempty" json:"label,omitempty"`
+	Text    string          `yaml:"text" json:"text"`
+	Author  string          `yaml:"author" json:"author"`
+	At      string          `yaml:"at" json:"at"`
+	Status  string          `yaml:"status" json:"status"`
+	Replies []FeedbackReply `yaml:"replies,omitempty" json:"replies"`
+	Extra   map[string]any  `yaml:",inline" json:"-"`
 }

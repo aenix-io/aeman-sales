@@ -143,15 +143,19 @@ func BuildProgress(d Dataset, today, segment string, weeks int) Progress {
 	return p
 }
 
-// segmentOnly keeps the companies of a segment, their current people and
-// the touches and signals about them.
+// segmentOnly keeps the companies of a segment, the current people whose
+// effective segment it is (their own, else their company's — the people of
+// the person-centred segments need no company), and the touches and signals
+// about them.
 func segmentOnly(d Dataset, segment string) Dataset {
 	if segment == "" {
 		return d
 	}
-	out := Dataset{Settings: d.Settings, Events: d.Events}
+	out := Dataset{Settings: d.Settings, Events: d.Events, Content: d.Content}
 	in := map[string]bool{}
+	seg := map[string]Segment{}
 	for _, c := range d.Companies {
+		seg[c.ID] = c.Segment
 		if string(c.Segment) == segment {
 			in[c.ID] = true
 			out.Companies = append(out.Companies, c)
@@ -159,7 +163,14 @@ func segmentOnly(d Dataset, segment string) Dataset {
 	}
 	people := map[string]bool{}
 	for _, p := range d.People {
-		if in[p.CompanyID] {
+		eff := p.Segment
+		if eff == "" {
+			eff = seg[p.CompanyID]
+		}
+		if eff == "" {
+			eff = SegmentOther
+		}
+		if string(eff) == segment {
 			people[p.ID] = true
 			out.People = append(out.People, p)
 		}
@@ -170,7 +181,7 @@ func segmentOnly(d Dataset, segment string) Dataset {
 		}
 	}
 	for _, s := range d.Signals {
-		if in[s.CompanyID] {
+		if in[s.CompanyID] || people[s.PersonID] {
 			out.Signals = append(out.Signals, s)
 		}
 	}
@@ -182,6 +193,11 @@ func segmentOnly(d Dataset, segment string) Dataset {
 func asOf(d Dataset, end time.Time) View {
 	day := end.Format("2006-01-02")
 	past := Dataset{Settings: d.Settings, People: d.People, Events: d.Events}
+	for _, c := range d.Content {
+		if k := dayKey(c.PublishedAt); k != "" && k <= day {
+			past.Content = append(past.Content, c)
+		}
+	}
 	for _, c := range d.Companies {
 		if c.Pipedrive != nil && dayKey(c.Pipedrive.PushedAt) > day {
 			c.Pipedrive = nil
