@@ -23,7 +23,7 @@ export function AccessScreen() {
   } catch (e) { setMessage(String(e)); }
  }
  if (!allowed) return <p>Admin access required.</p>;
- return <section><h1>Access</h1><p>Map GitHub logins and verified emails to users, then assign roles and administrators.</p>
+ return <section><h1>Access</h1><p>Map GitHub logins and verified emails to users, then assign roles and administrators. Built-in roles: viewer (view), editor (view and edit). Administrators have all permissions.</p>
  <label htmlFor="policy">Users, identities, roles and bindings (JSON)</label><br />
  <textarea id="policy" rows={24} cols={90} value={policy} onChange={e => setPolicy(e.target.value)} />
  <p><button onClick={() => void save()}>Save policy</button></p><p role="status">{message}</p>

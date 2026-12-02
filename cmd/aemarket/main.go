@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -17,13 +18,14 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/aenix-io/aeman/pkg/gitstore"
 	"github.com/aenix-io/aemarket/internal/pipedrive"
 	"github.com/aenix-io/aemarket/internal/secretbox"
 	"github.com/aenix-io/aemarket/internal/server"
 	"github.com/aenix-io/aemarket/internal/service"
 	"github.com/aenix-io/aemarket/internal/store"
 	"github.com/aenix-io/aemarket/web"
+
+	"github.com/aenix-io/aeman/pkg/gitstore"
 )
 
 var version = "dev"
@@ -148,7 +150,7 @@ Environment (secrets are read from the environment only):
   AEMARKET_SECRET_KEY    seals the mailboxes' tokens in the data repository (64 hex digits)
   AEMARKET_MAILREACH_KEY       MailReach API key: mailbox warm-up (optional)
   AEMARKET_MAILREACH_WORKSPACE MailReach email workspace id the mailboxes are imported into
-  AEMARKET_PUBLIC_URL          aeman's address as visitors reach it, for the mailbox sign-in's return
+  AEMARKET_PUBLIC_URL          the public aemarket HTTPS origin for callbacks and CSRF
   AEMARKET_PIPEDRIVE_WEBHOOK_USER, AEMARKET_PIPEDRIVE_WEBHOOK_PASSWORD
                             the basic auth of Pipedrive's webhooks to POST /hooks/pipedrive
 
@@ -202,6 +204,13 @@ Flags:
 	c.MailReachWorkspace = env("AEMARKET_MAILREACH_WORKSPACE")
 	c.GoogleClientID, c.GoogleClientSecret = env("AEMARKET_GOOGLE_CLIENT_ID"), env("AEMARKET_GOOGLE_CLIENT_SECRET")
 	c.SecretKey, c.PublicURL = env("AEMARKET_SECRET_KEY"), strings.TrimSpace(env("AEMARKET_PUBLIC_URL"))
+	if c.DevLogin == "" {
+		u, err := url.Parse(c.PublicURL)
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+			return c, errors.New("AEMARKET_PUBLIC_URL must be an HTTPS origin")
+		}
+		c.PublicURL = strings.TrimRight(c.PublicURL, "/")
+	}
 	c.HookUser, c.HookPassword = env("AEMARKET_PIPEDRIVE_WEBHOOK_USER"), env("AEMARKET_PIPEDRIVE_WEBHOOK_PASSWORD")
 	if c.SecretKey != "" {
 		if _, err := secretbox.New(c.SecretKey); err != nil {

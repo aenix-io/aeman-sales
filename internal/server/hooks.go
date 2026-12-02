@@ -10,8 +10,7 @@ import (
 )
 
 // pipedriveHook takes Pipedrive's deal webhooks (v2 change, or v1 updated)
-// to learn a handed-over deal's stage. Pipedrive calls the extension
-// directly, not through aeman, so the route is guarded by the webhook's
+// to learn a handed-over deal's stage. The route is guarded by the webhook's
 // HTTP basic auth (AEMARKET_PIPEDRIVE_WEBHOOK_USER and _PASSWORD) and is off
 // without them.
 func (s *Server) pipedriveHook(w http.ResponseWriter, r *http.Request) {

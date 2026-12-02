@@ -25,8 +25,9 @@ import (
 	"github.com/go-git/go-git/v5/storage/filesystem"
 	"gopkg.in/yaml.v3"
 
-	"github.com/aenix-io/aeman/pkg/gitstore"
 	model "github.com/aenix-io/aemarket/pkg/sales"
+
+	"github.com/aenix-io/aeman/pkg/gitstore"
 )
 
 // The repository layout.
@@ -114,7 +115,9 @@ type Store struct {
 	// writeMu keeps a commit and a replay or push apart: the on-disk
 	// storer rewrites the branch ref in place, and a push reading it
 	// mid-write finds it empty.
-	writeMu sync.Mutex
+	writeMu    sync.Mutex
+	policyHead plumbing.Hash
+	policyRaw  []byte
 	// lastErr is the latest sync failure, for health; nil when in step.
 	errMu   sync.Mutex
 	lastErr error

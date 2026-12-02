@@ -41,8 +41,7 @@ type Config struct {
 	Logger *slog.Logger
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
-	// PublicURL is aeman's address as visitors reach it: the mailbox
-	// sign-in returns there. Empty reads it from each request.
+	// PublicURL is the standalone HTTPS origin used for callbacks and CSRF.
 	PublicURL string
 	// HookUser and HookPassword guard POST /hooks/pipedrive (Pipedrive's
 	// webhook HTTP basic auth); without a password the route is off.
@@ -50,7 +49,7 @@ type Config struct {
 	HookPassword string
 }
 
-// Server serves the extension.
+// Server serves aemarket.
 type Server struct {
 	cfg     Config
 	svc     *service.Service
@@ -92,14 +91,8 @@ func New(cfg Config, svc *service.Service) *Server {
 		if r.Body != nil {
 			r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 		}
-		if strings.HasPrefix(r.URL.Path, "/api/") && r.Method != "GET" && r.Method != "HEAD" && r.Method != "OPTIONS" && cfg.DevLogin == "" && !s.sameOrigin(r) {
-			api.WriteProblem(w, 403, "originRefused", "origin refused")
+		if strings.HasPrefix(r.URL.Path, "/api/") && !s.guardAPI(w, r) {
 			return
-		}
-		if strings.HasPrefix(r.URL.Path, "/api/") && adminPath(r.URL.Path) {
-			if _, ok := s.admin(w, r); !ok {
-				return
-			}
 		}
 		mux.ServeHTTP(w, r)
 	})
@@ -127,9 +120,7 @@ func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// mcpHandler serves the sales tools, stateless (every request stands on
-// its own), to a caller aeman vouches for: aeman's OAuth guards
-// /mcp and forwards the identity like on any other path.
+// mcpHandler serves stateless tools to an authenticated bearer principal.
 func (s *Server) mcpHandler() http.Handler {
 	type visitorKey struct{}
 	inner := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
@@ -139,9 +130,7 @@ func (s *Server) mcpHandler() http.Handler {
 		return srv
 	}, &mcp.StreamableHTTPOptions{
 		Stateless: true,
-		// Behind aeman's proxy every request arrives with aeman's Host; the
-		// DNS-rebinding guard protects an unauthenticated local server, and
-		// nothing here answers without a signed identity.
+		// Every request is authenticated; the public host may reach a local proxy.
 		DisableLocalhostProtection: true,
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

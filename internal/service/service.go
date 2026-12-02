@@ -14,11 +14,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/aenix-io/aeman/pkg/gitstore"
 	"github.com/aenix-io/aemarket/internal/connectors"
 	"github.com/aenix-io/aemarket/internal/pipedrive"
 	"github.com/aenix-io/aemarket/internal/store"
 	model "github.com/aenix-io/aemarket/pkg/sales"
+
+	"github.com/aenix-io/aeman/pkg/gitstore"
 )
 
 // Error is a refusal the caller can act on: an HTTP status, a stable code

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
@@ -51,5 +52,25 @@ func TestOriginCheck(t *testing.T) {
 	r.Header.Set("Origin", "https://market.example")
 	if !s.sameOrigin(r) {
 		t.Fatal("same origin refused")
+	}
+}
+
+func TestLogoutRevokesSession(t *testing.T) {
+	s := New(Config{PublicURL: "https://market.test"}, nil)
+	id := s.auth.putSession(persistedSession{Principal: "github:alice", Created: time.Now()})
+	r := httptest.NewRequest("POST", "/auth/logout", nil)
+	r.Header.Set("Origin", "https://market.test")
+	r.AddCookie(&http.Cookie{Name: sessionCookie, Value: id})
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != 303 {
+		t.Fatal(w.Code)
+	}
+	if _, ok := s.auth.session(id); ok {
+		t.Fatal("logout kept session")
+	}
+	cookies := w.Result().Cookies()
+	if len(cookies) != 1 || cookies[0].MaxAge != -1 {
+		t.Fatal("logout did not clear cookie")
 	}
 }

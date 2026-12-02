@@ -14,8 +14,7 @@ function keepDist(): Plugin {
   };
 }
 
-// The UI lives at / — where aeman mounts the extension — so every
-// asset URL carries that base. During `vite dev`, /api is proxied to
+// The UI and assets live at the origin root. During `vite dev`, /api is proxied to
 // a local aemarket (`aemarket serve --dev-login <login>`).
 export default defineConfig({
   base: "/",

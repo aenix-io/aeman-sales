@@ -83,6 +83,7 @@ func (p Policy) Resolve(principal string, emails, groups, bootstrap []string) Gr
 	if g.User != "" && slices.Contains(p.Admins, g.User) {
 		g.Admin = true
 	}
+	fullAdmin := g.Admin
 	matched := append([]string(nil), groups...)
 	for _, email := range emails {
 		_, domain, ok := strings.Cut(email, "@")
@@ -123,7 +124,7 @@ func (p Policy) Resolve(principal string, emails, groups, bootstrap []string) Gr
 	if g.User == "" {
 		g.User = fallback(principal)
 	}
-	if g.Admin {
+	if fullAdmin {
 		g.View = true
 		g.Edit = true
 	}

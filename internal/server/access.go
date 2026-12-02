@@ -111,3 +111,29 @@ func adminPath(path string) bool {
 	part := strings.Split(strings.TrimPrefix(path, "/api/"), "/")[0]
 	return slices.Contains([]string{"settings", "mailboxes", "connectors", "access"}, part) || strings.HasSuffix(path, "/approve")
 }
+
+func (s *Server) guardAPI(w http.ResponseWriter, r *http.Request) bool {
+	v, err := s.visitor(r)
+	if err != nil {
+		api.WriteProblem(w, 401, "notAuthenticated", "sign-in required")
+		return false
+	}
+	if !v.CanRead {
+		api.WriteProblem(w, 403, "noAccess", "view access required")
+		return false
+	}
+	write := r.Method != "GET" && r.Method != "HEAD" && r.Method != "OPTIONS"
+	if write && s.cfg.DevLogin == "" && !s.sameOrigin(r) {
+		api.WriteProblem(w, 403, "originRefused", "origin refused")
+		return false
+	}
+	if write && !v.CanWrite {
+		api.WriteProblem(w, 403, "readOnly", "edit access required")
+		return false
+	}
+	if adminPath(r.URL.Path) && !v.CanAdmin {
+		api.WriteProblem(w, 403, "adminRequired", "admin access required")
+		return false
+	}
+	return true
+}

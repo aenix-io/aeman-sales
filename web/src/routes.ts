@@ -48,8 +48,7 @@ export const TABS: readonly { tab: Tab; label: string }[] = [
 /** today: the old landing, now a section of Actions; its address still works. */
 const LISTS = new Set<string>(["today", "map", "progress", "companies", "people", "signals", "alumni", "pipeline", "feedback", "import", "settings", "sequences", "mailboxes", "access"]);
 
-/** SALES_BASE: where the module lives — aeman mounts an extension at
- *  /x/<name>/ and the build's base is /. */
+/** SALES_BASE: all screens live at the standalone origin root. */
 export const SALES_BASE = "";
 
 /** isSalesPath: whether the page address belongs to the sales module. */

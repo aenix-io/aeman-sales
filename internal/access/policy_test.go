@@ -41,3 +41,11 @@ func TestValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCustomAdminDoesNotImplyEdit(t *testing.T) {
+	p := Policy{Users: map[string]User{"approver": {GitHub: "approver"}}, Roles: map[string]Role{"approver": {Verbs: []string{"view", "admin"}}}, Bindings: []Binding{{Role: "approver", Users: []string{"approver"}}}}
+	g := p.Resolve("github:approver", nil, nil, nil)
+	if !g.Admin || !g.View || g.Edit {
+		t.Fatalf("admin verb must not bypass separate edit requirement: %+v", g)
+	}
+}

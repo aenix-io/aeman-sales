@@ -77,6 +77,11 @@ func (a *authManager) saveLocked() error {
 func (a *authManager) putSession(s persistedSession) string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	for id, session := range a.sessions {
+		if time.Since(session.Created) >= sessionTTL {
+			delete(a.sessions, id)
+		}
+	}
 	id := randToken()
 	a.sessions[id] = s
 	if err := a.saveLocked(); err != nil {
@@ -142,6 +147,7 @@ func safeReturn(p string) string {
 	return p
 }
 func (s *Server) provider(ctx context.Context, name string) (*oauth2.Config, *oidc.Provider, error) {
+	ctx = context.WithValue(ctx, oauth2.HTTPClient, s.auth.client)
 	redirect := strings.TrimRight(s.cfg.PublicURL, "/") + "/auth/callback/" + name
 	switch name {
 	case "github":
@@ -220,7 +226,7 @@ func (s *Server) callback(w http.ResponseWriter, r *http.Request) {
 		api.WriteProblem(w, 502, "providerUnavailable", "identity provider unavailable")
 		return
 	}
-	token, err := cfg.Exchange(r.Context(), r.URL.Query().Get("code"), oauth2.VerifierOption(p.Verifier))
+	token, err := cfg.Exchange(context.WithValue(r.Context(), oauth2.HTTPClient, s.auth.client), r.URL.Query().Get("code"), oauth2.VerifierOption(p.Verifier))
 	if err != nil {
 		api.WriteProblem(w, 502, "signInFailed", "sign-in failed")
 		return
@@ -349,7 +355,7 @@ func (s *Server) refreshSession(ctx context.Context, id string) (persistedSessio
 		return persistedSession{}, false
 	}
 	old := &oauth2.Token{AccessToken: session.Token, RefreshToken: session.Refresh, Expiry: time.Now().Add(-time.Second)}
-	token, err := cfg.TokenSource(ctx, old).Token()
+	token, err := cfg.TokenSource(context.WithValue(ctx, oauth2.HTTPClient, s.auth.client), old).Token()
 	if err != nil {
 		delete(a.sessions, id)
 		_ = a.saveLocked()
@@ -384,6 +390,8 @@ func (s *Server) githubGroups(ctx context.Context, session *persistedSession) er
 			}
 			if s.githubJSON(ctx, session.Token, "/user/memberships/orgs/"+url.PathEscape(org), &membership) == nil && membership.State == "active" {
 				session.Groups = append(session.Groups, group)
+			} else if s.githubPublicMember(ctx, session.Token, org, strings.TrimPrefix(session.Principal, "github:")) {
+				session.Groups = append(session.Groups, group)
 			}
 		}
 	}
@@ -391,3 +399,21 @@ func (s *Server) githubGroups(ctx context.Context, session *persistedSession) er
 }
 
 func githubTokenEndpoint() string { return "https://github.com/login/oauth/access_token" }
+
+func (s *Server) githubPublicMember(ctx context.Context, token, org, login string) bool {
+	base := s.cfg.GitHubAPIURL
+	if base == "" {
+		base = "https://api.github.com"
+	}
+	req, err := http.NewRequestWithContext(ctx, "GET", base+"/orgs/"+url.PathEscape(org)+"/public_members/"+url.PathEscape(login), nil)
+	if err != nil {
+		return false
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := s.auth.client.Do(req)
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode == http.StatusNoContent
+}

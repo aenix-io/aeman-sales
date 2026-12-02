@@ -9,6 +9,9 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/aenix-io/aemarket/internal/access"
 
 	"github.com/aenix-io/aemarket/internal/salestest"
 )
@@ -74,5 +77,95 @@ func TestMCPRequiresBearer(t *testing.T) {
 	s.Handler().ServeHTTP(w, r)
 	if w.Code != 401 || !strings.Contains(w.Header().Get("WWW-Authenticate"), "resource_metadata") {
 		t.Fatalf("%d %v", w.Code, w.Header())
+	}
+}
+
+func TestConsentBoundToBrowserAndClientPersistence(t *testing.T) {
+	cfg := Config{DevLogin: "dev", PublicURL: "https://market.test", SessionKey: "key", SessionFile: t.TempDir() + "/sessions"}
+	s := New(cfg, salestest.New(t).Svc)
+	s.oauth.mu.Lock()
+	s.oauth.clients["client"] = oauthClient{RedirectURIs: []string{"https://client.example/callback"}}
+	err := s.oauth.saveLocked()
+	s.oauth.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored := newOAuth(cfg)
+	if len(restored.clients) != 1 {
+		t.Fatal("registry lost on restart")
+	}
+	sum := sha256.Sum256([]byte(strings.Repeat("a", 43)))
+	for _, mode := range []string{"allow", "wrong-browser", "deny", "expired"} {
+		t.Run(mode, func(t *testing.T) {
+			q := url.Values{"client_id": {"client"}, "redirect_uri": {"https://client.example/callback"}, "response_type": {"code"}, "code_challenge_method": {"S256"}, "code_challenge": {base64.RawURLEncoding.EncodeToString(sum[:])}}
+			r := httptest.NewRequest("GET", "/oauth/authorize?"+q.Encode(), nil)
+			w := httptest.NewRecorder()
+			s.Handler().ServeHTTP(w, r)
+			if w.Code != 200 || !strings.Contains(w.Body.String(), "Allow MCP access?") || w.Header().Get("Location") != "" {
+				t.Fatalf("no consent: %d", w.Code)
+			}
+			var key string
+			cookie := w.Result().Cookies()[0]
+			s.oauth.mu.Lock()
+			for k, g := range s.oauth.consent {
+				if g.Browser == cookie.Value {
+					key = k
+					if mode == "expired" {
+						g.Expires = time.Now().Add(-time.Minute)
+						s.oauth.consent[k] = g
+					}
+				}
+			}
+			s.oauth.mu.Unlock()
+			decision := "allow"
+			if mode == "deny" {
+				decision = "deny"
+			}
+			if mode == "wrong-browser" {
+				cookie.Value = "different"
+			}
+			r = httptest.NewRequest("POST", "/oauth/consent", strings.NewReader(url.Values{"request": {key}, "decision": {decision}}.Encode()))
+			r.Header.Set("Origin", cfg.PublicURL)
+			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			r.AddCookie(cookie)
+			w = httptest.NewRecorder()
+			s.Handler().ServeHTTP(w, r)
+			want := 400
+			if mode == "allow" {
+				want = 302
+			}
+			if mode == "deny" {
+				want = 403
+			}
+			if w.Code != want {
+				t.Fatalf("consent %d %s", w.Code, w.Body.String())
+			}
+		})
+	}
+}
+
+func TestBearerToolVerbs(t *testing.T) {
+	f := salestest.New(t)
+	p := access.Policy{Users: map[string]access.User{"reader": {GitHub: "reader"}, "writer": {GitHub: "writer"}}, Bindings: []access.Binding{{Role: "viewer", Users: []string{"reader"}}, {Role: "editor", Users: []string{"writer"}}}}
+	if err := f.Store.SetPolicy("root", p); err != nil {
+		t.Fatal(err)
+	}
+	s := New(Config{PublicURL: "https://market.test"}, f.Svc)
+	for _, tc := range []struct {
+		user, tool string
+		allowed    bool
+	}{{"reader", "sales_today", true}, {"reader", "sales_log_touch", false}, {"reader", "sales_connectors", false}, {"writer", "sales_today", true}} {
+		token := s.auth.putSession(persistedSession{Principal: "github:" + tc.user, Created: time.Now(), Bearer: true})
+		raw, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": tc.tool, "arguments": map[string]any{}}})
+		r := httptest.NewRequest("POST", "/mcp", strings.NewReader(string(raw)))
+		r.Header.Set("Authorization", "Bearer "+token)
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Accept", "application/json, text/event-stream")
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		failed := strings.Contains(w.Body.String(), `"isError":true`) || strings.Contains(w.Body.String(), `"error":`)
+		if w.Code != 200 || failed == tc.allowed {
+			t.Errorf("%+v: %d %s", tc, w.Code, w.Body.String())
+		}
 	}
 }
