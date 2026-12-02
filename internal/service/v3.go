@@ -739,6 +739,17 @@ func (s *Service) Plan(days int) []model.PlanItem {
 	return model.PlanWeek(s.store.Data(), s.Today(), days)
 }
 
+// RefreshMailboxes reads the warm-up scores and the mailboxes' health now.
+func (s *Service) RefreshMailboxes(ctx context.Context) error {
+	if s.V3.Exec == nil {
+		return errNoSequences
+	}
+	if err := s.V3.Exec.RefreshMailboxes(ctx); err != nil {
+		return connErr(err)
+	}
+	return nil
+}
+
 // Tick runs the executor once now.
 func (s *Service) Tick(ctx context.Context) (sequences.Result, error) {
 	if s.V3.Exec == nil {

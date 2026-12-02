@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/aenix-io/aeman-sales/internal/server"
@@ -54,5 +55,35 @@ func TestPipedriveReadOnlyFlag(t *testing.T) {
 		if got := yes(v); got != want {
 			t.Errorf("yes(%q) = %v", v, got)
 		}
+	}
+}
+
+func TestV3Configuration(t *testing.T) {
+	base := map[string]string{"AEMAN_EXTENSION_SECRET": "s", "AEMAN_SALES_REPO": "https://github.com/acme/sales"}
+	with := func(kv ...string) func(string) string {
+		m := map[string]string{}
+		for k, v := range base {
+			m[k] = v
+		}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i]] = kv[i+1]
+		}
+		return envOf(m)
+	}
+	if _, err := parseServe([]string{"--listen", "0.0.0.0:8080", "--dev-fake-connectors"}, with(), io.Discard); err == nil || !strings.Contains(err.Error(), "loopback") {
+		t.Fatalf("the fakes are refused off loopback: %v", err)
+	}
+	if _, err := parseServe([]string{"--listen", "127.0.0.1:8792", "--dev-fake-connectors"}, with(), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parseServe(nil, with("AEMAN_SALES_SECRET_KEY", "short"), io.Discard); err == nil {
+		t.Fatal("a short sealing key is refused at start")
+	}
+	if _, err := parseServe(nil, with("AEMAN_GOOGLE_CLIENT_ID", "id"), io.Discard); err == nil {
+		t.Fatal("a client id without its secret is refused")
+	}
+	c, err := parseServe(nil, with("AEMAN_APOLLO_KEY", "k", "AEMAN_SEQUENCE_INTERVAL", "30s", "AEMAN_PUBLIC_URL", "https://aeman.example.com"), io.Discard)
+	if err != nil || c.ApolloKey != "k" || c.SequenceInterval.Seconds() != 30 || c.PublicURL != "https://aeman.example.com" {
+		t.Fatalf("%+v %v", c, err)
 	}
 }
