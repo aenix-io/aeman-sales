@@ -1,0 +1,390 @@
+/* The part of aeman's styles.css the sales UI uses — the theme variables (light,
+   dark and the three palettes, keyed on data-theme / data-palette, see theme.ts),
+   the base elements, the header, buttons and fields —
+   copied so the extension looks like the board it sits in. Keep it in step with
+   aeman's web/src/styles.css. */
+
+/* ============================================================================
+   Theming: two independent axes, each a data attribute on <html> (see theme.ts).
+     data-theme   = light | dark      (light is the default / no attribute)
+     data-palette = default | vivid | marine
+   Everything colour-valued is a CSS variable so the six (theme × palette) cells
+   below repaint the app without any component change.
+
+   Palettes (neutral names on screen; the accessibility purpose is documented
+   here, not shown to the user):
+     default  the standard look.
+     vivid    red-green-friendly. Warm, saturated, high-contrast — designed and
+              verified against a deuteranopia/protanopia colour-blindness
+              simulation so no two zones collapse together on the red-green axis.
+     marine   blue-yellow-friendly. Verified the same way against a tritanopia
+              simulation.
+   The zone/stage semantics are always also carried by text (zone spines, stage
+   names, progress %), so meaning never rests on colour alone.
+
+   Specificity note: light rules are :root / :root[data-palette]; dark base is
+   :root[data-theme="dark"] and beats them; each dark+palette combo has its own
+   :root[data-theme="dark"][data-palette] rule that beats the dark base. Every
+   reachable cell therefore has one clearly-winning rule regardless of order.
+   ============================================================================ */
+
+/* ---- light + default (the base; all variables are declared here) ---- */
+:root {
+  /* Tell the UA which scheme it renders native chrome in (form-control
+     backgrounds, the date-picker popup, scrollbars, caret): without this every
+     unstyled input and native widget stays light inside the dark theme. */
+  color-scheme: light;
+  --fg: #1f2328;
+  --muted: #57606a;
+  --faint: #8c959f;
+  --line: #d0d7de;
+  --line-soft: #eaeef2;
+  --bg: #ffffff;
+  --bg-soft: #f6f8fa;
+  --accent: #0969da;
+  /* Solid accent fill that carries white text (buttons, active segments). Split
+     from --accent because dark mode needs a lighter accent for text/icons but a
+     darker one behind white labels. In light both are the same blue. */
+  --accent-emphasis: #0969da;
+  --danger: #cf222e;
+  /* Solid danger fill that carries white text (the delete-corner button on
+     hover). Split from --danger for the same reason as --accent-emphasis: dark
+     mode wants a lighter red for danger *text* but a deeper one behind white. */
+  --danger-emphasis: #cf222e;
+  --radius: 6px;
+
+  /* Glyph/label colour on a saturated (accent/danger/avatar) fill. */
+  --on-accent: #fff;
+
+  /* Semantic surfaces that must flip for dark mode. */
+  --card-border: #d6dbe1;
+  --notes-bg: #fbfcfd;
+  --bg-raised: #fff;
+  --handle-bg: #fff;
+  --avatar-fg: #24292f;
+  --amber: #b8860b;
+  --project-mark: #8b5cf6;
+  --cal-range-bg: #dbeafe;
+  --warn-bg: #fff8c5;
+  --warn-line: #eac54f;
+  --err-bg: #ffebe9;
+  --err-line: #ff8182;
+
+  /* Shadows, scrims and overlays — tuned for dark-on-light; dark mode swaps
+     them for light-on-dark equivalents. */
+  --elev-1: rgba(27, 31, 36, 0.04);
+  --elev-2: rgba(27, 31, 36, 0.18);
+  --elev-3: rgba(27, 31, 36, 0.28);
+  --handle-shadow: rgba(27, 31, 36, 0.3);
+  --placeholder-border: rgba(27, 31, 36, 0.35);
+  --scrim: rgba(27, 31, 36, 0.45);
+  --code-bg: rgba(0, 0, 0, 0.06);
+  --dragover-outline: rgba(0, 0, 0, 0.28);
+  --drag-shadow: rgba(0, 0, 0, 0.14);
+  --accent-glow: rgba(9, 105, 218, 0.35);
+  --danger-tint: rgba(207, 34, 46, 0.1);
+  --hover-overlay: rgba(27, 31, 36, 0.08);
+  --hover-overlay-soft: rgba(27, 31, 36, 0.05);
+
+  /* Zone palette (accent = spine/border, bg = area tint). */
+  --zone-red-accent: #f85149;
+  --zone-red-bg: #fdecea;
+  --zone-yellow-accent: #d4a72c;
+  --zone-yellow-bg: #fdf6df;
+  --zone-gray-accent: #8b949e;
+  --zone-gray-bg: #f3f4f6;
+  --zone-green-accent: #3fb950;
+  --zone-green-bg: #eafaef;
+
+  /* Progress-bar / stage palette, consumed from JS via stages.ts. */
+  --stage-locked: #cf222e;
+  --stage-review: #d4a72c;
+  --stage-recurrent: #58a6ff;
+  /* Refuse: the darkest bar on the board — a card its person has
+     handed back, waiting on the lead. */
+  --stage-refuse: #1f2328;
+  --stage-done: #1f883d;
+  --bar-default: #3fb950;
+}
+
+/* ---- light + vivid (red-green-friendly) ----
+   Saturated fills, green pushed toward teal, so every pair of zone areas stays
+   apart under deuter-/protanopia; spine repainted near-black for legibility. */
+:root[data-palette="vivid"] {
+  --zone-red-accent: #d55e00; /* vermillion — urgent */
+  --zone-red-bg: #ff8f5a;
+  --zone-yellow-accent: #e69f00; /* orange — unplanned */
+  --zone-yellow-bg: #ffdd5e;
+  --zone-gray-accent: #6b7785; /* neutral gray — planned */
+  --zone-gray-bg: #edeff3;
+  --zone-green-accent: #009e73; /* teal-green — nice to have */
+  --zone-green-bg: #63d3d8;
+
+  --stage-locked: #d55e00;
+  --stage-review: #e69f00;
+  --stage-recurrent: #0072b2;
+  --stage-refuse: #1f2328;
+  --stage-done: #007a59;
+  --bar-default: #009e73;
+
+  /* The project mark. Violet collapses on the red-green axis (minus its red
+     content it reads as blue), so it moves to Okabe-Ito reddish-purple. */
+  --project-mark: #cc79a7;
+}
+
+/* ---- light + marine (blue-yellow-friendly) ----
+   Verified against a tritanopia simulation. */
+:root[data-palette="marine"] {
+  --zone-red-accent: #d1453b;
+  --zone-red-bg: #ff9aa0;
+  --zone-yellow-accent: #c98a1e;
+  --zone-yellow-bg: #ffd98a;
+  --zone-gray-accent: #8b949e;
+  --zone-gray-bg: #e3e6ea;
+  --zone-green-accent: #2596b5; /* cyan */
+  --zone-green-bg: #6fcbe0;
+
+  --stage-locked: #cf222e;
+  --stage-review: #b07d1a;
+  --stage-recurrent: #1f6feb;
+  --stage-refuse: #1f2328;
+  --stage-done: #16657f;
+  --bar-default: #2596b5;
+
+  /* The project mark: under tritanopia violet drifts toward the blues, so it
+     moves to reddish-purple (red survives the missing S-cone). */
+  --project-mark: #cc79a7;
+}
+
+/* ---- dark base (dark + default) ----
+   Overrides the neutrals, surfaces, shadows and the default zone/stage palette
+   with dark-appropriate values. Dark zone fills are dark tints (light spine
+   text on top); their pairwise separation for the CVD palettes is carried by
+   both hue and lightness. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --fg: #e6edf3;
+  --muted: #9198a1;
+  --faint: #868f99;
+  --line: #30363d;
+  --line-soft: #21262d;
+  --bg: #0d1117;
+  --bg-soft: #161b22;
+  --accent: #4493f8;
+  --accent-emphasis: #1f6feb;
+  --danger: #f85149;
+  --danger-emphasis: #d5322c;
+
+  --on-accent: #fff;
+  --card-border: #30363d;
+  --notes-bg: #10151c;
+  --bg-raised: #21262d;
+  --handle-bg: #e6edf3;
+  --avatar-fg: #e6edf3;
+  --amber: #e3b341;
+  --project-mark: #a371f7;
+  --cal-range-bg: #163356;
+  --warn-bg: #2d2a10;
+  --warn-line: #7a6a1e;
+  --err-bg: #3a1a1a;
+  --err-line: #7a2a2a;
+
+  --elev-1: rgba(1, 4, 9, 0.5);
+  --elev-2: rgba(1, 4, 9, 0.6);
+  --elev-3: rgba(1, 4, 9, 0.7);
+  --handle-shadow: rgba(1, 4, 9, 0.6);
+  --placeholder-border: rgba(240, 246, 252, 0.25);
+  --scrim: rgba(1, 4, 9, 0.8);
+  --code-bg: rgba(240, 246, 252, 0.1);
+  --dragover-outline: rgba(240, 246, 252, 0.4);
+  --drag-shadow: rgba(1, 4, 9, 0.6);
+  --accent-glow: rgba(68, 147, 248, 0.4);
+  --danger-tint: rgba(248, 81, 73, 0.15);
+  --hover-overlay: rgba(240, 246, 252, 0.1);
+  --hover-overlay-soft: rgba(240, 246, 252, 0.06);
+
+  --zone-red-accent: #ff7b72;
+  --zone-red-bg: #4a2321;
+  --zone-yellow-accent: #e3b341;
+  --zone-yellow-bg: #463a17;
+  --zone-gray-accent: #7d8590;
+  --zone-gray-bg: #2b3138;
+  --zone-green-accent: #3fb950;
+  --zone-green-bg: #1a3d2a;
+
+  --stage-locked: #ff7b72;
+  --stage-review: #e3b341;
+  --stage-recurrent: #79c0ff;
+  /* Done deepens, the in-progress bar stays bright: the pair must be
+     tellable apart at a glance (enforced by theme-contrast.test.ts). */
+  /* Refuse stays the darkest bar here too, but not black: on a dark
+     track a black fill is no fill at all. */
+  --stage-refuse: #484f58;
+  --stage-done: #238636;
+  --bar-default: #3fb950;
+}
+
+/* ---- dark + vivid (red-green-friendly) ---- */
+:root[data-theme="dark"][data-palette="vivid"] {
+  --zone-red-accent: #ff8a50;
+  --zone-red-bg: #5c2410;
+  --zone-yellow-accent: #f0b429;
+  --zone-yellow-bg: #6b5510;
+  --zone-gray-accent: #8b98a6;
+  --zone-gray-bg: #242a30;
+  --zone-green-accent: #2ec4a6;
+  --zone-green-bg: #106f66;
+
+  --stage-locked: #ff8a50;
+  --stage-review: #f0b429;
+  --stage-recurrent: #58a6ff;
+  --stage-refuse: #484f58;
+  --stage-done: #0e8f77;
+  --bar-default: #2ec4a6;
+
+  /* The project mark, dark variant of the light-vivid one. */
+  --project-mark: #e592c2;
+}
+
+/* ---- dark + marine (blue-yellow-friendly) ---- */
+:root[data-theme="dark"][data-palette="marine"] {
+  --zone-red-accent: #ff9d8a;
+  --zone-red-bg: #8a3c1c;
+  --zone-yellow-accent: #e3b341;
+  --zone-yellow-bg: #6b5510;
+  --zone-gray-accent: #8b98a6;
+  --zone-gray-bg: #242a30;
+  --zone-green-accent: #56b6c2;
+  --zone-green-bg: #0e665c;
+
+  --stage-locked: #ff7b72;
+  --stage-review: #e3b341;
+  --stage-recurrent: #79c0ff;
+  --stage-refuse: #484f58;
+  --stage-done: #1d7f9c;
+  --bar-default: #56b6c2;
+
+  /* The project mark, dark variant of the light-marine one. */
+  --project-mark: #e592c2;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica,
+    Arial, sans-serif;
+  font-size: 13px;
+  color: var(--fg);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+  /* Buttons do not inherit text colour by default (UA buttontext is black);
+     inherit the themed foreground so dark mode never paints dark-on-dark. */
+  color: inherit;
+}
+
+/* Form fields follow the theme tokens; unstyled ones otherwise keep the UA
+   field look, which stays white inside the dark theme. Class rules still win
+   (element-level specificity), and in light mode this matches the UA colours. */
+input,
+textarea,
+select {
+  color: var(--fg);
+  background: var(--bg);
+}
+
+/* ---- shell ---- */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.app-header {
+  position: relative; /* the board name is centred on the bar, see .board-title */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-logo {
+  height: 20px;
+  width: auto;
+  display: block;
+}
+
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.field-inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.field input {
+  font-size: 13px;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.field input[type="number"] {
+  width: 78px;
+}
+
+.btn {
+  font-size: 13px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.btn-primary {
+  background: var(--accent-emphasis);
+  border-color: var(--accent-emphasis);
+  color: var(--on-accent);
+  font-weight: 500;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
