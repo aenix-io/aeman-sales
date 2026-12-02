@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"html/template"
 	"net"
 	"net/http"
 	"net/url"
@@ -199,8 +198,6 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; form-action 'self'; frame-ancestors 'none'")
 	_ = consentPage.Execute(w, map[string]string{"Key": key, "Redirect": redirect, "Client": id})
 }
-
-var consentPage = template.Must(template.New("consent").Parse(`<!doctype html><html><head><title>Authorize aemarket MCP</title></head><body><h1>Allow MCP access?</h1><p>This client will act with your current aemarket permissions.</p><p>Client: {{.Client}}</p><p>Redirect: {{.Redirect}}</p><form method="post" action="/oauth/consent"><input type="hidden" name="request" value="{{.Key}}"><button name="decision" value="allow">Allow</button><button name="decision" value="deny">Deny</button></form></body></html>`))
 
 func (o *oauthServer) pruneLocked() {
 	for k, v := range o.codes {

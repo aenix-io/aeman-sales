@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"html/template"
 	"net/http"
 	"net/url"
 	"os"
@@ -113,23 +112,29 @@ func (s *Server) registerAuth(mux *http.ServeMux) {
 	mux.HandleFunc("POST /auth/logout", s.logout)
 }
 
-var signInPage = template.Must(template.New("login").Parse(`<!doctype html><html><head><title>Sign in · aemarket</title></head><body><main><h1>Sign in to aemarket</h1>{{range .}}<p><a href="{{.URL}}">Continue with {{.Name}}</a></p>{{end}}</main></body></html>`))
-
 func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
-	type button struct{ Name, URL string }
+	s.renderLogin(w, r, false)
+}
+
+func (s *Server) renderLogin(w http.ResponseWriter, r *http.Request, denied bool) {
+	type button struct{ Name, URL, Mark string }
 	var buttons []button
 	ret := safeReturn(r.URL.Query().Get("return"))
 	if s.cfg.GitHubClientID != "" {
-		buttons = append(buttons, button{"GitHub", "/auth/login/github?return=" + url.QueryEscape(ret)})
+		buttons = append(buttons, button{"GitHub", "/auth/login/github?return=" + url.QueryEscape(ret), "github"})
 	}
 	if s.cfg.OIDCClientID != "" {
 		name := s.cfg.OIDCName
 		if name == "" {
 			name = "Google"
 		}
-		buttons = append(buttons, button{name, "/auth/login/oidc?return=" + url.QueryEscape(ret)})
+		mark := ""
+		if strings.TrimSuffix(s.cfg.OIDCIssuer, "/") == "https://accounts.google.com" {
+			mark = "google"
+		}
+		buttons = append(buttons, button{name, "/auth/login/oidc?return=" + url.QueryEscape(ret), mark})
 	}
-	if len(buttons) == 1 {
+	if len(buttons) == 1 && !denied {
 		http.Redirect(w, r, buttons[0].URL, http.StatusFound)
 		return
 	}
@@ -138,7 +143,13 @@ func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_ = signInPage.Execute(w, buttons)
+	if denied {
+		w.WriteHeader(http.StatusForbidden)
+	}
+	_ = signInPage.Execute(w, struct {
+		Buttons []button
+		Error   bool
+	}{buttons, denied})
 }
 func safeReturn(p string) string {
 	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.ContainsAny(p, "\\\r\n") {
@@ -237,7 +248,7 @@ func (s *Server) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.admitted(session) {
-		api.WriteProblem(w, 403, "noAccess", "no access")
+		s.renderLogin(w, r, true)
 		return
 	}
 	id := s.auth.putSession(session)
