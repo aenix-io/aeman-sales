@@ -151,6 +151,14 @@ Environment (secrets are read from the environment only):
   AEMARKET_MAILREACH_KEY       MailReach API key: mailbox warm-up (optional)
   AEMARKET_MAILREACH_WORKSPACE MailReach email workspace id the mailboxes are imported into
   AEMARKET_PUBLIC_URL          the public aemarket HTTPS origin for callbacks and CSRF
+  AEMARKET_GITHUB_CLIENT_ID, AEMARKET_GITHUB_CLIENT_SECRET
+                            sign-in with GitHub (optional)
+  AEMARKET_OIDC_ISSUER, AEMARKET_OIDC_CLIENT_ID, AEMARKET_OIDC_CLIENT_SECRET
+                            sign-in with an OpenID Connect provider, e.g. https://accounts.google.com
+  AEMARKET_OIDC_NAME           the sign-in button's label (default Google)
+  AEMARKET_OIDC_HOSTED_DOMAIN  admit only verified emails of this domain
+  AEMARKET_ADMINS              principals that are admins with any policy, e.g. github:tym83,oidc:timur@aenix.eu
+  AEMARKET_AEMAN_URL           aeman's address, for a link in the header (optional)
   AEMARKET_PIPEDRIVE_WEBHOOK_USER, AEMARKET_PIPEDRIVE_WEBHOOK_PASSWORD
                             the basic auth of Pipedrive's webhooks to POST /hooks/pipedrive
 

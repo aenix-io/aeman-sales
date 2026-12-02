@@ -79,12 +79,21 @@ func (s *Server) registerOAuth(mux *http.ServeMux) {
 	mux.HandleFunc("POST /oauth/token", s.oauthToken)
 	mux.HandleFunc("POST /oauth/consent", s.oauthConsent)
 }
-func (s *Server) oauthMetadata(w http.ResponseWriter, _ *http.Request) {
-	base := strings.TrimRight(s.cfg.PublicURL, "/")
+
+// issuer is the public origin; in a loopback dev run without one it is the
+// address the request came to, so a local MCP client gets absolute URLs.
+func (s *Server) issuer(r *http.Request) string {
+	if base := strings.TrimRight(s.cfg.PublicURL, "/"); base != "" {
+		return base
+	}
+	return "http://" + r.Host
+}
+func (s *Server) oauthMetadata(w http.ResponseWriter, r *http.Request) {
+	base := s.issuer(r)
 	writeJSON(w, 200, map[string]any{"issuer": base, "authorization_endpoint": base + "/oauth/authorize", "token_endpoint": base + "/oauth/token", "registration_endpoint": base + "/oauth/register", "response_types_supported": []string{"code"}, "grant_types_supported": []string{"authorization_code"}, "code_challenge_methods_supported": []string{"S256"}, "token_endpoint_auth_methods_supported": []string{"none"}})
 }
-func (s *Server) resourceMetadata(w http.ResponseWriter, _ *http.Request) {
-	base := strings.TrimRight(s.cfg.PublicURL, "/")
+func (s *Server) resourceMetadata(w http.ResponseWriter, r *http.Request) {
+	base := s.issuer(r)
 	writeJSON(w, 200, map[string]any{"resource": base + "/mcp", "authorization_servers": []string{base}, "bearer_methods_supported": []string{"header"}})
 }
 func loopbackRedirect(raw string) bool {
