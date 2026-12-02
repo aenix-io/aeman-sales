@@ -37,11 +37,15 @@ const (
 	touchesDir   = "touches"
 	signalsDir   = "signals"
 	eventsDir    = "events"
+	contentDir   = "content"
+	feedbackDir  = "feedback"
 )
 
-func companyPath(id string) string { return companiesDir + "/" + id + ".yaml" }
-func personPath(id string) string  { return peopleDir + "/" + id + ".yaml" }
-func eventPath(id string) string   { return eventsDir + "/" + id + ".yaml" }
+func companyPath(id string) string  { return companiesDir + "/" + id + ".yaml" }
+func personPath(id string) string   { return peopleDir + "/" + id + ".yaml" }
+func eventPath(id string) string    { return eventsDir + "/" + id + ".yaml" }
+func contentPath(id string) string  { return contentDir + "/" + id + ".yaml" }
+func feedbackPath(id string) string { return feedbackDir + "/" + id + ".yaml" }
 
 // datedPath files a dated record under its year and month, so no directory
 // grows without bound.
@@ -215,6 +219,18 @@ func load(repo *gitstore.Repo) (model.Dataset, map[string]string, error) {
 				x.ID = id
 				d.Events = append(d.Events, x)
 			}
+		case top == contentDir:
+			var x model.Content
+			if derr = yaml.Unmarshal(raw, &x); derr == nil {
+				x.ID = id
+				d.Content = append(d.Content, x)
+			}
+		case top == feedbackDir:
+			var x model.Feedback
+			if derr = yaml.Unmarshal(raw, &x); derr == nil {
+				x.ID = id
+				d.Feedback = append(d.Feedback, x)
+			}
 		}
 		if derr != nil {
 			slog.Warn("sales: skipping a file that does not decode", "path", f.Name, "err", derr)
@@ -231,6 +247,8 @@ func load(repo *gitstore.Repo) (model.Dataset, map[string]string, error) {
 	sort.Slice(d.Touches, func(i, j int) bool { return d.Touches[i].ID < d.Touches[j].ID })
 	sort.Slice(d.Signals, func(i, j int) bool { return d.Signals[i].ID < d.Signals[j].ID })
 	sort.Slice(d.Events, func(i, j int) bool { return d.Events[i].Date < d.Events[j].Date })
+	sort.Slice(d.Content, func(i, j int) bool { return d.Content[i].ID < d.Content[j].ID })
+	sort.Slice(d.Feedback, func(i, j int) bool { return d.Feedback[i].ID < d.Feedback[j].ID })
 	return d, paths, nil
 }
 
@@ -244,6 +262,8 @@ func (s *Store) Data() model.Dataset {
 	d.Touches = append([]model.Touch(nil), d.Touches...)
 	d.Signals = append([]model.Signal(nil), d.Signals...)
 	d.Events = append([]model.Event(nil), d.Events...)
+	d.Content = append([]model.Content(nil), d.Content...)
+	d.Feedback = append([]model.Feedback(nil), d.Feedback...)
 	return d
 }
 
@@ -256,16 +276,19 @@ type Change struct {
 	Touches         []model.Touch
 	Signals         []model.Signal
 	Events          []model.Event
+	Content         []model.Content
+	Feedback        []model.Feedback
 	DeleteCompanies []string
 	DeletePeople    []string
 	DeleteTouches   []string
 	DeleteSignals   []string
 	DeleteEvents    []string
+	DeleteContent   []string
 }
 
 func (c Change) empty() bool {
-	return c.Settings == nil && len(c.Companies)+len(c.People)+len(c.Touches)+len(c.Signals)+len(c.Events)+
-		len(c.DeleteCompanies)+len(c.DeletePeople)+len(c.DeleteTouches)+len(c.DeleteSignals)+len(c.DeleteEvents) == 0
+	return c.Settings == nil && len(c.Companies)+len(c.People)+len(c.Touches)+len(c.Signals)+len(c.Events)+len(c.Content)+len(c.Feedback)+
+		len(c.DeleteCompanies)+len(c.DeletePeople)+len(c.DeleteTouches)+len(c.DeleteSignals)+len(c.DeleteEvents)+len(c.DeleteContent) == 0
 }
 
 // Apply writes a change as one commit by actor and applies it to the cache.
@@ -327,6 +350,16 @@ func (s *Store) Apply(actor, summary string, c Change) error {
 			return err
 		}
 	}
+	for _, x := range c.Content {
+		if err := put(contentPath(x.ID), x); err != nil {
+			return err
+		}
+	}
+	for _, x := range c.Feedback {
+		if err := put(feedbackPath(x.ID), x); err != nil {
+			return err
+		}
+	}
 	del := func(p string) { writes = append(writes, gitstore.FileWrite{Path: p}) }
 	for _, id := range c.DeleteCompanies {
 		del(companyPath(id))
@@ -341,6 +374,9 @@ func (s *Store) Apply(actor, summary string, c Change) error {
 	}
 	for _, id := range c.DeleteEvents {
 		del(eventPath(id))
+	}
+	for _, id := range c.DeleteContent {
+		del(contentPath(id))
 	}
 	if _, err := s.repo.Commit(gitstore.Action{Name: "sales", Actor: actor, Summary: "sales: " + summary}, writes); err != nil {
 		return fmt.Errorf("sales: commit: %w", err)
@@ -364,6 +400,8 @@ func (s *Store) applyLocked(c Change, newPaths map[string]string) {
 	d.Touches = upsert(d.Touches, c.Touches, func(x model.Touch) string { return x.ID }, c.DeleteTouches)
 	d.Signals = upsert(d.Signals, c.Signals, func(x model.Signal) string { return x.ID }, c.DeleteSignals)
 	d.Events = upsert(d.Events, c.Events, func(x model.Event) string { return x.ID }, c.DeleteEvents)
+	d.Content = upsert(d.Content, c.Content, func(x model.Content) string { return x.ID }, c.DeleteContent)
+	d.Feedback = upsert(d.Feedback, c.Feedback, func(x model.Feedback) string { return x.ID }, nil)
 	for id, p := range newPaths {
 		s.paths[id] = p
 	}

@@ -88,6 +88,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	h.registerPeople(mux)
 	h.registerRecords(mux)
 	h.registerAdmin(mux)
+	h.registerV2(mux)
 	mux.HandleFunc(Prefix+"/", func(w http.ResponseWriter, r *http.Request) {
 		WriteProblem(w, http.StatusNotFound, "unknownRoute", "no such route: "+r.Method+" "+r.URL.Path)
 	})
@@ -341,4 +342,69 @@ func replyEmpty(w http.ResponseWriter, err error) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// registerV2 adds the score history, the content made for targets and the
+// feedback on the interface.
+func (h *Handler) registerV2(mux *http.ServeMux) {
+	read, write := h.read, h.write
+
+	mux.HandleFunc("GET "+Prefix+"/history", read(func(w http.ResponseWriter, r *http.Request, _ Visitor) {
+		q := r.URL.Query()
+		weeks, _ := strconv.Atoi(q.Get("weeks"))
+		hist, err := h.svc.History(q.Get("company_id"), q.Get("person_id"), weeks)
+		reply(w, http.StatusOK, hist, err)
+	}))
+
+	mux.HandleFunc("GET "+Prefix+"/content", read(func(w http.ResponseWriter, r *http.Request, _ Visitor) {
+		writeJSON(w, http.StatusOK, h.svc.ContentFor(r.URL.Query().Get("target")))
+	}))
+	mux.HandleFunc("POST "+Prefix+"/content", write(func(w http.ResponseWriter, r *http.Request, v Visitor) {
+		var in service.ContentInput
+		if decode(w, r, &in) {
+			c, err := h.svc.CreateContent(v.Login, in)
+			reply(w, http.StatusCreated, c, err)
+		}
+	}))
+	mux.HandleFunc("PATCH "+Prefix+"/content/{id}", write(func(w http.ResponseWriter, r *http.Request, v Visitor) {
+		var in service.ContentInput
+		if decode(w, r, &in) {
+			c, err := h.svc.UpdateContent(v.Login, r.PathValue("id"), in)
+			reply(w, http.StatusOK, c, err)
+		}
+	}))
+	mux.HandleFunc("DELETE "+Prefix+"/content/{id}", write(func(w http.ResponseWriter, r *http.Request, v Visitor) {
+		replyEmpty(w, h.svc.DeleteContent(v.Login, r.PathValue("id")))
+	}))
+
+	mux.HandleFunc("GET "+Prefix+"/feedback", read(func(w http.ResponseWriter, r *http.Request, _ Visitor) {
+		list, err := h.svc.FeedbackList(r.URL.Query().Get("status"))
+		reply(w, http.StatusOK, list, err)
+	}))
+	mux.HandleFunc("POST "+Prefix+"/feedback", write(func(w http.ResponseWriter, r *http.Request, v Visitor) {
+		var in service.FeedbackInput
+		if decode(w, r, &in) {
+			f, err := h.svc.CreateFeedback(v.Login, in)
+			reply(w, http.StatusCreated, f, err)
+		}
+	}))
+	mux.HandleFunc("POST "+Prefix+"/feedback/{id}/replies", write(func(w http.ResponseWriter, r *http.Request, v Visitor) {
+		var in struct {
+			Text string `json:"text"`
+		}
+		if decode(w, r, &in) {
+			f, err := h.svc.ReplyFeedback(v.Login, r.PathValue("id"), in.Text)
+			reply(w, http.StatusOK, f, err)
+		}
+	}))
+	mux.HandleFunc("PATCH "+Prefix+"/feedback/{id}", write(func(w http.ResponseWriter, r *http.Request, v Visitor) {
+		var in struct {
+			Status string `json:"status"`
+			Reply  string `json:"reply"`
+		}
+		if decode(w, r, &in) {
+			f, err := h.svc.SetFeedbackStatus(v.Login, r.PathValue("id"), in.Status, in.Reply)
+			reply(w, http.StatusOK, f, err)
+		}
+	}))
 }

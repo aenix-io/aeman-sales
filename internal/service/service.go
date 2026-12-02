@@ -126,12 +126,17 @@ type CompanyInput struct {
 	Name     *string   `json:"name,omitempty"`
 	Domain   *string   `json:"domain,omitempty"`
 	LinkedIn *string   `json:"linkedin,omitempty"`
-	Segment  *string   `json:"segment,omitempty" jsonschema:"dream100, integrator, foundation, industry, science or other"`
+	Segment  *string   `json:"segment,omitempty" jsonschema:"dream100, integrator, industry, science, foundation, community or other"`
 	Tier     *int      `json:"tier,omitempty" jsonschema:"1 (top) to 3; 0 clears"`
 	Owner    *string   `json:"owner,omitempty"`
 	Tags     *[]string `json:"tags,omitempty"`
 	Notes    *string   `json:"notes,omitempty"`
 	Parked   *bool     `json:"parked,omitempty"`
+	// The company's size and place, as Apollo has them.
+	Employees  *int    `json:"employees,omitempty" jsonschema:"head count; 0 clears"`
+	RevenueUSD *int64  `json:"revenue_usd,omitempty" jsonschema:"annual revenue in USD; 0 clears"`
+	Industry   *string `json:"industry,omitempty"`
+	Country    *string `json:"country,omitempty"`
 }
 
 func (in CompanyInput) apply(c *model.Company) error {
@@ -159,13 +164,23 @@ func (in CompanyInput) apply(c *model.Company) error {
 	if in.Parked != nil {
 		c.Parked = *in.Parked
 	}
+	if in.Employees != nil {
+		c.Employees = *in.Employees
+	}
+	if in.RevenueUSD != nil {
+		c.RevenueUSD = *in.RevenueUSD
+	}
+	set(&c.Industry, in.Industry)
+	set(&c.Country, in.Country)
 	switch {
 	case c.Name == "":
 		return invalid("a company needs a name")
 	case !c.Segment.Valid():
-		return invalid("unknown segment %q (dream100, integrator, foundation, industry, science, other)", c.Segment)
+		return invalid("unknown segment %q (dream100, integrator, industry, science, foundation, community, other)", c.Segment)
 	case c.Tier < 0 || c.Tier > 3:
 		return invalid("tier is 1 to 3, or 0 for none")
+	case c.Employees < 0 || c.RevenueUSD < 0:
+		return invalid("a head count or a revenue is not negative")
 	}
 	return nil
 }
@@ -277,6 +292,8 @@ type PersonInput struct {
 	Location  *string `json:"location,omitempty"`
 	Owner     *string `json:"owner,omitempty"`
 	Notes     *string `json:"notes,omitempty"`
+	Seniority *string `json:"seniority,omitempty" jsonschema:"c_suite, vp, head, director, manager, senior, entry; empty infers it from the title"`
+	Segment   *string `json:"segment,omitempty" jsonschema:"the person's own category (dream100, integrator, industry, science, foundation, community, other); empty is their company's"`
 }
 
 func (in PersonInput) apply(p *model.Person, d model.Dataset) error {
@@ -297,8 +314,23 @@ func (in PersonInput) apply(p *model.Person, d model.Dataset) error {
 	set(&p.Location, in.Location)
 	set(&p.Owner, in.Owner)
 	set(&p.Notes, in.Notes)
+	if in.Seniority != nil {
+		p.Seniority = model.Seniority(strings.TrimSpace(*in.Seniority))
+		if n := model.NormalizeSeniority(string(p.Seniority)); n != "" {
+			p.Seniority = n
+		}
+	}
+	if in.Segment != nil {
+		p.Segment = model.Segment(strings.TrimSpace(*in.Segment))
+	}
 	if p.Name == "" {
 		return invalid("a person needs a name")
+	}
+	if !p.Seniority.Valid() {
+		return invalid("unknown seniority %q (c_suite, vp, head, director, manager, senior, entry)", p.Seniority)
+	}
+	if p.Segment != "" && !p.Segment.Valid() {
+		return invalid("unknown segment %q", p.Segment)
 	}
 	if !p.Role.Valid() {
 		return invalid("unknown role %q", p.Role)
@@ -427,12 +459,13 @@ func (s *Service) MovePerson(actor, id string, in MoveInput) (model.Person, erro
 
 // TouchInput is one interaction to log.
 type TouchInput struct {
-	Kind      string `json:"kind" jsonschema:"comment_post, same_thread, comment_company_post, like, email, met, reacted, engaged, connect_sent, connect_accepted, message, offer, replied, meeting, commercial_reply, podcast_invite, podcast_accepted, podcast_recorded, media_invite, media_accepted, media_published"`
+	Kind      string `json:"kind" jsonschema:"comment_post, same_thread, comment_company_post, like, email, met, reacted, engaged, connect_sent, connect_accepted, message, offer, replied, meeting, commercial_reply, podcast_invite, podcast_accepted, podcast_recorded, media_invite, media_accepted, media_published, content_shared, content_engaged"`
 	PersonID  string `json:"person_id,omitempty"`
 	CompanyID string `json:"company_id,omitempty" jsonschema:"needed only for a company-page touch with no person"`
 	At        string `json:"at,omitempty" jsonschema:"YYYY-MM-DD; today when empty"`
 	URL       string `json:"url,omitempty"`
 	Note      string `json:"note,omitempty"`
+	ContentID string `json:"content_id,omitempty" jsonschema:"for content_shared and content_engaged: the content piece"`
 }
 
 // LogTouch records an interaction; the company is the person's own at the
@@ -467,6 +500,15 @@ func (s *Service) LogTouch(actor string, in TouchInput) (model.Touch, error) {
 	default:
 		return t, invalid("a touch names a person or a company")
 	}
+	if in.ContentID != "" {
+		if t.Kind != model.TouchContentShared && t.Kind != model.TouchContentEngaged {
+			return t, invalid("only content_shared and content_engaged name a content piece")
+		}
+		if _, err := s.content(d, in.ContentID); err != nil {
+			return t, err
+		}
+		t.ContentID = in.ContentID
+	}
 	return t, s.store.Apply(actor, fmt.Sprintf("%s: %s", label, t.Kind), store.Change{Touches: []model.Touch{t}})
 }
 
@@ -484,7 +526,7 @@ func (s *Service) DeleteTouch(actor, id string) error {
 
 // SignalInput is one signal to record.
 type SignalInput struct {
-	CompanyID  string `json:"company_id" jsonschema:"the company's id"`
+	CompanyID  string `json:"company_id,omitempty" jsonschema:"the company's id; may be empty for a tracked person (then their company, if any)"`
 	PersonID   string `json:"person_id,omitempty" jsonschema:"a tracked person this is about"`
 	PersonName string `json:"person_name,omitempty" jsonschema:"a key person not tracked"`
 	Category   string `json:"category" jsonschema:"news, funding, hiring, leadership, product, partnership, event, post, appearance, other"`
@@ -508,11 +550,20 @@ func (s *Service) signalFrom(d model.Dataset, actor, source string, in SignalInp
 		}
 		x.At = in.At[:10]
 	}
-	if _, err := s.company(d, x.CompanyID); err != nil {
-		return x, err
-	}
 	if x.PersonID != "" {
-		if _, err := s.person(d, x.PersonID); err != nil {
+		p, err := s.person(d, x.PersonID)
+		if err != nil {
+			return x, err
+		}
+		if x.CompanyID == "" {
+			x.CompanyID = p.CompanyID
+		}
+	}
+	if x.CompanyID == "" && x.PersonID == "" {
+		return x, invalid("a signal names a company or a tracked person")
+	}
+	if x.CompanyID != "" {
+		if _, err := s.company(d, x.CompanyID); err != nil {
 			return x, err
 		}
 	}
@@ -534,7 +585,7 @@ func (s *Service) signalFrom(d model.Dataset, actor, source string, in SignalInp
 // company, or the same title on the same day when there is no URL.
 func duplicate(have []model.Signal, x model.Signal) bool {
 	for _, h := range have {
-		if h.CompanyID != x.CompanyID {
+		if h.CompanyID != x.CompanyID || (x.CompanyID == "" && h.PersonID != x.PersonID) {
 			continue
 		}
 		if x.URL != "" && strings.EqualFold(strings.TrimRight(h.URL, "/"), strings.TrimRight(x.URL, "/")) {
@@ -784,8 +835,9 @@ func (s *Service) Push(ctx context.Context, actor, companyID string, personIDs [
 		}
 	}
 	st := d.Settings.Normalized()
+	target := st.Pipedrive.Target(cv.Segment)
 	dealID, err := s.pd.CreateDeal(ctx, pipedrive.NewDeal{Title: cv.Name + " — " + st.Pipedrive.DealTitleSuffix, OrgID: orgID, PersonID: contact,
-		PipelineID: st.Pipedrive.PipelineID, StageID: st.Pipedrive.StageID})
+		PipelineID: target.PipelineID, StageID: target.StageID})
 	if err != nil {
 		return res, pdErr(err)
 	}
