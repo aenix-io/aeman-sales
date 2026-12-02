@@ -61,12 +61,14 @@ and, on a rejected push, fetches and replays its commits onto the remote tip
 wins per file).
 
 ```
-sales.yaml                          settings: thresholds, batch size, research rules, Pipedrive targets
+sales.yaml                          settings: thresholds, batch size, research rules, Pipedrive targets, people per company
 companies/<id>.yaml                 one company
 people/<id>.yaml                    one person (current company, alumni flag, employment history)
 touches/<yyyy>/<mm>/<id>.yaml       one interaction: ours or theirs
 signals/<yyyy>/<mm>/<id>.yaml       one market signal or public appearance
 events/<id>.yaml                    one event of ours (webinar, conference, meetup)
+content/<id>.yaml                   one content piece made for particular people or companies
+feedback/<id>.yaml                  one comment of the sales team on the interface
 ```
 
 Ids are ULIDs. Files are YAML with snake_case keys; unknown keys are kept on
@@ -78,7 +80,8 @@ initialised by the server with `sales.yaml` holding the defaults.
 ### Company
 
 `name`, `domain`, `linkedin`, `segment` (`dream100`, `integrator`,
-`foundation`, `industry`, `science`, `other`), `tier` (1–3), `owner` (login), `tags`, `notes`,
+`industry`, `science`, `foundation`, `community`, `other`), `tier` (1–3), `owner` (login), `tags`, `notes`,
+`employees`, `revenue_usd`, `industry`, `country` (from Apollo or by hand),
 `apollo_id`, `parked` (taken out of the rotation without deleting), the two
 dates of the weekly pass — `researched_at` (the agent's research, with
 `research_note`) and `people_checked_at` (the manual LinkedIn pass) — and
@@ -89,8 +92,10 @@ dates of the weekly pass — `researched_at` (the agent's research, with
 `name`, `title`, `company_id` (a tracked company) or `employer` (free text when
 the current employer is not tracked), `role` in the buying centre (`champion`,
 `decision_maker`, `technical`, `influencer`, `user`, `other`), `linkedin`,
-`email`, `location`, `apollo_id`, `owner`, `notes`, `alumni`, and `history` —
-the companies they left (`company_id`, `company_name`, `title`, `until`).
+`email`, `location`, `apollo_id`, `owner`, `notes`, `alumni`, `seniority`
+(`c_suite`, `vp`, `head`, `director`, `manager`, `senior`, `entry`), their own
+`segment` (empty: their company's), and `history` — the companies they left
+(`company_id`, `company_name`, `title`, `until`).
 
 ### Touch
 
@@ -118,10 +123,13 @@ One interaction with a person (or a company page): `at` (a day), `kind`,
 | `podcast_invite` / `media_invite` — invited on our podcast or into our media | ours | — (answers a reason, like a message) | — |
 | `podcast_accepted` / `media_accepted` — they agreed | theirs | reaction | guest |
 | `podcast_recorded` / `media_published` — the episode or piece is done | both | reaction | guest |
+| `content_shared` — we shared a piece made for them, or tagged them in it (`content_id`) | ours | public touch | warming |
+| `content_engaged` — they reacted to, commented on or reshared it (`content_id`) | theirs | reaction | warming |
 
 ### Signal
 
-A market signal or a public appearance: `at`, `company_id`, `person_id` (or
+A market signal or a public appearance: `at`, `company_id` (empty for a
+person without a tracked company), `person_id` (or
 `person_name` for a key person we do not track), `category` (`news`, `funding`,
 `hiring`, `leadership`, `product`, `partnership`, `event`, `post`,
 `appearance`, `other`), `format` for appearances (`talk`, `podcast`, `article`,
@@ -173,7 +181,7 @@ furthest stage among its current people — `commercial`, then `conversation`
 (pitched or replied), `connected` (invited or connected), `warming` (warming or
 ready, or a company-page touch) — and `research` when nothing has happened yet.
 
-**Can push**: the company is not a foundation, has not been pushed, and at
+**Can push**: the company is not a foundation or a community, has not been pushed, and at
 least one of its current people is `commercial`. Otherwise the reason is given
 in words.
 
@@ -183,6 +191,171 @@ in words.
 then the due ones, oldest pass first (never first), up to `batch_size`
 (default: a fifth of the active companies, at least 20 and at most 30, so the
 whole list turns over in a working week).
+
+## v2: categories, scores, the map, Actions, feedback, content
+
+The second version follows the owner's requests of 1 December 2026. The
+server derives every number below (pure Go in `pkg/sales`, with table tests
+that spell out the edges); the UI draws them and re-decides nothing. The map's
+layout — positions from the scores, the collision pass — is presentation and
+is computed in the UI, as pure and deterministic TypeScript with its tests.
+
+### Categories
+
+Segments: `dream100`, `integrator`, `industry`, `science`, `foundation`,
+`community`, `other`, in that display order. A person's **effective segment**
+(`category` on the wire) is their own `segment`, else their company's, else
+`other`. In the **person-centred** categories — industry leaders, science
+(scientists, teachers, laboratories), foundation, community (KCD organisers,
+CNCF TOC, user-group organisers) — people stand on their own: the map draws
+each of them as a node, their organisation is text (`employer` or the company
+name) and a filter, not a structure; companies of those segments are nodes
+too, without rays. `GET /state` carries `segments` (`id`, `person_centred`,
+`deals`) so the UI never keeps its own copy of the rule. Foundations and
+communities are relationships, not deals: their companies are never pushed.
+
+Tables, the map and Actions show **one category at a time**: a segmented
+control at the top (`[` and `]` step through it), the choice in the address
+(`?cat=`) and remembered for the next visit. Only Actions also offers "All
+categories". The progress report of a segment counts the people whose
+effective segment it is.
+
+### Scores (`pkg/sales/scores.go`)
+
+All scores are 0–100, derived on read.
+
+**Warmth** (the map's x) is the relationship, from our touches and their
+responses. Each stage has a base: cold 0; warming 10 + 3 per public touch of
+ours (five at most) + 6 per reaction of theirs (three at most), never above
+39; ready 40; invited 45; connected 55; guest 65; pitched 70; replied 80;
+commercial 92; commercial at a company in Pipedrive 100. **Quiet decay**: from
+`stale_days` quiet days on, minus one per day (twenty at most), never below
+the previous stage's base (warming's floor is ten). A company's warmth is the
+warmest of its current people, five more when two or more are at warming or
+beyond, three more for a company-page touch in the last 30 days, at most 100;
+100 once in Pipedrive.
+
+**Interest** (the map's y) is their public activity about our category, not
+their answers to us — from signals only. A signal weighs 4, 12 or 25 by
+relevance 1, 2, 3 (none counts as 1), times a category factor (appearance and
+news 1.0, product 0.9, post and hiring 0.8, partnership and leadership 0.7,
+funding and event 0.6, other 0.5), halved every 45 days; a signal dated after
+the day does not count. The score is 100 × (1 − e^(−sum/50)). A person's
+interest is from the signals naming them; a company's from all its signals,
+its people's included.
+
+**Size**: a company's from `employees` on a log scale (10 people → 10,
+100 000 → 100), else `revenue_usd` ($1M → 10, $10B → 100), else 50. A
+person's from their **level**: `seniority` when set (Apollo's Seniority column
+maps owner and founder to `c_suite`, partner to `vp`, intern to `entry`), else
+inferred from the title by whole words, most senior first (CEO, CTO, CIO,
+CISO, COO, CFO, founder, chief, president → c_suite; VP, SVP, Vice President →
+vp; "Head of" → head; Director → director; Manager, Lead → manager; Principal,
+Senior, Staff, Sr → senior), so "Senior Director" is a director and
+"Directory" is nobody. Sizes by level: 100, 85, 70, 60, 45, 30, 15; unknown 25.
+
+**Score history**: `GET /history?company_id=…|person_id=…` replays the
+target's warmth and interest at the end of each of the last 26 weeks (this
+week ends today), with the ids of the touches and signals of each week — the
+same as-of replay as the progress report. The dossier and the side panel draw
+the two lines on one 0–100 scale and list the weeks that moved them.
+
+### Coverage
+
+The method works on three to five people per company. A company shows
+`covered` (its current people at warming or beyond) of `coverage_target`
+(`people_per_company` in `sales.yaml`, default 4). Below three (or the target,
+when lower), once at least one person is engaged, a company of a
+company-based category not yet in Pipedrive gets the attention code
+`coverage` ("warm up more people here"). The map draws coverage as a thin arc
+round the bubble.
+
+### Content made for a target
+
+A content piece (`content/<id>.yaml`) has `title`, `kind` (article, post,
+episode, webinar, video), `url`, `published_at`, `channel` (habr, blog,
+linkedin, youtube, podcast), `person_ids` and `company_ids` — the people and
+companies it was made for. Sharing it is a `content_shared` touch with its
+`content_id`; their response a `content_engaged` one. The dossier lists the
+pieces made for the target with the response. Writing a piece is not
+automated: the company and person panels suggest it (`suggest_piece`) when
+the target's warmth is 40 or more, its interest 50 or more and no piece
+targets it (or, for a company, any of its people) yet.
+
+### Actions
+
+`GET /state` carries `actions`: today's prioritised to-do list, in groups,
+each person or company once, in the most urgent group it qualifies for:
+
+1. **Hand over** — companies that may be pushed;
+2. **Write** — people with reasons (the reasons are the row's text), the most
+   reasons first, then the most interested;
+3. **Connect** — ready to connect, the most reactions first;
+4. **Invite as a guest** — the longest connected first;
+5. **Share the piece made for them** — a published piece targeting a person
+   with no `content_shared` touch for it;
+6. **Ping** — gone quiet, the quietest first (a comment before the
+   connection, a message after it);
+7. **Like or comment** — warming people with no public touch of ours for
+   seven days or more, the most interested first, with a link to their
+   LinkedIn activity;
+8. **React to news** — companies with news nobody acted on, with the signal;
+9. **Update data** — today's research batch: the passes not yet made today.
+
+Each row names the touch its one-click button records (`touch`), the place
+to do it (`url`) and the reasons in words. In the UI Actions is the landing
+tab; a done row collapses with an undo; today's batch is its last section.
+
+### The map
+
+A plane: x is warmth (left cold, right in active interaction), y is interest
+(bottom no audible interest, top loud right now), ticks at 0/25/50/75/100,
+quadrant guides "Not yet", "Hot, we are not there yet" (tinted: the priority
+quadrant), "Hot and engaged", "Engaged, quiet market". Companies are bubbles
+with the area by size, the fill by stage, the ring by the most urgent
+attention, the coverage arc; past a zoom threshold their people appear as
+dots round them, closer still their names. In the person-centred categories
+every person is a node, sized by level. The map opens fitted; wheel, pinch and
+trackpad zoom around the pointer, drag pans, `+`/`-`/`0` and the buttons zoom
+and fit, and an overview inset shows the viewport (a click moves there).
+Overlapping nodes are nudged apart by a deterministic collision pass; labels
+are culled by attention, then size, so they never overlap. Every node is
+focusable in attention order; arrows move to the nearest node in that
+direction, Enter opens it. Hover or focus shows a card (name, stage, both
+scores, what it wants, the next step); a click opens the side panel — the same
+panel for a company or a person whether opened from the map, a table or
+Actions (`?panel=c:<id>` or `p:<id>`): actions, scores and their lines,
+coverage, the suggestion, the people, the pieces, the latest activity.
+Filters: attention, stage, owner, "Needs attention only". Zoom animations
+respect reduced motion.
+
+### Feedback on the interface
+
+A "Feedback" toggle in the header (and `Shift+F`) switches feedback mode:
+hovering outlines the element under the pointer that carries a `data-fb` id
+(screen regions, table column headers, buttons, chips, map layers, panel
+sections), a click opens a comment box anchored to it. A comment
+(`feedback/<id>.yaml`) stores the element id, the route, the element's
+visible label, the text, the author, the time, a status (`open`, `done`,
+`wontfix`) and replies; no screenshot is taken. The Feedback tab lists them by
+screen and status; each opens its screen with the element highlighted
+(`?fb=<id>`). REST `/feedback`; MCP `sales_feedback_list`,
+`sales_feedback_reply`, `sales_feedback_close`, so the comments can be read,
+the interface changed and each closed with a reply naming the change.
+
+### Pipedrive targets per category
+
+`sales.yaml` → `pipedrive.targets: {<segment>: {pipeline_id, stage_id}}`;
+the general `pipeline_id`/`stage_id` is the default for the others. Shipped
+defaults: dream100 → pipeline 17 "Dream 100", stage 99 "Встреча назначена";
+integrator → pipeline 11 "Интеграторы", stage 62 "Демонстрация
+запланирована". A `sales.yaml` without targets gets these.
+
+### History everywhere
+
+Every dossier shows the full timeline of our touches and their public
+activity, newest first, with filters, and the two score lines; a company's
+merges its people's activity, each item labelled with the person.
 
 ## Progress
 
@@ -206,8 +379,8 @@ demo or staging server pointed at the real account.
 
 **Push** creates (or finds by exact name) the organisation, creates the chosen
 people with their email, and a deal titled `<Company> — <deal_title_suffix>` in
-the pipeline and stage `sales.yaml` names (Pipedrive's default when it names
-none), with a note listing the company's signals and every touch. The ids are
+the pipeline and stage of the company's category (`pipedrive.targets`), else
+the general ones `sales.yaml` names (Pipedrive's default when it names none), with a note listing the company's signals and every touch. The ids are
 written back to the company file; the company leaves the rotation as
 `pipedrive`.
 
@@ -315,6 +488,9 @@ All bodies are JSON. Errors are `application/problem+json` like the board's.
 | `POST /api/x/sales/import` | `{"csv": "…", "segment": "dream100", "tier": 1, "dry_run": true}` — Apollo company or people export; the dry run returns what would be created, updated or skipped |
 | `GET /api/x/sales/progress` | the progress report: `?segment=dream100&weeks=12` (no segment: all) |
 | `GET /api/x/sales/pipeline` | the Pipedrive report (`?refresh=1` skips the cache) |
+| `GET /api/x/sales/history` | `?company_id=…` or `?person_id=…` (`&weeks=26`): warmth and interest at the end of each week, with that week's touches and signals |
+| `GET`, `POST /api/x/sales/content`, `PATCH`, `DELETE /api/x/sales/content/{id}` | content pieces made for targets (`?target=<id>` lists those made for one) |
+| `GET /api/x/sales/feedback`, `POST …`, `POST /api/x/sales/feedback/{id}/replies`, `PATCH /api/x/sales/feedback/{id}` | comments on the interface: list (`?status=`), create, reply, set the status (`{"status": "done", "reply": "…"}`) |
 
 ## MCP
 
@@ -336,7 +512,14 @@ against the caller's rights on the sales repository:
 - `sales_update_person` — edit a person, or record that they left;
 - `sales_progress` — how the outreach moves, week by week, and this week's pace;
 - `sales_pipeline` — the Pipedrive report;
-- `sales_push_to_pipedrive` — the hand-over, under the same rule as the button.
+- `sales_push_to_pipedrive` — the hand-over, under the same rule as the button;
+- `sales_actions` — today's prioritised to-do list (optionally one category);
+- `sales_add_content`, `sales_content` — content pieces made for targets;
+- `sales_feedback_list`, `sales_feedback_reply`, `sales_feedback_close` — the
+  team's comments on the interface.
+
+`sales_dossier` also returns the scores, the content pieces and the 26-week
+score history.
 
 A typical daily prompt: *"Process today's sales research batch."* The agent
 calls `sales_research_batch`, searches the web for each company and its key
