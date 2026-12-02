@@ -106,7 +106,6 @@ kubectl create secret generic aeman-sales \
   --from-literal=AEMAN_GOOGLE_CLIENT_SECRET=... \
   --from-literal=AEMAN_MAILREACH_KEY=... \
   --from-literal=AEMAN_APOLLO_KEY=... \
-  --from-literal=AEMAN_CLAY_KEY=... \
   --from-literal=AEMAN_PIPEDRIVE_WEBHOOK_USER=pipedrive \
   --from-literal=AEMAN_PIPEDRIVE_WEBHOOK_PASSWORD="$(openssl rand -hex 24)" \
   --dry-run=client -o yaml | kubectl apply -f -
@@ -139,9 +138,11 @@ read every hour. A mailbox sends only once its score reaches the floor in the
 settings (70 by default).
 
 **Enrichment.** `AEMAN_APOLLO_KEY` is an Apollo API key (a master key, since
-the people search and the bulk match need one); `AEMAN_CLAY_KEY` is a Clay API
-key, and the routines it runs are named in the settings
-(`enrichment.clay_people_routine`, `clay_company_routine`). The monthly credit
+the people search and the bulk match need one); Clay is optional: without
+`AEMAN_CLAY_KEY` its controls are hidden. With a Clay API key in it (add
+`--from-literal=AEMAN_CLAY_KEY=...` to the secret), the routines it runs are
+named in the settings (`enrichment.clay_people_routine`,
+`clay_company_routine`). The monthly credit
 budget is `enrichment.monthly_credits` in the settings.
 
 **Pipedrive webhooks.** Pipedrive calls the extension directly, not through
