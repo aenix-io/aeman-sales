@@ -1,0 +1,6 @@
+.git
+web/node_modules
+web/dist/assets
+aeman-sales
+data
+.env

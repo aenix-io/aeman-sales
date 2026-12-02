@@ -1,0 +1,111 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "aeman-sales.fullname" . }}
+  labels:
+    {{- include "aeman-sales.labels" . | nindent 4 }}
+spec:
+  # One writer over one clone: a second replica would race the first.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "aeman-sales.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "aeman-sales.selectorLabels" . | nindent 8 }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+      containers:
+        - name: aeman-sales
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default (printf "v%s" .Chart.AppVersion) }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["serve"]
+          env:
+            - name: AEMAN_SALES_LISTEN
+              value: "0.0.0.0:{{ .Values.service.port }}"
+            - name: AEMAN_SALES_DATA
+              value: /data
+            - name: AEMAN_SALES_REPO
+              value: {{ required "dataRepo is required" .Values.dataRepo | quote }}
+            - name: AEMAN_SALES_NAME
+              value: {{ .Values.name | quote }}
+            {{- with .Values.timezone }}
+            - name: AEMAN_TZ
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.pipedrive.domain }}
+            - name: AEMAN_PIPEDRIVE_DOMAIN
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if .Values.pipedrive.readOnly }}
+            - name: AEMAN_PIPEDRIVE_READONLY
+              value: "1"
+            {{- end }}
+            - name: AEMAN_EXTENSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secret.name }}
+                  key: {{ .Values.secret.keys.extensionSecret }}
+            - name: AEMAN_SALES_GIT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secret.name }}
+                  key: {{ .Values.secret.keys.gitToken }}
+            - name: AEMAN_PIPEDRIVE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secret.name }}
+                  key: {{ .Values.secret.keys.pipedriveToken }}
+                  optional: true
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.port }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "aeman-sales.fullname" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
