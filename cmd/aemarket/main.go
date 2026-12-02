@@ -110,31 +110,8 @@ type serveConfig struct {
 
 // parseServe reads the flags, falling back to the environment; the
 // secrets come from the environment only, kept out of `ps`.
-func parseServe(args []string, env func(string) string, stderr io.Writer) (serveConfig, error) {
-	pick := func(k, def string) string {
-		if v := strings.TrimSpace(env(k)); v != "" {
-			return v
-		}
-		return def
-	}
-	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	var c serveConfig
-	fs.StringVar(&c.Listen, "listen", pick("AEMARKET_LISTEN", "127.0.0.1:8790"), "address to listen on (AEMARKET_LISTEN)")
-	fs.StringVar(&c.RepoURL, "data-repo", pick("AEMARKET_REPO", ""), "the private sales data repository, HTTPS clone URL (AEMARKET_REPO)")
-	fs.StringVar(&c.DataDir, "data", pick("AEMARKET_DATA", "data"), "where the clone lives (AEMARKET_DATA)")
-	fs.StringVar(&c.DevLogin, "dev-login", "", "skip sign-in and grant this login admin access (loopback --listen only; a local demo)")
-	committer := fs.String("committer", pick("AEMARKET_COMMITTER", "aemarket <aemarket@localhost>"), "the commits' committer, \"Name <email>\" (AEMARKET_COMMITTER)")
-	fs.StringVar(&c.AuthorEmail, "author-email", pick("AEMARKET_AUTHOR_EMAIL", ""), "a commit author's address, {login} replaced (AEMARKET_AUTHOR_EMAIL)")
-	fs.DurationVar(&c.SyncInterval, "sync-interval", time.Minute, "how often to push and fetch")
-	seqDefault := 5 * time.Minute
-	if v, err := time.ParseDuration(pick("AEMARKET_SEQUENCE_INTERVAL", "")); err == nil && v > 0 {
-		seqDefault = v
-	}
-	fs.DurationVar(&c.SequenceInterval, "sequence-interval", seqDefault, "how often the sequences run: replies read, drafts made, approved mail sent (AEMARKET_SEQUENCE_INTERVAL)")
-	fs.BoolVar(&c.DevFakeConnectors, "dev-fake-connectors", false, "fakes in place of Apollo, Clay, Gmail, MailReach and Pipedrive (loopback --listen only; a local demo)")
-	fs.Usage = func() {
-		_, _ = fmt.Fprint(stderr, `Usage: aemarket serve [flags]
+// serveUsage heads `aemarket serve -h`: the environment, then the flags.
+const serveUsage = `Usage: aemarket serve [flags]
 
 Environment (secrets are read from the environment only):
   AEMARKET_GIT_TOKEN     the server's credential for the data repository
@@ -163,7 +140,33 @@ Environment (secrets are read from the environment only):
                             the basic auth of Pipedrive's webhooks to POST /hooks/pipedrive
 
 Flags:
-`)
+`
+
+func parseServe(args []string, env func(string) string, stderr io.Writer) (serveConfig, error) {
+	pick := func(k, def string) string {
+		if v := strings.TrimSpace(env(k)); v != "" {
+			return v
+		}
+		return def
+	}
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	var c serveConfig
+	fs.StringVar(&c.Listen, "listen", pick("AEMARKET_LISTEN", "127.0.0.1:8790"), "address to listen on (AEMARKET_LISTEN)")
+	fs.StringVar(&c.RepoURL, "data-repo", pick("AEMARKET_REPO", ""), "the private sales data repository, HTTPS clone URL (AEMARKET_REPO)")
+	fs.StringVar(&c.DataDir, "data", pick("AEMARKET_DATA", "data"), "where the clone lives (AEMARKET_DATA)")
+	fs.StringVar(&c.DevLogin, "dev-login", "", "skip sign-in and grant this login admin access (loopback --listen only; a local demo)")
+	committer := fs.String("committer", pick("AEMARKET_COMMITTER", "aemarket <aemarket@localhost>"), "the commits' committer, \"Name <email>\" (AEMARKET_COMMITTER)")
+	fs.StringVar(&c.AuthorEmail, "author-email", pick("AEMARKET_AUTHOR_EMAIL", ""), "a commit author's address, {login} replaced (AEMARKET_AUTHOR_EMAIL)")
+	fs.DurationVar(&c.SyncInterval, "sync-interval", time.Minute, "how often to push and fetch")
+	seqDefault := 5 * time.Minute
+	if v, err := time.ParseDuration(pick("AEMARKET_SEQUENCE_INTERVAL", "")); err == nil && v > 0 {
+		seqDefault = v
+	}
+	fs.DurationVar(&c.SequenceInterval, "sequence-interval", seqDefault, "how often the sequences run: replies read, drafts made, approved mail sent (AEMARKET_SEQUENCE_INTERVAL)")
+	fs.BoolVar(&c.DevFakeConnectors, "dev-fake-connectors", false, "fakes in place of Apollo, Clay, Gmail, MailReach and Pipedrive (loopback --listen only; a local demo)")
+	fs.Usage = func() {
+		_, _ = fmt.Fprint(stderr, serveUsage)
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
