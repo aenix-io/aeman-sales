@@ -18,6 +18,8 @@ import {
 import type { TouchKind } from "./types";
 
 const ALL_KINDS: TouchKind[] = [
+  "content_shared",
+  "content_engaged",
   "comment_post",
   "same_thread",
   "comment_company_post",
@@ -44,8 +46,8 @@ const ALL_KINDS: TouchKind[] = [
 // The quick log is the most used control: three groups, ours first, every kind
 // of the wire contract exactly once, in the order the arrow keys walk.
 describe("the quick log's kind groups", () => {
-  it("lists what we did, what they did, then the guest track", () => {
-    expect(KIND_GROUPS.map((g) => g.title)).toEqual(["We did", "They did", "Guest"]);
+  it("lists what we did, what they did, the guest track, then the content made for them", () => {
+    expect(KIND_GROUPS.map((g) => g.title)).toEqual(["We did", "They did", "Guest", "Content"]);
     expect(GUEST_KINDS.map((o) => o.kind)).toEqual([
       "podcast_invite",
       "podcast_accepted",
@@ -87,6 +89,8 @@ describe("the quick log's kind groups", () => {
     expect(isTheirs("offer")).toBe(false);
     expect(isTheirs("podcast_accepted")).toBe(true);
     expect(isTheirs("podcast_invite")).toBe(false);
+    expect(isTheirs("content_engaged")).toBe(true);
+    expect(isTheirs("content_shared")).toBe(false);
   });
 
   it("labels kinds in plain words and passes an unknown kind through", () => {

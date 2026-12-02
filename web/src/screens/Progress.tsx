@@ -37,7 +37,7 @@ function Funnel({ now }: { now: Progress["now"] }) {
     { key: "pipedrive", label: "In Pipedrive", value: now.pipedrive },
   ];
   return (
-    <section className="sales-funnel" aria-label="Companies now">
+    <section className="sales-funnel" aria-label="Companies now" data-fb="progress.funnel">
       <h2 className="sales-h3">Companies now</h2>
       <ol className="sales-funnel-rows">
         {rows.map((r) => (
@@ -128,7 +128,7 @@ export function ProgressView({ progress }: { progress: Progress }) {
     <>
       <div className="sales-progress-top">
         <Funnel now={progress.now} />
-        <section className="sales-progress-pace" aria-label="This week">
+        <section className="sales-progress-pace" aria-label="This week" data-fb="progress.pace">
           <h2 className="sales-h3">This week against the targets</h2>
           {progress.pace.length === 0 ? (
             <Empty>No weekly targets set.</Empty>
@@ -179,7 +179,7 @@ export function ProgressView({ progress }: { progress: Progress }) {
           exact={count}
           counts
         />
-        <section className="sales-chart sales-movers" aria-label="Moved up this week">
+        <section className="sales-chart sales-movers" aria-label="Moved up this week" data-fb="progress.movers">
           <div className="sales-chart-head">
             <span className="sales-chart-title">Moved up this week</span>
             <span className="sales-count">{movers.length}</span>
@@ -238,8 +238,8 @@ export function ProgressScreen() {
   }, [fetchIt, state]);
 
   return (
-    <div className="sales-page">
-      <div className="sales-filters">
+    <div className="sales-page" data-fb="progress">
+      <div className="sales-filters" data-fb="progress.filters">
         <h1 className="sales-h2">Progress</h1>
         <select aria-label="Segment" value={segment} onChange={(e) => setQuery({ segment: e.target.value === "dream100" ? "" : e.target.value })}>
           {SEGMENTS.map((s) => (

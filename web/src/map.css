@@ -1,0 +1,240 @@
+/* ============================================================================
+   The map: a plane of warmth × interest.
+   ============================================================================ */
+.sales-map-wrap {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+
+.sales-map-svg {
+  display: block;
+  cursor: grab;
+}
+
+.sales-map-dragging {
+  cursor: grabbing;
+}
+
+.sales-map-bg {
+  fill: var(--bg);
+}
+
+.sales-map-outside {
+  fill: var(--bg-soft);
+}
+
+.sales-map-hot {
+  fill: var(--at-coverage);
+  fill-opacity: 0.05;
+}
+
+.sales-map-gridline {
+  stroke: var(--line);
+  stroke-opacity: 0.6;
+  stroke-width: 1;
+}
+
+.sales-map-mid {
+  stroke: var(--muted);
+  stroke-opacity: 0.45;
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.sales-map-quad {
+  font-size: 12px;
+  fill: var(--muted);
+  font-weight: 600;
+}
+
+.sales-map-quad-priority {
+  fill: var(--at-coverage);
+}
+
+.sales-map-axis text {
+  font-size: 11px;
+  fill: var(--muted);
+}
+
+.sales-map-axis .sales-map-axis-title {
+  font-size: 12px;
+  fill: var(--fg);
+  font-weight: 600;
+}
+
+.sales-mapn,
+.sales-mapdot {
+  cursor: pointer;
+  outline: none;
+}
+
+.sales-mapn .sales-map-disc {
+  fill: var(--st);
+  fill-opacity: 0.85;
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+
+.sales-mapn-person .sales-map-disc {
+  fill-opacity: 1;
+}
+
+.sales-mapco-research .sales-map-disc {
+  fill-opacity: 0.45;
+}
+
+.sales-mapn:hover .sales-map-disc,
+.sales-mapn:focus-visible .sales-map-disc {
+  fill-opacity: 1;
+}
+
+.sales-map-hit {
+  fill: transparent;
+}
+
+.sales-map-ring {
+  fill: none;
+}
+
+.sales-map-arc-track {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.sales-map-arc {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.sales-map-focusring {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 2;
+  opacity: 0;
+}
+
+.sales-mapn:focus-visible .sales-map-focusring,
+.sales-mapdot:focus-visible .sales-map-focusring {
+  opacity: 1;
+}
+
+.sales-map-label {
+  font-size: 12px;
+  fill: var(--fg);
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.sales-map-label-wants {
+  font-weight: 600;
+}
+
+.sales-map-label-person {
+  font-size: 10.5px;
+  fill: var(--muted);
+}
+
+.sales-mapdot .sales-map-dot-fill {
+  fill: var(--st);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+}
+
+.sales-map-rays .sales-map-ray {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.sales-map-card2 {
+  min-width: 200px;
+  max-width: 260px;
+  display: grid;
+  gap: 4px;
+}
+
+.sales-map-card2 .sales-map-tip-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.sales-map-zoom {
+  position: absolute;
+  right: 16px;
+  top: 140px;
+  width: 168px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.sales-map-zoom .btn {
+  min-width: 32px;
+  height: 30px;
+  padding: 0 8px;
+  font-size: 15px;
+  background: var(--bg-raised);
+}
+
+.sales-map-zoom-k {
+  flex-basis: 100%;
+  font-size: 12px;
+}
+
+.sales-map-inset {
+  position: absolute;
+  right: 16px;
+  top: 20px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg-raised);
+  cursor: pointer;
+  box-shadow: 0 2px 8px var(--elev-2);
+}
+
+.sales-map-inset-bg {
+  fill: var(--bg-raised);
+}
+
+.sales-map-inset-dot {
+  fill: var(--st);
+}
+
+.sales-map-inset-view {
+  fill: var(--at-coverage);
+  fill-opacity: 0.08;
+  stroke: var(--at-coverage);
+  stroke-width: 1.5;
+}
+
+.sales-map-legend-arc {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sales-map-page .sales-map-legend {
+  margin-top: 12px;
+}
+
+.sales-map-selected .sales-map-focusring {
+  opacity: 1;
+  stroke: var(--at-coverage);
+  stroke-width: 2.5;
+}

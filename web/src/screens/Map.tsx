@@ -1,479 +1,711 @@
-// Map: every company as a constellation — its logo in the middle, coloured by
-// stage and ringed by what it wants; its people as dots around it, coloured by
-// stage and ringed by what each wants. The tables are precise; this is the
-// picture. A click on a company opens its summary on the right, a click on a
-// person opens the dossier.
+// Map: one category on a plane — x is our relationship (warmth, cold on the
+// left), y is their public interest (loud on top). Companies are bubbles
+// sized by head count, filled by stage, ringed by what they want, with a thin
+// arc for how many of their people are engaged; zoomed in, their people
+// appear around them, and closer still their names. In the person-centred
+// categories every person is a node of their own. Overview first, zoom and
+// filter, details on demand: a click opens the side panel. Every number is
+// the server's; the layout (and its collision pass) is presentation.
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from "react";
 
-import { salesApi } from "../api";
-import { AsyncButton, AttentionMark, AttentionRing, Empty, RelDate, StageChip } from "../components";
-import { Link, useSales } from "../context";
+import { AttentionRing, StageChip } from "../components";
+import { CategoryBar, useCategory } from "../category";
+import { useSales } from "../context";
 import {
   COMPANY_ATTENTION,
   COMPANY_STAGES,
   PERSON_ATTENTION,
   PERSON_STAGES,
-  SEGMENTS,
   attentionLabel,
-  categoryLabel,
-  segmentLabel,
   stageLabel,
 } from "../kinds";
-import { CENTER, CORE_R, DOT_R, HALO_R, MAX_DOTS, RING_R, dotPositions, initials, logoUrl, rayStart } from "../mapgeom";
-import { LogButton, QuickLog } from "../QuickLog";
-import { companyHref, personHref } from "../routes";
-import { byAttention, mapCompanies } from "../tables";
-import type { Company, Person } from "../types";
+import {
+  NAMES_ZOOM,
+  PEOPLE_ZOOM,
+  WORLD,
+  arcPath,
+  centreOn,
+  cullLabels,
+  dotRadius,
+  fitTransform,
+  nearestInDirection,
+  ringAround,
+  toScreen,
+  toWorld,
+  zoomAt,
+  type Direction,
+  type LabelBox,
+  type Transform,
+} from "../mapgeom";
+import { buildMapNodes, type MapNode } from "../mapnodes";
+import { byAttention } from "../tables";
+import type { Attention, Person } from "../types";
 import { Toggle } from "./Companies";
 
-function activate(e: KeyboardEvent, run: () => void) {
-  if (e.key === "Enter" || e.key === " ") {
-    e.preventDefault();
-    run();
-  }
+const DEFAULT_W = 1000;
+/** The right column holds the zoom buttons and the overview, off the plane. */
+const PAD = { l: 56, r: 200, t: 20, b: 48 };
+
+/** viewHFor: the plane's height for a width — the plane's own proportions, within bounds. */
+export function viewHFor(w: number): number {
+  const plotW = w - PAD.l - PAD.r - 16;
+  return Math.round(Math.max(420, Math.min(680, (plotW * WORLD.h) / WORLD.w + PAD.t + PAD.b + 16)));
 }
 
-function personWords(p: Person): string {
-  return p.attention.length ? p.attention.map((a) => attentionLabel(a)).join(", ") : "nothing wanted";
+/** tickStep: finer ticks as the view zooms in past the fit. */
+export function tickStep(rel: number): number {
+  return rel >= 6 ? 5 : rel >= 2.5 ? 10 : 25;
+}
+const MAX_RING = 24;
+
+const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+function fitFor(w: number): Transform {
+  const t = fitTransform({ x0: 0, y0: 0, x1: WORLD.w, y1: WORLD.h }, w - PAD.l - PAD.r, viewHFor(w) - PAD.t - PAD.b, 8);
+  return { k: t.k, tx: t.tx + PAD.l, ty: t.ty + PAD.t };
 }
 
-// What each logo address turned out to be, so a card redrawn on every state
-// refresh does not flash: true = a real icon, false = initials.
-const logoSeen = new Map<string, boolean>();
-
-/** useLogo: the icon's address once it is known to be a real one. The favicon
- *  service answers an unknown site with a 48×48 placeholder (and a 404 the
- *  page cannot read), so that size counts as no logo. */
-function useLogo(src: string | undefined): string | undefined {
-  const [, bump] = useState(0);
-  useEffect(() => {
-    if (!src || logoSeen.has(src) || typeof Image === "undefined") {
-      return;
-    }
-    let alive = true;
-    const img = new Image();
-    img.onload = () => {
-      logoSeen.set(src, img.naturalWidth > 0 && !(img.naturalWidth === 48 && img.naturalHeight === 48));
-      if (alive) {
-        bump((n) => n + 1);
-      }
-    };
-    img.onerror = () => {
-      logoSeen.set(src, false);
-      if (alive) {
-        bump((n) => n + 1);
-      }
-    };
-    img.src = src;
-    return () => {
-      alive = false;
-    };
-  }, [src]);
-  return src && logoSeen.get(src) ? src : undefined;
+function attnWords(list: readonly Attention[], of: "company" | "person"): string {
+  return list.length ? list.map((a) => attentionLabel(a, of)).join(", ") : "nothing wanted now";
 }
 
-function Logo({ company }: { company: Company }) {
-  const src = useLogo(logoUrl(company.domain));
-  const size = 30;
-  if (!src) {
-    return (
-      <text className="sales-map-initials" x={CENTER} y={CENTER} dy="0.35em" textAnchor="middle">
-        {initials(company.name)}
-      </text>
-    );
-  }
+interface Dot {
+  key: string;
+  person: Person;
+  x: number;
+  y: number;
+  r: number;
+}
+
+function Legend({ personCentred }: { personCentred: boolean }) {
+  const stages = personCentred ? PERSON_STAGES : COMPANY_STAGES.filter((s) => s !== "parked");
+  const rings = personCentred ? PERSON_ATTENTION : COMPANY_ATTENTION;
+  const of = personCentred ? "person" : "company";
   return (
-    <>
-      <circle className="sales-map-logo-bg" cx={CENTER} cy={CENTER} r={size / 2 + 3} />
-      <image
-        href={src}
-        x={CENTER - size / 2}
-        y={CENTER - size / 2}
-        width={size}
-        height={size}
-        style={{ clipPath: "circle(50%)" }}
-        preserveAspectRatio="xMidYMid meet"
-      />
-    </>
-  );
-}
-
-/** plotExtent: half the side of the square the dots of n people need. */
-function plotExtent(n: number): number {
-  const pos = dotPositions(Math.min(n, MAX_DOTS));
-  const ring = pos.some((p) => p.ring === 1) ? RING_R[1] : pos.length > 0 ? RING_R[0] : HALO_R;
-  return ring + DOT_R + 8;
-}
-
-function Constellation({
-  company,
-  people,
-  extent,
-  onOpen,
-}: {
-  company: Company;
-  people: Person[];
-  /** extent: half the plot's side, shared by the grid so every card is one size. */
-  extent: number;
-  onOpen: (id: string) => void;
-}) {
-  const { navigate } = useSales();
-  const [hover, setHover] = useState<number | null>(null);
-  const shown = byAttention(people).slice(0, MAX_DOTS);
-  const pos = dotPositions(shown.length);
-  const more = people.length - shown.length;
-  const code = company.attention[0];
-  const h = hover !== null ? shown[hover] : undefined;
-  const hp = hover !== null ? pos[hover] : undefined;
-  const open = () => onOpen(company.id);
-  const side = extent * 2;
-  const off = CENTER - extent; // plot coordinates are the card geometry's, shifted
-  const label = `${company.name}: ${stageLabel(company.stage)}${company.attention.length ? `, ${company.attention.map((a) => attentionLabel(a, "company")).join(", ")}` : ""}. Open the summary`;
-
-  return (
-    <article className={`sales-map-card${code ? " sales-map-card-wants" : ""}`} aria-label={company.name}>
-      <div className="sales-map-plot" style={{ width: side, height: side }} onMouseLeave={() => setHover(null)}>
-        <svg width={side} height={side} viewBox={`${CENTER - extent} ${CENTER - extent} ${side} ${side}`}>
-          {pos.map((p, i) => {
-            const s = rayStart(p);
-            return <line key={`r${i}`} className="sales-map-ray" x1={s.x} y1={s.y} x2={p.x} y2={p.y} />;
-          })}
-          <g
-            className={`sales-map-core sales-mapco-${company.stage}`}
-            role="button"
-            tabIndex={0}
-            aria-label={label}
-            onClick={open}
-            onKeyDown={(e) => activate(e, open)}
-          >
-            <title>{label}</title>
-            {code && <circle className={`sales-map-halo sales-attn-company-${code}`} cx={CENTER} cy={CENTER} r={HALO_R} />}
-            <circle className="sales-map-focus" cx={CENTER} cy={CENTER} r={HALO_R + 5} />
-            <circle className="sales-map-disc" cx={CENTER} cy={CENTER} r={CORE_R} />
-            <Logo company={company} />
-          </g>
-          {shown.map((p, i) => {
-            const at = pos[i];
-            const go = () => navigate(personHref(p.id));
-            const a = p.attention[0];
-            return (
-              <g
-                key={p.id}
-                className={`sales-map-dot sales-mapst-${p.stage}`}
-                role="link"
-                tabIndex={0}
-                aria-label={`${p.name}, ${p.title ?? ""}, ${stageLabel(p.stage)}, ${personWords(p)}. Next: ${p.next_step}`}
-                onClick={go}
-                onKeyDown={(e) => activate(e, go)}
-                onMouseEnter={() => setHover(i)}
-                onFocus={() => setHover(i)}
-                onBlur={() => setHover(null)}
-              >
-                <circle className="sales-map-hit" cx={at.x} cy={at.y} r={DOT_R + 6} />
-                <circle className="sales-map-focus" cx={at.x} cy={at.y} r={DOT_R + 6} />
-                {a && <circle className={`sales-map-dot-ring sales-attn-person-${a}`} cx={at.x} cy={at.y} r={DOT_R + 3.5} />}
-                <circle className="sales-map-dot-fill" cx={at.x} cy={at.y} r={DOT_R} />
-                {(p.guest_invited || p.stage === "guest") && <circle className="sales-map-guest" cx={at.x} cy={at.y} r={2.4} />}
-              </g>
-            );
-          })}
-        </svg>
-        {h && hp && (
-          <div
-            className="sales-tooltip sales-map-tip"
-            role="presentation"
-            style={{
-              left: Math.max(-20, Math.min(side - 170, hp.x - off - 95)),
-              top: hp.y > CENTER ? undefined : hp.y - off + 16,
-              bottom: hp.y > CENTER ? side - (hp.y - off) + 16 : undefined,
-            }}
-          >
-            <div className="sales-strong">{h.name}</div>
-            {h.title && <div className="sales-muted">{h.title}</div>}
-            <div className="sales-map-tip-row">
-              <StageChip stage={h.stage} />
-              {(h.guest_invited || h.stage === "guest") && <span className="sales-muted">{h.stage === "guest" ? "guest" : "invited as a guest"}</span>}
-            </div>
-            {h.attention.length > 0 && (
-              <div className="sales-map-tip-row">
-                <AttentionRing code={h.attention[0]} />
-                <span>{personWords(h)}</span>
-              </div>
-            )}
-            <div className="sales-muted">Next: {h.next_step}</div>
-          </div>
+    <div className="sales-map-legend" aria-label="Legend" data-fb="map.legend">
+      <div className="sales-map-legend-group">
+        <span className="sales-map-legend-title">Fill: stage</span>
+        <ul className="sales-legend sales-legend-wrap">
+          {stages.map((s) => (
+            <li key={s}>
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                <circle className={`sales-legend-co ${personCentred ? "sales-mapst-" : "sales-mapco-"}${s}`} cx="6" cy="6" r="5" />
+              </svg>
+              {stageLabel(s)}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="sales-map-legend-group">
+        <span className="sales-map-legend-title">Ring: what it wants</span>
+        <ul className="sales-legend sales-legend-wrap">
+          {rings.map((a) => (
+            <li key={a}>
+              <AttentionRing code={a} of={of} />
+              {attentionLabel(a, of)}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="sales-map-legend-group">
+        <span className="sales-map-legend-title">Size</span>
+        <span className="sales-muted">{personCentred ? "seniority" : "head count (people appear around a company when you zoom in)"}</span>
+        {!personCentred && (
+          <span className="sales-map-legend-arc">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <circle className="sales-map-arc-track" cx="8" cy="8" r="6" />
+              <path className="sales-map-arc" d={arcPath(8, 8, 6, 0.5)} />
+            </svg>
+            arc: people engaged of the target
+          </span>
         )}
       </div>
-      <div className="sales-map-caption">
-        <button type="button" className="sales-map-name" onClick={open} tabIndex={-1}>
-          {company.name}
-        </button>
-        <span className={code ? `sales-map-want sales-map-want-${code}` : "sales-map-want sales-muted"}>
-          {code ? attentionLabel(code, "company") : stageLabel(company.stage)}
-          {company.attention.length > 1 && <span className="sales-muted"> +{company.attention.length - 1}</span>}
-        </span>
-        <span className="sales-muted sales-map-meta">
-          {people.length === 0 ? "no people yet" : `${people.length} ${people.length === 1 ? "person" : "people"}`}
-          {more > 0 && ` · ${more} not drawn`}
-        </span>
-      </div>
-    </article>
-  );
-}
-
-function Swatch({ className }: { className: string }) {
-  return (
-    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className="sales-legend-dot">
-      <circle className={className} cx="6" cy="6" r="5" />
-    </svg>
-  );
-}
-
-function LegendGroup({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="sales-map-legend-group">
-      <span className="sales-map-legend-title">{title}</span>
-      <ul className="sales-legend sales-legend-wrap">{children}</ul>
     </div>
-  );
-}
-
-function MapLegend() {
-  return (
-    <div className="sales-map-legend" aria-label="Legend">
-      <LegendGroup title="Company">
-        {COMPANY_STAGES.filter((s) => s !== "parked").map((s) => (
-          <li key={s}>
-            <Swatch className={`sales-legend-co sales-mapco-${s}`} />
-            {stageLabel(s)}
-          </li>
-        ))}
-      </LegendGroup>
-      <LegendGroup title="Company ring">
-        {COMPANY_ATTENTION.map((a) => (
-          <li key={a}>
-            <AttentionRing code={a} of="company" />
-            {attentionLabel(a, "company")}
-          </li>
-        ))}
-      </LegendGroup>
-      <LegendGroup title="Person">
-        {PERSON_STAGES.map((s) => (
-          <li key={s}>
-            <Swatch className={`sales-legend-person sales-mapst-${s}`} />
-            {stageLabel(s)}
-          </li>
-        ))}
-      </LegendGroup>
-      <LegendGroup title="Person ring">
-        {PERSON_ATTENTION.map((a) => (
-          <li key={a}>
-            <AttentionRing code={a} />
-            {attentionLabel(a)}
-          </li>
-        ))}
-        <li>
-          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-            <circle className="sales-legend-guest-dot" cx="6" cy="6" r="5" />
-            <circle className="sales-map-guest" cx="6" cy="6" r="2" />
-          </svg>
-          invited as a guest
-        </li>
-      </LegendGroup>
-    </div>
-  );
-}
-
-const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
-
-export function MapPanel({ company, onClose }: { company: Company; onClose: () => void }) {
-  const { state, canWrite, run, toast } = useSales();
-  const ref = useRef<HTMLElement>(null);
-  const people = byAttention(state.people.filter((p) => p.company_id === company.id && !p.alumni));
-  const signals = state.signals
-    .filter((s) => s.company_id === company.id)
-    .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, 3);
-
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape" && !document.querySelector(".sales-ql")) {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      before?.focus?.();
-    };
-    // Only on open: the panel keeps its focus while the state refreshes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [company.id]);
-
-  return (
-    <aside ref={ref} className="sales-drawer" role="dialog" aria-modal="false" aria-label={`${company.name} summary`}>
-      <header className="sales-drawer-head">
-        <h2>{company.name}</h2>
-        <button type="button" className="sales-icon-btn" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
-      </header>
-      <div className="sales-drawer-body">
-        <div className="sales-drawer-row">
-          <StageChip stage={company.stage} of="company" />
-          <span className="sales-muted">{segmentLabel(company.segment)}</span>
-        </div>
-        <div className="sales-drawer-row">
-          {company.attention.length === 0 ? (
-            <span className="sales-muted">Nothing wanted now</span>
-          ) : (
-            company.attention.map((a) => (
-              <span key={a} className="sales-attn">
-                <AttentionRing code={a} of="company" />
-                {attentionLabel(a, "company")}
-              </span>
-            ))
-          )}
-        </div>
-        {company.push_blocker && company.stage !== "pipedrive" && <p className="sales-muted sales-drawer-note">{company.push_blocker}</p>}
-        <dl className="sales-drawer-dl">
-          <dt>Research</dt>
-          <dd>
-            <RelDate at={company.researched_at} empty="never" />
-          </dd>
-          <dt>People pass</dt>
-          <dd>
-            <RelDate at={company.people_checked_at} empty="never" />
-          </dd>
-          <dt>Last touch</dt>
-          <dd>
-            <RelDate at={company.last_touch?.at} empty="none" />
-          </dd>
-        </dl>
-        <div className="sales-drawer-actions">
-          <Link href={companyHref(company.id)} className="btn btn-primary">
-            Open dossier
-          </Link>
-          {canWrite && (
-            <AsyncButton
-              onClick={async () => {
-                const r = await run(() => salesApi.pass(company.id, { people: true }));
-                if (r.ok) {
-                  toast({ text: `People checked · ${company.name}` });
-                }
-              }}
-            >
-              People checked
-            </AsyncButton>
-          )}
-          <LogButton kind="comment_company_post" companyId={company.id} className="btn">
-            Log company touch
-          </LogButton>
-        </div>
-
-        <h3 className="sales-h3">Latest signals</h3>
-        {signals.length === 0 ? (
-          <Empty>No signals yet.</Empty>
-        ) : (
-          <ul className="sales-drawer-signals">
-            {signals.map((s) => (
-              <li key={s.id}>
-                <span className="sales-muted">
-                  <RelDate at={s.at} /> · {categoryLabel(s.category)}
-                </span>
-                {s.url ? (
-                  <a href={s.url} target="_blank" rel="noopener noreferrer">
-                    {s.title}
-                  </a>
-                ) : (
-                  <span>{s.title}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <h3 className="sales-h3">
-          People <span className="sales-count">{people.length}</span>
-        </h3>
-        {people.length === 0 ? (
-          <Empty>No people tracked here.</Empty>
-        ) : (
-          <ul className="sales-drawer-people">
-            {people.map((p) => (
-              <li key={p.id}>
-                <div className="sales-drawer-person">
-                  <Link href={personHref(p.id)} className="sales-strong">
-                    {p.name}
-                  </Link>
-                  <StageChip stage={p.stage} />
-                  <AttentionMark attention={p.attention} words={false} />
-                  <span className="sales-drawer-log">
-                    <QuickLog personId={p.id} companyId={company.id} name={p.name} />
-                  </span>
-                </div>
-                <div className="sales-muted sales-drawer-next">
-                  {p.attention.length > 0 && <span className="sales-drawer-want">{personWords(p)} · </span>}
-                  {p.next_step}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </aside>
   );
 }
 
 export function MapScreen() {
-  const { state, route, setQuery, companies } = useSales();
+  const { state, route, setQuery, openPanel } = useSales();
+  const [cat, setCat] = useCategory(false);
   const q = route.query;
-  const segment = q.segment || "dream100";
-  const attentionOnly = q.attn === "1";
-  const [openId, setOpenId] = useState<string | null>(null);
-  const list = mapCompanies(state.companies, segment, attentionOnly);
-  const peopleOf = new Map<string, Person[]>();
-  for (const p of state.people) {
-    if (p.company_id && !p.alumni) {
-      const l = peopleOf.get(p.company_id) ?? [];
-      l.push(p);
-      peopleOf.set(p.company_id, l);
+  const attentionOnly = q.attn === "any";
+  const { personCentred, nodes } = useMemo(
+    () => buildMapNodes(state, cat, { attn: q.attn, stage: q.stage, owner: q.owner }),
+    [state, cat, q.attn, q.stage, q.owner],
+  );
+  const owners = useMemo(
+    () => [...new Set([...state.companies, ...state.people].map((x) => x.owner).filter((o): o is string => !!o))].sort(),
+    [state.companies, state.people],
+  );
+  const counts = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const s of state.segments) {
+      out[s.id] = s.person_centred
+        ? state.people.filter((p) => p.category === s.id && !p.alumni).length + state.companies.filter((c) => c.segment === s.id && !c.parked).length
+        : state.companies.filter((c) => c.segment === s.id && !c.parked).length;
     }
-  }
-  const open = openId ? companies.get(openId) : undefined;
-  const wanting = list.filter((c) => c.attention.length > 0).length;
-  const extent = Math.max(plotExtent(0), ...list.map((c) => plotExtent(peopleOf.get(c.id)?.length ?? 0)));
+    return out;
+  }, [state]);
+  const wanting = nodes.filter((n) => n.attention.length > 0).length;
+  const codes = personCentred ? PERSON_ATTENTION : COMPANY_ATTENTION;
+  const stages = personCentred ? PERSON_STAGES : COMPANY_STAGES.filter((s) => s !== "parked");
 
   return (
-    <div className="sales-page">
-      <div className="sales-filters">
-        <select aria-label="Segment" value={segment} onChange={(e) => setQuery({ segment: e.target.value === "dream100" ? "" : e.target.value })}>
-          {SEGMENTS.map((s) => (
-            <option key={s} value={s}>
-              {segmentLabel(s)}
+    <div className="sales-page sales-map-page" data-fb="map">
+      <CategoryBar
+        value={cat}
+        onChange={(c) => {
+          setCat(c);
+          setQuery({ stage: "" });
+        }}
+        counts={counts}
+      />
+      <div className="sales-filters" data-fb="map.filters">
+        <select aria-label="Attention" value={q.attn ?? ""} onChange={(e) => setQuery({ attn: e.target.value })}>
+          <option value="">Any attention state</option>
+          <option value="any">Needs attention</option>
+          {codes.map((c) => (
+            <option key={c} value={c}>
+              {attentionLabel(c, personCentred ? "person" : "company")}
             </option>
           ))}
-          <option value="all">All segments</option>
         </select>
-        <Toggle label="Needs attention only" on={attentionOnly} onChange={(on) => setQuery({ attn: on ? "1" : "" })} />
+        <select aria-label="Stage" value={q.stage ?? ""} onChange={(e) => setQuery({ stage: e.target.value })}>
+          <option value="">Every stage</option>
+          {stages.map((s) => (
+            <option key={s} value={s}>
+              {stageLabel(s)}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Owner" value={q.owner ?? ""} onChange={(e) => setQuery({ owner: e.target.value })}>
+          <option value="">Every owner</option>
+          {owners.map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+        </select>
+        <Toggle label="Needs attention only" on={attentionOnly} onChange={(on) => setQuery({ attn: on ? "any" : "" })} />
         <span className="sales-filters-end sales-muted">
-          {list.length} {list.length === 1 ? "company" : "companies"} · {wanting} need attention
+          {nodes.length} {personCentred ? (nodes.length === 1 ? "node" : "nodes") : nodes.length === 1 ? "company" : "companies"} · {wanting} need attention
         </span>
       </div>
-      <MapLegend />
-      {list.length === 0 ? (
-        <Empty>{attentionOnly ? "No company needs attention." : "No companies in this segment."}</Empty>
-      ) : (
-        <div className="sales-map-grid">
-          {list.map((c) => (
-            <Constellation key={c.id} company={c} people={peopleOf.get(c.id) ?? []} extent={extent} onOpen={setOpenId} />
+      <MapPlane
+        nodes={nodes}
+        personCentred={personCentred}
+        selected={q.panel}
+        onOpen={(n) => openPanel(n.kind, n.id)}
+        onOpenPerson={(id) => openPanel("person", id)}
+      />
+      <Legend personCentred={personCentred} />
+    </div>
+  );
+}
+
+function MapPlane({
+  nodes,
+  personCentred,
+  onOpen,
+  onOpenPerson,
+  selected,
+}: {
+  selected?: string;
+  nodes: MapNode[];
+  personCentred: boolean;
+  onOpen: (n: MapNode) => void;
+  onOpenPerson: (id: string) => void;
+}) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const svg = useRef<SVGSVGElement>(null);
+  const [width, setWidth] = useState(DEFAULT_W);
+  const [t, setT] = useState<Transform>(() => fitFor(DEFAULT_W));
+  const VIEW_H = viewHFor(width);
+  const [hover, setHover] = useState<string | null>(null);
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const drag = useRef<{ x: number; y: number; tx: number; ty: number; moved: boolean } | null>(null);
+  const anim = useRef<number | null>(null);
+  const tRef = useRef(t);
+  tRef.current = t;
+  const nodeEls = useRef(new Map<string, SVGGElement>());
+
+  // Measure the width; refit when it changes (the plane opens fitted).
+  useLayoutEffect(() => {
+    const el = wrap.current;
+    if (!el) {
+      return;
+    }
+    let last = -1;
+    const measure = () => {
+      const w = Math.max(320, Math.round(el.getBoundingClientRect().width));
+      if (w !== last) {
+        last = w;
+        setWidth(w);
+        setT(fitFor(w));
+      }
+    };
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, []);
+
+  const animateTo = (target: Transform) => {
+    if (anim.current) {
+      cancelAnimationFrame(anim.current);
+    }
+    if (reduced()) {
+      setT(target);
+      return;
+    }
+    const from = tRef.current;
+    const start = performance.now();
+    const step = (now: number) => {
+      const f = Math.min(1, (now - start) / 180);
+      const e = 1 - (1 - f) ** 3;
+      setT({ k: from.k + (target.k - from.k) * e, tx: from.tx + (target.tx - from.tx) * e, ty: from.ty + (target.ty - from.ty) * e });
+      anim.current = f < 1 ? requestAnimationFrame(step) : null;
+    };
+    anim.current = requestAnimationFrame(step);
+  };
+  const zoomBy = (factor: number) => animateTo(zoomAt(tRef.current, factor, (PAD.l + width - PAD.r) / 2, (PAD.t + VIEW_H - PAD.b) / 2));
+  const fit = () => animateTo(fitFor(width));
+
+  // Wheel, pinch and trackpad zoom around the pointer (a non-passive listener,
+  // so the page does not scroll under the map).
+  useEffect(() => {
+    const el = svg.current;
+    if (!el) {
+      return;
+    }
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      const factor = Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * (e.ctrlKey ? 0.01 : 0.0018));
+      setT((cur) => zoomAt(cur, factor, e.clientX - r.left, e.clientY - r.top));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  // + / - / 0 anywhere on the map screen (not while typing).
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const a = document.activeElement as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable))) {
+        return;
+      }
+      if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        zoomBy(1.5);
+      } else if (e.key === "-" || e.key === "_") {
+        e.preventDefault();
+        zoomBy(1 / 1.5);
+      } else if (e.key === "0") {
+        e.preventDefault();
+        fit();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const screen = useMemo(() => nodes.map((n) => ({ n, ...toScreen(t, n.x, n.y) })), [nodes, t]);
+  const showPeople = !personCentred && t.k >= PEOPLE_ZOOM;
+  const showNames = t.k >= NAMES_ZOOM;
+
+  const dots: Dot[] = useMemo(() => {
+    if (!showPeople) {
+      return [];
+    }
+    const out: Dot[] = [];
+    for (const s of screen) {
+      const ppl = byAttention(s.n.people).slice(0, MAX_RING);
+      const ring = ringAround(s.x, s.y, s.n.r + 14, ppl.length);
+      ppl.forEach((p, i) => out.push({ key: `p:${p.id}`, person: p, x: ring[i].x, y: ring[i].y, r: dotRadius(p.size) }));
+    }
+    return out;
+  }, [screen, showPeople]);
+
+  // Labels never overlap: culled by attention, then size.
+  const labels = useMemo(() => {
+    const boxes: LabelBox[] = screen.map((s) => ({
+      id: s.n.key,
+      x: s.x + s.n.r + 4,
+      y: s.y - 7,
+      w: s.n.name.length * 6.4 + 4,
+      h: 14,
+      priority: s.n.priority,
+    }));
+    if (showNames) {
+      for (const d of dots) {
+        boxes.push({ id: d.key, x: d.x + d.r + 3, y: d.y - 6, w: d.person.name.length * 5.6 + 4, h: 12, priority: 5000 });
+      }
+    }
+    // Every mark is an obstacle a label must not cover.
+    const marks: LabelBox[] = [
+      ...screen.map((s) => ({ id: `m:${s.n.key}`, x: s.x - s.n.r, y: s.y - s.n.r, w: s.n.r * 2, h: s.n.r * 2, priority: -1 })),
+    ];
+    const kept = cullLabels([...marks, ...boxes]);
+    return new Set([...kept].filter((k) => !k.startsWith("m:")));
+  }, [screen, dots, showNames]);
+
+  const visiblePoints = useMemo(
+    () => [...screen.map((s) => ({ id: s.n.key, x: s.x, y: s.y })), ...dots.map((d) => ({ id: d.key, x: d.x, y: d.y }))],
+    [screen, dots],
+  );
+
+  const focusNode = (key: string) => {
+    const el = nodeEls.current.get(key);
+    setFocusKey(key);
+    if (el) {
+      el.focus({ preventScroll: true });
+    }
+    // Keep the focused node in view.
+    const p = visiblePoints.find((v) => v.id === key);
+    if (p && (p.x < PAD.l || p.x > width - PAD.r || p.y < PAD.t || p.y > VIEW_H - PAD.b)) {
+      const w = toWorld(tRef.current, p.x, p.y);
+      animateTo(centreOn(tRef.current, w.x, w.y, PAD.l + width - PAD.r, PAD.t + VIEW_H - PAD.b));
+    }
+  };
+
+  const onNodeKey = (e: KeyboardEvent, key: string, open: () => void) => {
+    const dirs: Record<string, Direction> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      open();
+    } else if (dirs[e.key]) {
+      e.preventDefault();
+      const next = nearestInDirection(visiblePoints, key, dirs[e.key]);
+      if (next !== key) {
+        focusNode(next);
+      }
+    }
+  };
+
+  const onDown = (e: RPointerEvent<SVGSVGElement>) => {
+    if ((e.target as Element).closest(".sales-mapn, .sales-mapdot")) {
+      return;
+    }
+    drag.current = { x: e.clientX, y: e.clientY, tx: t.tx, ty: t.ty, moved: false };
+  };
+  const onMove = (e: RPointerEvent<SVGSVGElement>) => {
+    const d = drag.current;
+    if (!d) {
+      return;
+    }
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (!d.moved && Math.abs(dx) + Math.abs(dy) > 3) {
+      // Capture only once it is a drag, so a click keeps its own target.
+      d.moved = true;
+      (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    }
+    if (!d.moved) {
+      return;
+    }
+    setT((cur) => ({ k: cur.k, tx: d.tx + dx, ty: d.ty + dy }));
+  };
+  const onUp = () => {
+    drag.current = null;
+  };
+
+  // The axes in screen space.
+  const xAt = (v: number) => toScreen(t, (v / 100) * WORLD.w, 0).x;
+  const yAt = (v: number) => toScreen(t, 0, WORLD.h - (v / 100) * WORLD.h).y;
+  const plot = { x0: PAD.l, x1: width - PAD.r, y0: PAD.t, y1: VIEW_H - PAD.b };
+  const clipX = (v: number) => Math.max(plot.x0, Math.min(plot.x1, v));
+  const clipY = (v: number) => Math.max(plot.y0, Math.min(plot.y1, v));
+  const mid = { x: xAt(50), y: yAt(50) };
+  const quad = (x0: number, x1: number, y0: number, y1: number) => ({
+    x: clipX(Math.min(x0, x1)),
+    y: clipY(Math.min(y0, y1)),
+    w: Math.max(0, clipX(Math.max(x0, x1)) - clipX(Math.min(x0, x1))),
+    h: Math.max(0, clipY(Math.max(y0, y1)) - clipY(Math.min(y0, y1))),
+  });
+  const hot = quad(xAt(0), mid.x, yAt(100), mid.y);
+  const plane = quad(xAt(0), xAt(100), yAt(100), yAt(0));
+  const step = tickStep(t.k / fitFor(width).k);
+  const tickVals = Array.from({ length: 100 / step + 1 }, (_, i) => i * step);
+  const quadrants = [
+    { key: "notyet", text: "Not yet", x: xAt(0) + 8, y: yAt(0) - 8, anchor: "start" as const },
+    { key: "priority", text: "Hot, we are not there yet", x: xAt(0) + 8, y: yAt(100) + 16, anchor: "start" as const },
+    { key: "engaged", text: "Hot and engaged", x: xAt(100) - 8, y: yAt(100) + 16, anchor: "end" as const },
+    { key: "quiet", text: "Engaged, quiet market", x: xAt(100) - 8, y: yAt(0) - 8, anchor: "end" as const },
+  ];
+
+  const hovered = hover ? (screen.find((s) => s.n.key === hover) ?? dots.find((d) => d.key === hover)) : undefined;
+
+  // The overview inset.
+  const inset = { w: 168, h: (168 * WORLD.h) / WORLD.w };
+  const is = inset.w / WORLD.w;
+  const vw0 = toWorld(t, plot.x0, plot.y0);
+  const vw1 = toWorld(t, plot.x1, plot.y1);
+
+  return (
+    <div className="sales-map-wrap" ref={wrap}>
+      <svg
+        ref={svg}
+        className={`sales-map-svg${drag.current?.moved ? " sales-map-dragging" : ""}`}
+        width={width}
+        height={VIEW_H}
+        viewBox={`0 0 ${width} ${VIEW_H}`}
+        role="group"
+        data-fb="map.plane"
+        aria-label={`Map: ${nodes.length} ${personCentred ? "nodes" : "companies"}, our relationship across, their public interest up. Arrow keys move between nodes, Enter opens one, plus and minus zoom, 0 fits.`}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+      >
+        <defs>
+          <clipPath id="sales-map-clip">
+            <rect x={plot.x0} y={plot.y0} width={plot.x1 - plot.x0} height={plot.y1 - plot.y0} />
+          </clipPath>
+        </defs>
+        <rect className="sales-map-outside" x={plot.x0} y={plot.y0} width={plot.x1 - plot.x0} height={plot.y1 - plot.y0} />
+        <rect className="sales-map-bg" x={plane.x} y={plane.y} width={plane.w} height={plane.h} />
+        <g clipPath="url(#sales-map-clip)" data-fb="map.quadrants">
+          <rect className="sales-map-hot" x={hot.x} y={hot.y} width={hot.w} height={hot.h} />
+          {tickVals.map((v) => (
+            <g key={v}>
+              <line className={v === 50 ? "sales-map-mid" : "sales-map-gridline"} x1={xAt(v)} x2={xAt(v)} y1={clipY(yAt(100))} y2={clipY(yAt(0))} />
+              <line className={v === 50 ? "sales-map-mid" : "sales-map-gridline"} x1={clipX(xAt(0))} x2={clipX(xAt(100))} y1={yAt(v)} y2={yAt(v)} />
+            </g>
           ))}
+          {quadrants.filter((qd) => {
+            const w = qd.text.length * 6.6;
+            const x0 = qd.anchor === "start" ? qd.x : qd.x - w;
+            return !screen.some((s) => s.x + s.n.r > x0 && s.x - s.n.r < x0 + w && s.y + s.n.r > qd.y - 12 && s.y - s.n.r < qd.y + 3);
+          }).map((qd) => (
+            <text key={qd.key} className={`sales-map-quad sales-map-quad-${qd.key}`} x={qd.x} y={qd.y} textAnchor={qd.anchor}>
+              {qd.text}
+            </text>
+          ))}
+        </g>
+        <g className="sales-map-axis" aria-hidden="true" data-fb="map.axes">
+          {tickVals.map((v) =>
+            xAt(v) >= plot.x0 - 1 && xAt(v) <= plot.x1 + 1 ? (
+              <text key={`x${v}`} x={xAt(v)} y={plot.y1 + 16} textAnchor="middle">
+                {v}
+              </text>
+            ) : null,
+          )}
+          {tickVals.map((v) =>
+            yAt(v) >= plot.y0 - 1 && yAt(v) <= plot.y1 + 1 ? (
+              <text key={`y${v}`} x={plot.x0 - 8} y={yAt(v)} dy="0.32em" textAnchor="end">
+                {v}
+              </text>
+            ) : null,
+          )}
+          <text className="sales-map-axis-title" x={(plot.x0 + plot.x1) / 2} y={VIEW_H - 10} textAnchor="middle" data-fb="map.axis.x">
+            Our relationship →
+          </text>
+          <text
+            className="sales-map-axis-title"
+            transform={`translate(16 ${(plot.y0 + plot.y1) / 2}) rotate(-90)`}
+            textAnchor="middle"
+            data-fb="map.axis.y"
+          >
+            Their public interest →
+          </text>
+        </g>
+        <g clipPath="url(#sales-map-clip)">
+          {showPeople &&
+            screen.map((s) =>
+              s.n.people.length > 0 ? (
+                <g key={`rays-${s.n.key}`} className="sales-map-rays">
+                  {dots
+                    .filter((d) => d.person.company_id === s.n.id)
+                    .map((d) => (
+                      <line key={d.key} className="sales-map-ray" x1={s.x} y1={s.y} x2={d.x} y2={d.y} />
+                    ))}
+                </g>
+              ) : null,
+            )}
+          {screen.map((s) => {
+            const n = s.n;
+            const code = n.attention[0];
+            const of = n.kind === "company" ? "company" : "person";
+            const open = () => onOpen(n);
+            const label = `${n.name}${n.subtitle ? `, ${n.subtitle}` : ""}: ${stageLabel(n.stage)}; our relationship ${Math.round(n.warmth)}, their interest ${Math.round(n.interest)}; ${attnWords(n.attention, of)}${n.target ? `; ${n.covered} of ${n.target} people engaged` : ""}`;
+            return (
+              <g
+                key={n.key}
+                ref={(el) => {
+                  if (el) {
+                    nodeEls.current.set(n.key, el);
+                  } else {
+                    nodeEls.current.delete(n.key);
+                  }
+                }}
+                className={`sales-mapn sales-mapn-${n.kind} ${n.kind === "company" ? "sales-mapco-" : "sales-mapst-"}${n.stage}${focusKey === n.key ? " sales-mapn-focus" : ""}${selected === n.key ? " sales-map-selected" : ""}`}
+                role="button"
+                tabIndex={0}
+                aria-label={label}
+                data-fb={`map.node.${n.kind}`}
+                onClick={open}
+                onKeyDown={(e) => onNodeKey(e, n.key, open)}
+                onMouseEnter={() => setHover(n.key)}
+                onMouseLeave={() => setHover((h) => (h === n.key ? null : h))}
+                onFocus={() => {
+                  setHover(n.key);
+                  setFocusKey(n.key);
+                }}
+                onBlur={() => setHover((h) => (h === n.key ? null : h))}
+              >
+                <circle className="sales-map-hit" cx={s.x} cy={s.y} r={Math.max(12, n.r + 6)} />
+                {n.target !== undefined && n.target > 0 && (
+                  <>
+                    <circle className="sales-map-arc-track" cx={s.x} cy={s.y} r={n.r + 3} />
+                    <path className="sales-map-arc" d={arcPath(s.x, s.y, n.r + 3, (n.covered ?? 0) / n.target)} />
+                  </>
+                )}
+                {code && <circle className={`sales-map-ring sales-attn-${of}-${code}`} cx={s.x} cy={s.y} r={n.r + (n.target ? 7 : 4)} />}
+                <circle className="sales-map-disc" cx={s.x} cy={s.y} r={n.r} />
+                <circle className="sales-map-focusring" cx={s.x} cy={s.y} r={n.r + (n.target ? 11 : 8)} />
+                {labels.has(n.key) && (
+                  <text className={`sales-map-label${code ? " sales-map-label-wants" : ""}`} x={s.x + n.r + 5} y={s.y} dy="0.32em">
+                    {n.name}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+          {dots.map((d) => {
+            const a = d.person.attention[0];
+            const open = () => onOpenPerson(d.person.id);
+            return (
+              <g
+                key={d.key}
+                ref={(el) => {
+                  if (el) {
+                    nodeEls.current.set(d.key, el);
+                  } else {
+                    nodeEls.current.delete(d.key);
+                  }
+                }}
+                className={`sales-mapdot sales-mapst-${d.person.stage}${selected === d.key ? " sales-map-selected" : ""}`}
+                role="button"
+                tabIndex={0}
+                aria-label={`${d.person.name}${d.person.title ? `, ${d.person.title}` : ""}: ${stageLabel(d.person.stage)}; our relationship ${Math.round(d.person.warmth)}, their interest ${Math.round(d.person.interest)}; ${attnWords(d.person.attention, "person")}`}
+                data-fb="map.node.person"
+                onClick={open}
+                onKeyDown={(e) => onNodeKey(e, d.key, open)}
+                onMouseEnter={() => setHover(d.key)}
+                onMouseLeave={() => setHover((h) => (h === d.key ? null : h))}
+                onFocus={() => setHover(d.key)}
+                onBlur={() => setHover((h) => (h === d.key ? null : h))}
+              >
+                <circle className="sales-map-hit" cx={d.x} cy={d.y} r={d.r + 6} />
+                {a && <circle className={`sales-map-ring sales-attn-person-${a}`} cx={d.x} cy={d.y} r={d.r + 3} />}
+                <circle className="sales-map-dot-fill" cx={d.x} cy={d.y} r={d.r} />
+                <circle className="sales-map-focusring" cx={d.x} cy={d.y} r={d.r + 6} />
+                {labels.has(d.key) && (
+                  <text className="sales-map-label sales-map-label-person" x={d.x + d.r + 4} y={d.y} dy="0.32em">
+                    {d.person.name}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </g>
+      </svg>
+
+      {hovered && <HoverCard hovered={hovered} width={width - PAD.r} viewH={VIEW_H} />}
+
+      <div className="sales-map-zoom" data-fb="map.zoom">
+        <button type="button" className="btn" aria-label="Zoom in (+)" title="Zoom in (+)" onClick={() => zoomBy(1.5)}>
+          +
+        </button>
+        <button type="button" className="btn" aria-label="Zoom out (−)" title="Zoom out (−)" onClick={() => zoomBy(1 / 1.5)}>
+          −
+        </button>
+        <button type="button" className="btn" aria-label="Fit everything (0)" title="Fit everything (0)" onClick={fit}>
+          Fit
+        </button>
+        <span className="sales-muted sales-map-zoom-k">{showPeople ? (showNames ? "people and names" : "people shown") : "zoom in for people"}</span>
+      </div>
+
+      <svg
+        className="sales-map-inset"
+        width={inset.w}
+        height={inset.h}
+        viewBox={`0 0 ${inset.w} ${inset.h}`}
+        role="img"
+        aria-label="Overview; click to move the view there"
+        data-fb="map.overview"
+        onClick={(e) => {
+          const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
+          const wx = (e.clientX - r.left) / is;
+          const wy = (e.clientY - r.top) / is;
+          animateTo(centreOn(tRef.current, wx, wy, plot.x0 + plot.x1, plot.y0 + plot.y1));
+        }}
+      >
+        <rect className="sales-map-inset-bg" x={0} y={0} width={inset.w} height={inset.h} />
+        {nodes.map((n) => (
+          <circle key={n.key} className={`sales-map-inset-dot ${n.kind === "company" ? "sales-mapco-" : "sales-mapst-"}${n.stage}`} cx={n.x * is} cy={n.y * is} r={1.8} />
+        ))}
+        <rect
+          className="sales-map-inset-view"
+          x={Math.max(0, vw0.x * is)}
+          y={Math.max(0, vw0.y * is)}
+          width={Math.max(2, Math.min(inset.w, vw1.x * is) - Math.max(0, vw0.x * is))}
+          height={Math.max(2, Math.min(inset.h, vw1.y * is) - Math.max(0, vw0.y * is))}
+        />
+      </svg>
+    </div>
+  );
+}
+
+function HoverCard({ hovered, width, viewH }: { hovered: { n: MapNode; x: number; y: number } | Dot; width: number; viewH: number }) {
+  const isDot = "person" in hovered;
+  const x = hovered.x;
+  const y = hovered.y;
+  const r = isDot ? hovered.r : hovered.n.r;
+  const name = isDot ? hovered.person.name : hovered.n.name;
+  const stage = isDot ? hovered.person.stage : hovered.n.stage;
+  const kind = isDot ? "person" : hovered.n.kind;
+  const warmth = isDot ? hovered.person.warmth : hovered.n.warmth;
+  const interest = isDot ? hovered.person.interest : hovered.n.interest;
+  const attention = isDot ? hovered.person.attention : hovered.n.attention;
+  const subtitle = isDot ? hovered.person.title : hovered.n.subtitle;
+  const { people } = useSales();
+  const person = kind === "person" ? people.get(isDot ? hovered.person.id : hovered.n.id) : undefined;
+  const left = Math.max(8, Math.min(width - 250, x + r + 12));
+  const below = y < 170;
+  return (
+    <div
+      className="sales-tooltip sales-map-card2"
+      role="status"
+      style={{ left, top: below ? y + r + 10 : undefined, bottom: below ? undefined : viewH - y + r + 10 }}
+    >
+      <div className="sales-strong">{name}</div>
+      {subtitle && <div className="sales-muted">{subtitle}</div>}
+      <div className="sales-map-tip-row">
+        <StageChip stage={stage} of={kind === "company" ? "company" : "person"} />
+      </div>
+      <div className="sales-map-tip-row">
+        <span>
+          <strong>{Math.round(warmth)}</strong> <span className="sales-muted">our relationship</span>
+        </span>
+        <span>
+          <strong>{Math.round(interest)}</strong> <span className="sales-muted">their interest</span>
+        </span>
+      </div>
+      {attention.length > 0 && (
+        <div className="sales-map-tip-row">
+          <AttentionRing code={attention[0]} of={kind === "company" ? "company" : "person"} />
+          <span>{attnWords(attention, kind === "company" ? "company" : "person")}</span>
         </div>
       )}
-      {open && <MapPanel company={open} onClose={() => setOpenId(null)} />}
+      {!isDot && hovered.n.target ? (
+        <div className="sales-muted">
+          {hovered.n.covered} of {hovered.n.target} people engaged
+        </div>
+      ) : null}
+      {person && <div className="sales-muted">Next: {person.next_step}</div>}
     </div>
   );
 }

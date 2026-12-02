@@ -4,7 +4,9 @@ import (
 	"encoding/csv"
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -22,17 +24,26 @@ type CompanyRecord struct {
 	Domain   string `json:"domain,omitempty" jsonschema:"the website or bare domain"`
 	LinkedIn string `json:"linkedin,omitempty"`
 	ApolloID string `json:"apollo_id,omitempty"`
+	// From Apollo's "# Employees", "Annual Revenue", "Industry" and the
+	// company's "Country".
+	Employees  int    `json:"employees,omitempty"`
+	RevenueUSD int64  `json:"revenue_usd,omitempty"`
+	Industry   string `json:"industry,omitempty"`
+	Country    string `json:"country,omitempty"`
 }
 
 // PersonRecord is one person to import, with the company they work at.
 type PersonRecord struct {
-	Name     string        `json:"name"`
-	Title    string        `json:"title,omitempty"`
-	Email    string        `json:"email,omitempty"`
-	LinkedIn string        `json:"linkedin,omitempty"`
-	Location string        `json:"location,omitempty"`
-	ApolloID string        `json:"apollo_id,omitempty"`
-	Company  CompanyRecord `json:"company"`
+	Name     string `json:"name"`
+	Title    string `json:"title,omitempty"`
+	Email    string `json:"email,omitempty"`
+	LinkedIn string `json:"linkedin,omitempty"`
+	Location string `json:"location,omitempty"`
+	ApolloID string `json:"apollo_id,omitempty"`
+	// Seniority is Apollo's (owner, founder, c_suite, partner, vp, head,
+	// director, manager, senior, entry, intern).
+	Seniority string        `json:"seniority,omitempty"`
+	Company   CompanyRecord `json:"company"`
 }
 
 // ImportRow says what an import does with one record.
@@ -119,12 +130,16 @@ func ParseCSV(data string) (format string, companies []CompanyRecord, people []P
 		}
 		return false
 	}
-	companyOf := func(row []string, nameKeys ...string) CompanyRecord {
+	companyOf := func(row []string, countryKeys []string, nameKeys ...string) CompanyRecord {
 		return CompanyRecord{
-			Name:     get(row, nameKeys...),
-			Domain:   get(row, "website", "domain", "companydomain", "companywebsite", "companyurl"),
-			LinkedIn: get(row, "companylinkedinurl", "companylinkedin"),
-			ApolloID: get(row, "apolloaccountid", "accountid"),
+			Name:       get(row, nameKeys...),
+			Domain:     get(row, "website", "domain", "companydomain", "companywebsite", "companyurl"),
+			LinkedIn:   get(row, "companylinkedinurl", "companylinkedin"),
+			ApolloID:   get(row, "apolloaccountid", "accountid"),
+			Employees:  int(parseAmount(get(row, "employees", "numberofemployees", "employeecount", "companyemployees"))),
+			RevenueUSD: parseAmount(get(row, "annualrevenue", "revenue", "companyannualrevenue")),
+			Industry:   get(row, "industry", "companyindustry"),
+			Country:    get(row, countryKeys...),
 		}
 	}
 	switch {
@@ -142,24 +157,50 @@ func ParseCSV(data string) (format string, companies []CompanyRecord, people []P
 				}
 			}
 			people = append(people, PersonRecord{
-				Name:     name,
-				Title:    get(row, "title", "jobtitle", "position"),
-				Email:    get(row, "email", "workemail", "emailaddress"),
-				LinkedIn: get(row, "personlinkedinurl", "linkedin", "linkedinurl", "linkedinprofile", "linkedinprofileurl"),
-				Location: strings.Join(loc, ", "),
-				ApolloID: get(row, "apollocontactid", "contactid"),
-				Company:  companyOf(row, "company", "companyname", "organization", "organizationname", "account", "accountname"),
+				Name:      name,
+				Title:     get(row, "title", "jobtitle", "position"),
+				Email:     get(row, "email", "workemail", "emailaddress"),
+				LinkedIn:  get(row, "personlinkedinurl", "linkedin", "linkedinurl", "linkedinprofile", "linkedinprofileurl"),
+				Location:  strings.Join(loc, ", "),
+				ApolloID:  get(row, "apollocontactid", "contactid"),
+				Seniority: get(row, "seniority"),
+				Company:   companyOf(row, []string{"companycountry"}, "company", "companyname", "organization", "organizationname", "account", "accountname"),
 			})
 		}
 	case has("company", "companyname", "name", "organization", "accountname"):
 		format = "companies"
 		for _, row := range rows[1:] {
-			companies = append(companies, companyOf(row, "company", "companyname", "name", "organization", "accountname"))
+			companies = append(companies, companyOf(row, []string{"country", "companycountry"}, "company", "companyname", "name", "organization", "accountname"))
 		}
 	default:
 		return "", nil, nil, ErrUnknownCSV
 	}
 	return format, companies, people, nil
+}
+
+// parseAmount reads a head count or a revenue as Apollo and spreadsheets
+// write them: "1,200", "$45.5M", "2B", "500K", "1 000 000"; 0 when it is
+// not a number.
+func parseAmount(s string) int64 {
+	s = strings.ToUpper(strings.TrimSpace(s))
+	s = strings.NewReplacer("$", "", ",", "", " ", "", "\u00a0", "", "USD", "").Replace(s)
+	if s == "" {
+		return 0
+	}
+	mult := 1.0
+	switch s[len(s)-1] {
+	case 'K':
+		mult, s = 1e3, s[:len(s)-1]
+	case 'M':
+		mult, s = 1e6, s[:len(s)-1]
+	case 'B':
+		mult, s = 1e9, s[:len(s)-1]
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || v < 0 {
+		return 0
+	}
+	return int64(math.Round(v * mult))
 }
 
 // sniffDelimiter picks the separator of the header line: Apollo exports
@@ -406,6 +447,7 @@ func (pl *planner) company(r CompanyRecord, row bool) int {
 	fillBlank(&changes, "domain", &c.Domain, NormalizeDomain(r.Domain))
 	fillBlank(&changes, "linkedin", &c.LinkedIn, strings.TrimSpace(r.LinkedIn))
 	fillBlank(&changes, "apollo_id", &c.ApolloID, r.ApolloID)
+	fillCompanyFacts(&changes, c, r)
 	if len(changes) > 0 {
 		pl.touchedCompany[i] = true
 		if !pl.createdCompany[i] && !pl.reported[i] {
@@ -431,7 +473,8 @@ func (pl *planner) createCompany(r CompanyRecord, name string) int {
 		name = NormalizeDomain(r.Domain)
 	}
 	c := Company{ID: pl.o.NewID(), Name: name, Domain: NormalizeDomain(r.Domain), LinkedIn: strings.TrimSpace(r.LinkedIn),
-		ApolloID: r.ApolloID, Segment: pl.o.Segment, Tier: pl.o.Tier, CreatedAt: pl.o.Now, CreatedBy: pl.o.By}
+		ApolloID: r.ApolloID, Segment: pl.o.Segment, Tier: pl.o.Tier, CreatedAt: pl.o.Now, CreatedBy: pl.o.By,
+		Employees: r.Employees, RevenueUSD: r.RevenueUSD, Industry: strings.TrimSpace(r.Industry), Country: strings.TrimSpace(r.Country)}
 	pl.all = append(pl.all, c)
 	i := len(pl.all) - 1
 	pl.ix.addCompany(c, i)
@@ -467,7 +510,8 @@ func (pl *planner) person(r PersonRecord) {
 	}
 	if !ok {
 		p := Person{ID: pl.o.NewID(), Name: name, Title: r.Title, CompanyID: companyID, Email: strings.TrimSpace(r.Email),
-			LinkedIn: strings.TrimSpace(r.LinkedIn), Location: r.Location, ApolloID: r.ApolloID, CreatedAt: pl.o.Now, CreatedBy: pl.o.By}
+			LinkedIn: strings.TrimSpace(r.LinkedIn), Location: r.Location, ApolloID: r.ApolloID, CreatedAt: pl.o.Now, CreatedBy: pl.o.By,
+			Seniority: NormalizeSeniority(r.Seniority)}
 		if companyID == "" {
 			p.Employer = r.Company.Name
 		}
@@ -486,6 +530,10 @@ func (pl *planner) person(r PersonRecord) {
 	fillBlank(&changes, "linkedin", &p.LinkedIn, strings.TrimSpace(r.LinkedIn))
 	fillBlank(&changes, "location", &p.Location, r.Location)
 	fillBlank(&changes, "apollo_id", &p.ApolloID, r.ApolloID)
+	if lvl := NormalizeSeniority(r.Seniority); p.Seniority == "" && lvl != "" {
+		p.Seniority = lvl
+		changes = append(changes, "seniority")
+	}
 	row := ImportRow{Action: "skip", Kind: "person", Name: p.Name, Company: companyName}
 	var warnings []string
 	if companyID != "" && p.CompanyID != companyID {
@@ -506,6 +554,20 @@ func (pl *planner) person(r PersonRecord) {
 	}
 	row.Reason = strings.Join(warnings, "; ")
 	pl.plan.Rows = append(pl.plan.Rows, row)
+}
+
+// fillCompanyFacts fills a company's empty size, industry and country.
+func fillCompanyFacts(changes *[]string, c *Company, r CompanyRecord) {
+	if c.Employees == 0 && r.Employees > 0 {
+		c.Employees = r.Employees
+		*changes = append(*changes, "employees")
+	}
+	if c.RevenueUSD == 0 && r.RevenueUSD > 0 {
+		c.RevenueUSD = r.RevenueUSD
+		*changes = append(*changes, "revenue_usd")
+	}
+	fillBlank(changes, "industry", &c.Industry, strings.TrimSpace(r.Industry))
+	fillBlank(changes, "country", &c.Country, strings.TrimSpace(r.Country))
 }
 
 func contains(xs []string, x string) bool {

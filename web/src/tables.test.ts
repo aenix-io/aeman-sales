@@ -30,6 +30,12 @@ function company(over: Partial<Company> & { id: string; name: string }): Company
     due: false,
     can_push: false,
     attention: [],
+    warmth: 0,
+    interest: 0,
+    size: 50,
+    covered: 0,
+    coverage_target: 4,
+    suggest_piece: false,
     ...over,
   };
 }
@@ -46,6 +52,11 @@ function person(over: Partial<Person> & { id: string; name: string }): Person {
     next_step: "",
     guest_invited: false,
     attention: [],
+    category: "dream100",
+    warmth: 0,
+    interest: 0,
+    size: 25,
+    suggest_piece: false,
     ...over,
   };
 }
@@ -109,7 +120,7 @@ describe("sortRows", () => {
 const anna = person({ id: "p1", name: "Anna Berg", title: "CTO", company_id: "c1", role: "decision_maker", stage: "ready", ready_to_connect: true, quiet_days: 2, our_touches: 3, their_reactions: 1 });
 const bob = person({ id: "p2", name: "Bob Ito", title: "SRE lead", company_id: "c2", role: "technical", stage: "connected", quiet: true, quiet_days: 30, offer_reasons: ["Talk at KubeCon"] });
 const cleo = person({ id: "p3", name: "Cleo Park", title: "VP Eng", employer: "Gamma", alumni: true, stage: "warming", history: [{ company_id: "c1", company_name: "Acme Cloud", title: "Director", until: "2026-10-01" }, { company_name: "Older Co", until: "2024-01-01" }] });
-const dan = person({ id: "p4", name: "Dan Cold", company_id: "c3", stage: "cold" });
+const dan = person({ id: "p4", name: "Dan Cold", company_id: "c3", stage: "cold", category: "foundation" });
 const people = [anna, bob, cleo, dan];
 
 describe("filterPeople", () => {
@@ -118,7 +129,7 @@ describe("filterPeople", () => {
     expect(filterPeople(people, byId, { alumni: "1" }).map((p) => p.id)).toEqual(["p1", "p2", "p3", "p4"]);
   });
 
-  it("filters by stage, role and the company's segment", () => {
+  it("filters by stage, role and the person's category (their own, else their company's — the server's)", () => {
     expect(filterPeople(people, byId, { stage: "connected" }).map((p) => p.id)).toEqual(["p2"]);
     expect(filterPeople(people, byId, { role: "technical" }).map((p) => p.id)).toEqual(["p2"]);
     expect(filterPeople(people, byId, { segment: "foundation" }).map((p) => p.id)).toEqual(["p4"]);

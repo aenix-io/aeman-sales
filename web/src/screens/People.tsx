@@ -19,7 +19,8 @@ import {
 import { Link, useSales } from "../context";
 import { absoluteDate } from "../format";
 import { PersonForm } from "../forms";
-import { PERSON_STAGES, ROLES, SEGMENTS, kindLabel, roleLabel, segmentLabel, stageLabel } from "../kinds";
+import { CategoryBar, useCategory } from "../category";
+import { PERSON_STAGES, ROLES, kindLabel, roleLabel, segmentLabel, stageLabel } from "../kinds";
 import { QuickLog } from "../QuickLog";
 import { companyHref, personHref } from "../routes";
 import { companyName, filterPeople, lastLeft, personSortValue, sortRows } from "../tables";
@@ -48,11 +49,13 @@ function LastTouchCell({ p }: { p: Person }) {
 }
 
 export function PeopleScreen() {
-  const { state, companies, route, setQuery, navigate, canWrite } = useSales();
+  const { state, companies, route, setQuery, canWrite, openPanel } = useSales();
   const q = route.query;
   const sort = useSort("name");
   const [adding, setAdding] = useState(false);
-  const rows = filterPeople(state.people, companies, q);
+  const [cat, setCat] = useCategory(false);
+  const rows = filterPeople(state.people, companies, { ...q, segment: cat });
+  const counts = Object.fromEntries(state.segments.map((x) => [x.id, state.people.filter((p) => !p.alumni && p.category === x.id).length]));
   const sv = (key: string) => (p: Person) => personSortValue(p, key, companies);
 
   const columns: Column<Person>[] = [
@@ -71,6 +74,8 @@ export function PeopleScreen() {
     { key: "role", label: "Role", sort: sv("role"), render: (p) => roleLabel(p.role) },
     { key: "stage", label: "Stage", sort: sv("stage"), render: (p) => <StageChip stage={p.stage} /> },
     { key: "attention", label: "Attention", sort: sv("attention"), render: (p) => <AttentionMark attention={p.attention} /> },
+    { key: "warmth", label: "Warmth", numeric: true, sort: sv("warmth"), render: (p) => <span title="Our relationship, 0–100">{Math.round(p.warmth)}</span> },
+    { key: "interest", label: "Interest", numeric: true, sort: sv("interest"), render: (p) => <span title="Their public interest, 0–100">{Math.round(p.interest)}</span> },
     {
       key: "touches",
       label: "Ours / theirs",
@@ -96,20 +101,13 @@ export function PeopleScreen() {
 
   return (
     <div className="sales-page">
-      <div className="sales-filters">
+      <CategoryBar value={cat} onChange={setCat} counts={counts} />
+      <div className="sales-filters" data-fb="people.filters">
         <select aria-label="Stage" value={q.stage ?? ""} onChange={(e) => setQuery({ stage: e.target.value })}>
           <option value="">All stages</option>
           {PERSON_STAGES.map((s) => (
             <option key={s} value={s}>
               {stageLabel(s)}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Company segment" value={q.segment ?? ""} onChange={(e) => setQuery({ segment: e.target.value })}>
-          <option value="">All segments</option>
-          {SEGMENTS.map((s) => (
-            <option key={s} value={s}>
-              {segmentLabel(s)}
             </option>
           ))}
         </select>
@@ -150,8 +148,8 @@ export function PeopleScreen() {
         columns={columns}
         rowKey={(p) => p.id}
         sort={sort}
-        onRowClick={(p) => navigate(personHref(p.id))}
-        empty={<Empty>{state.people.length === 0 ? "No people yet." : "No people match these filters."}</Empty>}
+        onRowClick={(p) => openPanel("person", p.id)}
+        empty={<Empty>{state.people.length === 0 ? "No people yet." : `No people in ${segmentLabel(cat)} match these filters.`}</Empty>}
       />
       {adding && <PersonForm onClose={() => setAdding(false)} />}
     </div>
@@ -159,7 +157,7 @@ export function PeopleScreen() {
 }
 
 export function AlumniScreen() {
-  const { state, companies, navigate } = useSales();
+  const { state, companies, openPanel } = useSales();
   const sort = useSort("left", "desc");
   const rows = state.people.filter((p) => p.alumni);
   const sv = (key: string) => (p: Person) => personSortValue(p, key, companies);
@@ -222,7 +220,7 @@ export function AlumniScreen() {
         columns={columns}
         rowKey={(p) => p.id}
         sort={sort}
-        onRowClick={(p) => navigate(personHref(p.id))}
+        onRowClick={(p) => openPanel("person", p.id)}
         empty={<Empty>Nobody has left a tracked company yet.</Empty>}
       />
     </div>

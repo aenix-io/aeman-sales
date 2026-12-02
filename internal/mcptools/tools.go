@@ -27,13 +27,19 @@ func AddTools(s *mcp.Server, svc *service.Service, who Who) {
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_add_signals", Description: "Record market signals and public appearances in bulk. Duplicates (same URL for the same company) are skipped and reported, so a batch can be re-run safely. Each signal needs company_id, category, title and preferably url, a one-sentence summary of why it matters, relevance 1–3 and the day it happened (at)."}, t.addSignals)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_mark_researched", Description: "Close today's research pass for companies, each with a one-line note of what was found (or that nothing was)."}, t.markResearched)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_find", Description: "Find companies and people by name, domain, title or LinkedIn URL (case-insensitive substring). Returns ids for the other tools."}, t.find)
-	mcp.AddTool(s, &mcp.Tool{Name: "sales_dossier", Description: "Everything about one company (company_id) or one person (person_id): derived stage, next step, offer reasons, people, and the whole timeline of touches and signals."}, t.dossier)
+	mcp.AddTool(s, &mcp.Tool{Name: "sales_dossier", Description: "Everything about one company (company_id) or one person (person_id): derived stage, scores (warmth, interest, size), coverage, next step, offer reasons, people, the content pieces made for them, the warmth and interest at the end of each of the last 26 weeks, and the whole timeline of touches and signals (a company's includes its people's)."}, t.dossier)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_import", Description: "Import companies and people — e.g. what the Apollo tools returned. Matches what is on record by Apollo id, domain, LinkedIn, email and name, only fills empty fields, never moves a person (a changed employer is reported instead). Use dry_run first to show the user what will happen."}, t.importRecords)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_log_touch", Description: "Log one interaction the user describes: what we did (comment_post, same_thread, comment_company_post, like, email, met, connect_sent, message, offer, podcast_invite, media_invite) or what they did (reacted, engaged, connect_accepted, replied, meeting, commercial_reply, podcast_accepted, media_accepted), or both (podcast_recorded, media_published — the guest track of our podcast and our media). Find the person with sales_find first. LinkedIn actions are done by the user by hand; this only records them."}, t.logTouch)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_update_person", Description: "Edit a person's fields, or record that they left their company (moved): to a tracked company (company_id) or an untracked one (employer). A person who left without joining a tracked company becomes alumni and stays in the work."}, t.updatePerson)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_add_event", Description: "Add an event of ours (webinar, conference, meetup). An upcoming event gives connected people a reason to hear from us."}, t.addEvent)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_progress", Description: "How the outreach moves, week by week (12 weeks by default), for one segment (dream100, integrator, foundation, industry, science, other) or all: people and companies by stage as each week ended, the week's activity (touches, reactions, connections, guest invitations, offers, meetings, hand-overs), who moved up this week, and this week's pace against the weekly targets."}, t.progress)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_pipeline", Description: "The Pipedrive pipeline report: open and weighted pipeline, new pipeline, won and lost (churn), win rate, forecast by close month, stages, deals moved this week, overdue deals and deals that came from the sales module."}, t.pipeline)
+	mcp.AddTool(s, &mcp.Tool{Name: "sales_actions", Description: "Today's prioritised to-do list, grouped: hand over to Pipedrive, write (with the reasons), connect, invite as a guest, share the piece made for them, ping the quiet, like or comment (warming people with no public touch of ours for a week, the most interested first), react to company news, update data (today's research batch). Each row names the person or company, the reason and the touch the action records. Optional segment filter."}, t.actions)
+	mcp.AddTool(s, &mcp.Tool{Name: "sales_add_content", Description: "Record a content piece made for particular people or companies (an article, post, episode, webinar or video), with its URL, channel (habr, blog, linkedin, youtube, podcast), published_at and the targets' ids. Once published, the Actions list asks to share it with each person it was made for; sharing is logged as a content_shared touch with content_id, their reaction as content_engaged."}, t.addContent)
+	mcp.AddTool(s, &mcp.Tool{Name: "sales_content", Description: "List the content pieces, newest first; with target (a person's or a company's id), only those made for it."}, t.content)
+	mcp.AddTool(s, &mcp.Tool{Name: "sales_feedback_list", Description: "The sales team's comments on the interface, newest first: the element (its data-fb id), the screen route, the label the element showed, the text, the author, the status (open, done, wontfix) and the replies. Default: open ones. Read them to improve the UI, then close each with sales_feedback_close naming the change."}, t.feedbackList)
+	mcp.AddTool(s, &mcp.Tool{Name: "sales_feedback_reply", Description: "Reply to a comment on the interface (keeps its status)."}, t.feedbackReply)
+	mcp.AddTool(s, &mcp.Tool{Name: "sales_feedback_close", Description: "Close a comment on the interface as done (the change is made) or wontfix, with a reply naming the change or the reason."}, t.feedbackClose)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_push_to_pipedrive", Description: "Hand a company over to Pipedrive: organisation, the chosen people and a deal with the history as a note. Refused until a person there has answered commercially (booked a meeting or asked for a proposal). Confirm with the user before calling."}, t.push)
 }
 
@@ -329,12 +335,15 @@ func (t *tools) dossier(ctx context.Context, _ *mcp.CallToolRequest, in dossierI
 					signals = append(signals, x)
 				}
 			}
+			hist, _ := t.svc.History("", p.ID, 0)
 			return nil, struct {
-				Person  model.PersonView `json:"person"`
-				Company string           `json:"company,omitempty"`
-				Touches []model.Touch    `json:"touches"`
-				Signals []model.Signal   `json:"signals"`
-			}{p, names[p.CompanyID], newestTouches(touches), newestSignals(signals)}, nil
+				Person  model.PersonView   `json:"person"`
+				Company string             `json:"company,omitempty"`
+				Content []model.Content    `json:"content"`
+				History []model.ScorePoint `json:"history"`
+				Touches []model.Touch      `json:"touches"`
+				Signals []model.Signal     `json:"signals"`
+			}{p, names[p.CompanyID], t.svc.ContentFor(p.ID), hist, newestTouches(touches), newestSignals(signals)}, nil
 		}
 		return nil, nil, service.NotFound("person", in.PersonID)
 	case in.CompanyID != "":
@@ -343,27 +352,32 @@ func (t *tools) dossier(ctx context.Context, _ *mcp.CallToolRequest, in dossierI
 				continue
 			}
 			people := []brief{}
+			in := map[string]bool{}
 			for _, p := range v.People {
 				if p.CompanyID == c.ID {
 					people = append(people, briefOf(p, names))
+					in[p.ID] = true
 				}
 			}
 			for _, x := range v.Touches {
-				if x.CompanyID == c.ID {
+				if x.CompanyID == c.ID || in[x.PersonID] {
 					touches = append(touches, x)
 				}
 			}
 			for _, x := range v.Signals {
-				if x.CompanyID == c.ID {
+				if x.CompanyID == c.ID || in[x.PersonID] {
 					signals = append(signals, x)
 				}
 			}
+			hist, _ := t.svc.History(c.ID, "", 0)
 			return nil, struct {
-				Company model.CompanyView `json:"company"`
-				People  []brief           `json:"people"`
-				Touches []model.Touch     `json:"touches"`
-				Signals []model.Signal    `json:"signals"`
-			}{c, people, newestTouches(touches), newestSignals(signals)}, nil
+				Company model.CompanyView  `json:"company"`
+				People  []brief            `json:"people"`
+				Content []model.Content    `json:"content"`
+				History []model.ScorePoint `json:"history"`
+				Touches []model.Touch      `json:"touches"`
+				Signals []model.Signal     `json:"signals"`
+			}{c, people, t.svc.ContentFor(c.ID), hist, newestTouches(touches), newestSignals(signals)}, nil
 		}
 		return nil, nil, service.NotFound("company", in.CompanyID)
 	}
@@ -385,7 +399,7 @@ func newestSignals(xs []model.Signal) []model.Signal {
 type importIn struct {
 	Companies []model.CompanyRecord `json:"companies,omitempty"`
 	People    []model.PersonRecord  `json:"people,omitempty"`
-	Segment   string                `json:"segment" jsonschema:"dream100, integrator, foundation, industry, science or other — for companies created by this import"`
+	Segment   string                `json:"segment" jsonschema:"dream100, integrator, industry, science, foundation, community or other — for companies created by this import"`
 	Tier      int                   `json:"tier,omitempty"`
 	DryRun    bool                  `json:"dry_run,omitempty"`
 }
@@ -487,7 +501,7 @@ func (t *tools) push(ctx context.Context, _ *mcp.CallToolRequest, in pushIn) (*m
 }
 
 type progressIn struct {
-	Segment string `json:"segment,omitempty" jsonschema:"dream100, integrator, foundation, industry, science or other; all segments when empty"`
+	Segment string `json:"segment,omitempty" jsonschema:"dream100, integrator, industry, science, foundation, community or other; all segments when empty"`
 	Weeks   int    `json:"weeks,omitempty" jsonschema:"how many weeks back, 12 by default"`
 }
 
@@ -500,4 +514,140 @@ func (t *tools) progress(ctx context.Context, _ *mcp.CallToolRequest, in progres
 		return nil, nil, err
 	}
 	return nil, p, nil
+}
+
+type actionsIn struct {
+	Segment string `json:"segment,omitempty" jsonschema:"only this category (dream100, integrator, industry, science, foundation, community, other); all when empty"`
+}
+
+func (t *tools) actions(ctx context.Context, _ *mcp.CallToolRequest, in actionsIn) (*mcp.CallToolResult, any, error) {
+	if _, err := t.visitor(ctx, false); err != nil {
+		return nil, nil, err
+	}
+	v := t.svc.View()
+	names := companyNames(v)
+	people := map[string]string{}
+	for _, p := range v.People {
+		people[p.ID] = p.Name
+	}
+	type row struct {
+		model.ActionItem
+		Person  string `json:"person,omitempty"`
+		Company string `json:"company,omitempty"`
+	}
+	type group struct {
+		Kind  string `json:"kind"`
+		Title string `json:"title"`
+		Items []row  `json:"items"`
+	}
+	out := struct {
+		Date   string  `json:"date"`
+		Groups []group `json:"groups"`
+	}{Date: v.Today.Date, Groups: []group{}}
+	for _, g := range v.Actions {
+		x := group{Kind: g.Kind, Title: g.Title, Items: []row{}}
+		for _, it := range g.Items {
+			if in.Segment != "" && string(it.Category) != in.Segment {
+				continue
+			}
+			x.Items = append(x.Items, row{ActionItem: it, Person: people[it.PersonID], Company: names[it.CompanyID]})
+		}
+		out.Groups = append(out.Groups, x)
+	}
+	return nil, out, nil
+}
+
+type addContentIn struct {
+	service.ContentInput
+}
+
+func (t *tools) addContent(ctx context.Context, _ *mcp.CallToolRequest, in addContentIn) (*mcp.CallToolResult, any, error) {
+	v, err := t.visitor(ctx, true)
+	if err != nil {
+		return nil, nil, err
+	}
+	c, err := t.svc.CreateContent(v.Login, in.ContentInput)
+	if err != nil {
+		return nil, nil, err
+	}
+	return nil, c, nil
+}
+
+type contentIn struct {
+	Target string `json:"target,omitempty" jsonschema:"a person's or a company's id"`
+}
+
+func (t *tools) content(ctx context.Context, _ *mcp.CallToolRequest, in contentIn) (*mcp.CallToolResult, any, error) {
+	if _, err := t.visitor(ctx, false); err != nil {
+		return nil, nil, err
+	}
+	return nil, struct {
+		Content []model.Content `json:"content"`
+	}{t.svc.ContentFor(in.Target)}, nil
+}
+
+type feedbackListIn struct {
+	Status string `json:"status,omitempty" jsonschema:"open (default), done, wontfix or all"`
+}
+
+func (t *tools) feedbackList(ctx context.Context, _ *mcp.CallToolRequest, in feedbackListIn) (*mcp.CallToolResult, any, error) {
+	if _, err := t.visitor(ctx, false); err != nil {
+		return nil, nil, err
+	}
+	status := in.Status
+	switch status {
+	case "":
+		status = model.FeedbackOpen
+	case "all":
+		status = ""
+	}
+	list, err := t.svc.FeedbackList(status)
+	if err != nil {
+		return nil, nil, err
+	}
+	return nil, struct {
+		Feedback []model.Feedback `json:"feedback"`
+	}{list}, nil
+}
+
+type feedbackReplyIn struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+}
+
+func (t *tools) feedbackReply(ctx context.Context, _ *mcp.CallToolRequest, in feedbackReplyIn) (*mcp.CallToolResult, any, error) {
+	v, err := t.visitor(ctx, true)
+	if err != nil {
+		return nil, nil, err
+	}
+	f, err := t.svc.ReplyFeedback(v.Login, in.ID, in.Text)
+	if err != nil {
+		return nil, nil, err
+	}
+	return nil, f, nil
+}
+
+type feedbackCloseIn struct {
+	ID     string `json:"id"`
+	Status string `json:"status,omitempty" jsonschema:"done (default) or wontfix"`
+	Reply  string `json:"reply" jsonschema:"the change made, or why not"`
+}
+
+func (t *tools) feedbackClose(ctx context.Context, _ *mcp.CallToolRequest, in feedbackCloseIn) (*mcp.CallToolResult, any, error) {
+	v, err := t.visitor(ctx, true)
+	if err != nil {
+		return nil, nil, err
+	}
+	status := in.Status
+	if status == "" {
+		status = model.FeedbackDone
+	}
+	if status == model.FeedbackOpen {
+		return nil, nil, errors.New("close is done or wontfix")
+	}
+	f, err := t.svc.SetFeedbackStatus(v.Login, in.ID, status, in.Reply)
+	if err != nil {
+		return nil, nil, err
+	}
+	return nil, f, nil
 }

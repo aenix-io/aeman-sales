@@ -75,7 +75,7 @@ function DealTable({
   empty: string;
 }) {
   return (
-    <section className="sales-deal-list" aria-label={title}>
+    <section className="sales-deal-list" aria-label={title} data-fb={`pipeline.list.${title}`}>
       <h2 className="sales-h3">
         {title} <span className="sales-count">{rows.length}</span>
       </h2>
@@ -138,7 +138,7 @@ export function PipelineView({ report }: { report: PipelineReport }) {
   const t = report.totals;
   return (
     <>
-      <div className="sales-tiles">
+      <div className="sales-tiles" data-fb="pipeline.tiles">
         <Tile
           label="Open pipeline"
           value={fm(t.open_value)}
@@ -256,8 +256,8 @@ export function PipelineScreen() {
   }, [fetchReport]);
 
   return (
-    <div className="sales-page">
-      <div className="sales-filters">
+    <div className="sales-page" data-fb="pipeline">
+      <div className="sales-filters" data-fb="pipeline.filters">
         <h1 className="sales-h2">Pipedrive pipeline</h1>
         <span className="sales-filters-end">
           {load.kind === "ok" && (

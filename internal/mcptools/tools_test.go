@@ -74,3 +74,49 @@ func TestMCPResearchLoop(t *testing.T) {
 		t.Fatal("a reader's write tool call must fail")
 	}
 }
+
+func TestMCPFeedbackContentAndActions(t *testing.T) {
+	f := salestest.New(t)
+	co := salestest.Must[model.Company](t)(f.Svc.CreateCompany("tim", service.CompanyInput{Name: salestest.Str("Acme")}))
+	p := salestest.Must[model.Person](t)(f.Svc.CreatePerson("tim", service.PersonInput{Name: salestest.Str("Anna"), CompanyID: &co.ID}))
+	salestest.Must[model.Feedback](t)(f.Svc.CreateFeedback("anna", service.FeedbackInput{Element: "map.panel", Route: "/x/sales/map", Text: "Bigger buttons"}))
+	cs := connectMCP(t, f, service.Visitor{Login: "tim", CanRead: true, CanWrite: true})
+
+	list, _ := callTool(t, cs, "sales_feedback_list", map[string]any{})
+	items := list["feedback"].([]any)
+	if len(items) != 1 {
+		t.Fatalf("list: %v", list)
+	}
+	id := items[0].(map[string]any)["id"].(string)
+	if out, isErr := callTool(t, cs, "sales_feedback_reply", map[string]any{"id": id, "text": "How big?"}); isErr || len(out["replies"].([]any)) != 1 {
+		t.Fatalf("reply: %v", out)
+	}
+	if out, isErr := callTool(t, cs, "sales_feedback_close", map[string]any{"id": id, "reply": "Panel buttons are 40px now"}); isErr || out["status"] != "done" {
+		t.Fatalf("close: %v", out)
+	}
+	if list, _ := callTool(t, cs, "sales_feedback_list", map[string]any{}); len(list["feedback"].([]any)) != 0 {
+		t.Fatalf("no open ones left: %v", list)
+	}
+	if list, _ := callTool(t, cs, "sales_feedback_list", map[string]any{"status": "all"}); len(list["feedback"].([]any)) != 1 {
+		t.Fatalf("all: %v", list)
+	}
+
+	if out, isErr := callTool(t, cs, "sales_add_content", map[string]any{"title": "For Anna", "kind": "article", "published_at": "2026-11-30", "person_ids": []string{p.ID}}); isErr || out["id"] == "" {
+		t.Fatalf("add content: %v", out)
+	}
+	if out, _ := callTool(t, cs, "sales_content", map[string]any{"target": p.ID}); len(out["content"].([]any)) != 1 {
+		t.Fatalf("content: %v", out)
+	}
+	acts, _ := callTool(t, cs, "sales_actions", map[string]any{})
+	share := acts["groups"].([]any)[4].(map[string]any)
+	if share["kind"] != "share" || len(share["items"].([]any)) != 1 || share["items"].([]any)[0].(map[string]any)["person"] != "Anna" {
+		t.Fatalf("actions: %v", share)
+	}
+	if acts, _ := callTool(t, cs, "sales_actions", map[string]any{"segment": "science"}); len(acts["groups"].([]any)[4].(map[string]any)["items"].([]any)) != 0 {
+		t.Fatal("the segment filter")
+	}
+	dos, _ := callTool(t, cs, "sales_dossier", map[string]any{"person_id": p.ID})
+	if len(dos["history"].([]any)) != 26 || len(dos["content"].([]any)) != 1 {
+		t.Fatalf("dossier: %v", dos)
+	}
+}

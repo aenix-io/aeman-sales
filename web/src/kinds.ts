@@ -8,6 +8,7 @@ import type {
   PersonStage,
   Role,
   Segment,
+  Seniority,
   SignalCategory,
   TouchKind,
 } from "./types";
@@ -50,8 +51,14 @@ export const GUEST_KINDS: readonly KindOption[] = [
   { kind: "media_published", label: "Media piece published" },
 ];
 
-/** Theirs among the guest kinds: they agreed. */
-const GUEST_THEIRS = new Set<TouchKind>(["podcast_accepted", "media_accepted"]);
+/** Content made for them — the quick log's fourth group. */
+export const CONTENT_KINDS: readonly KindOption[] = [
+  { kind: "content_shared", label: "Shared a piece made for them" },
+  { kind: "content_engaged", label: "They engaged with the piece" },
+];
+
+/** Theirs among the guest and content kinds: they agreed, they engaged. */
+const GUEST_THEIRS = new Set<TouchKind>(["podcast_accepted", "media_accepted", "content_engaged"]);
 
 export interface KindGroup {
   title: string;
@@ -62,10 +69,11 @@ export const KIND_GROUPS: readonly KindGroup[] = [
   { title: "We did", options: OUR_KINDS },
   { title: "They did", options: THEIR_KINDS },
   { title: "Guest", options: GUEST_KINDS },
+  { title: "Content", options: CONTENT_KINDS },
 ];
 
 /** The quick log's options flattened in on-screen order: the order arrow keys walk. */
-export const QUICK_LOG_ORDER: readonly KindOption[] = [...OUR_KINDS, ...THEIR_KINDS, ...GUEST_KINDS];
+export const QUICK_LOG_ORDER: readonly KindOption[] = [...OUR_KINDS, ...THEIR_KINDS, ...GUEST_KINDS, ...CONTENT_KINDS];
 
 const KIND_LABEL = new Map<TouchKind, string>(QUICK_LOG_ORDER.map((o) => [o.kind, o.label]));
 
@@ -129,19 +137,72 @@ export function stageLabel(stage: PersonStage | CompanyStage): string {
   return STAGE_LABEL[stage] ?? stage;
 }
 
-export const SEGMENTS: readonly Segment[] = ["dream100", "integrator", "foundation", "industry", "science", "other"];
+/** The segments in display order (the server's order in state.segments). */
+export const SEGMENTS: readonly Segment[] = ["dream100", "integrator", "industry", "science", "foundation", "community", "other"];
 
 const SEGMENT_LABEL: Record<Segment, string> = {
   dream100: "Dream 100",
   integrator: "Integrator",
-  foundation: "Foundation",
   industry: "Industry",
   science: "Science",
+  foundation: "Foundation",
+  community: "Community",
+  other: "Other",
+};
+
+/** The segmented control's names: the category as a group. */
+const SEGMENT_PLURAL: Record<Segment, string> = {
+  dream100: "Dream 100",
+  integrator: "Integrators",
+  industry: "Industry",
+  science: "Science",
+  foundation: "Foundations",
+  community: "Community",
   other: "Other",
 };
 
 export function segmentLabel(segment: Segment | string | undefined): string {
   return segment ? (SEGMENT_LABEL[segment as Segment] ?? segment) : "";
+}
+
+export function segmentPlural(segment: Segment | string): string {
+  return SEGMENT_PLURAL[segment as Segment] ?? segment;
+}
+
+export const SENIORITIES: readonly Seniority[] = ["c_suite", "vp", "head", "director", "manager", "senior", "entry"];
+
+const SENIORITY_LABEL: Record<Seniority, string> = {
+  c_suite: "C-suite",
+  vp: "VP",
+  head: "Head",
+  director: "Director",
+  manager: "Manager",
+  senior: "Senior",
+  entry: "Entry",
+};
+
+export function seniorityLabel(s: Seniority | string | undefined): string {
+  return s ? (SENIORITY_LABEL[s as Seniority] ?? s) : "";
+}
+
+export const CONTENT_KIND_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: "article", label: "Article" },
+  { value: "post", label: "Post" },
+  { value: "episode", label: "Episode" },
+  { value: "webinar", label: "Webinar" },
+  { value: "video", label: "Video" },
+];
+
+export const CHANNEL_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: "habr", label: "Habr" },
+  { value: "blog", label: "Our blog" },
+  { value: "linkedin", label: "LinkedIn" },
+  { value: "youtube", label: "YouTube" },
+  { value: "podcast", label: "Podcast" },
+];
+
+export function channelLabel(c: string | undefined): string {
+  return CHANNEL_OPTIONS.find((o) => o.value === c)?.label ?? c ?? "";
 }
 
 export const ROLES: readonly Role[] = [
@@ -209,10 +270,10 @@ export const APPEARANCE_FORMATS: readonly string[] = [
 
 /** The codes from most to least urgent, used to rank one entity against
  *  another (each entity's own list already comes most urgent first). */
-export const ATTENTION_ORDER: readonly Attention[] = ["push", "write", "connect", "invite_guest", "news", "research", "quiet"];
+export const ATTENTION_ORDER: readonly Attention[] = ["push", "write", "connect", "invite_guest", "news", "coverage", "research", "quiet"];
 
 export const PERSON_ATTENTION: readonly Attention[] = ["push", "write", "connect", "invite_guest", "quiet"];
-export const COMPANY_ATTENTION: readonly Attention[] = ["push", "news", "research", "quiet"];
+export const COMPANY_ATTENTION: readonly Attention[] = ["push", "news", "coverage", "research", "quiet"];
 
 const PERSON_ATTENTION_LABEL: Record<string, string> = {
   push: "push to Pipedrive",
@@ -225,6 +286,7 @@ const PERSON_ATTENTION_LABEL: Record<string, string> = {
 const COMPANY_ATTENTION_LABEL: Record<string, string> = {
   push: "push to Pipedrive",
   news: "news to act on",
+  coverage: "warm up more people here",
   research: "research due",
   quiet: "gone quiet",
 };

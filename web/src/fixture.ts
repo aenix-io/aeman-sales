@@ -21,6 +21,12 @@ function company(over: Partial<Company> & { id: string; name: string }): Company
     due: true,
     can_push: false,
     attention: [],
+    warmth: 0,
+    interest: 0,
+    size: 50,
+    covered: 0,
+    coverage_target: 4,
+    suggest_piece: false,
     ...over,
   };
 }
@@ -37,6 +43,11 @@ function person(over: Partial<Person> & { id: string; name: string }): Person {
     next_step: "Comment on a post",
     guest_invited: false,
     attention: [],
+    category: "dream100",
+    warmth: 0,
+    interest: 0,
+    size: 25,
+    suggest_piece: false,
     ...over,
   };
 }
@@ -56,6 +67,7 @@ export function salesState(over: Partial<SalesState> = {}): SalesState {
       fx: { USD: 0.92 },
       pipedrive: { deal_title_suffix: "Cozystack" },
       weekly_targets: { touches: 40, connections: 5, guest_invites: 2, offers: 3, meetings: 1 },
+      people_per_company: 4,
     },
     companies: [
       company({
@@ -73,9 +85,15 @@ export function salesState(over: Partial<SalesState> = {}): SalesState {
         attention: ["news"],
         last_signal: { id: "s1", at: "2026-11-28", title: "Acme Cloud raises Series B" },
         signals_30d: 1,
+        warmth: 45,
+        interest: 62,
+        size: 55,
+        employees: 1000,
+        covered: 1,
+        suggest_piece: true,
       }),
-      company({ id: "c2", name: "Beta Systems", segment: "integrator", stage: "connected", people_checked_at: TODAY, people_count: 1, engaged_count: 1, quiet_days: 20, attention: ["quiet"] }),
-      company({ id: "c3", name: "Gamma Hosting", stage: "research", researched_at: "2026-11-20", attention: ["research"] }),
+      company({ id: "c2", name: "Beta Systems", segment: "integrator", stage: "connected", people_checked_at: TODAY, people_count: 1, engaged_count: 1, quiet_days: 20, attention: ["quiet"], warmth: 48, interest: 12, covered: 1 }),
+      company({ id: "c3", name: "Gamma Hosting", stage: "research", researched_at: "2026-11-20", attention: ["research"], warmth: 0, interest: 5, size: 20 }),
       company({
         id: "c4",
         name: "Delta Compute",
@@ -86,6 +104,10 @@ export function salesState(over: Partial<SalesState> = {}): SalesState {
         quiet_days: 1,
         can_push: true,
         attention: ["push", "news"],
+        warmth: 92,
+        interest: 80,
+        size: 90,
+        covered: 9,
       }),
       company({ id: "c5", name: "Parked Co", stage: "parked", parked: true }),
     ],
@@ -104,6 +126,11 @@ export function salesState(over: Partial<SalesState> = {}): SalesState {
         linkedin: "https://www.linkedin.com/in/anna",
         last_touch: { at: "2026-11-29", by: "tym83", kind: "comment_post" },
         attention: ["connect"],
+        warmth: 40,
+        interest: 39.3,
+        level: "c_suite",
+        level_inferred: true,
+        size: 100,
       }),
       person({ id: "p2", name: "Arno Diaz", title: "SRE", company_id: "c1" }),
       person({
@@ -119,7 +146,27 @@ export function salesState(over: Partial<SalesState> = {}): SalesState {
         last_touch: { at: "2026-11-11", by: "kvaps", kind: "connect_accepted" },
         connected_at: "2026-11-11",
         attention: ["write", "invite_guest", "quiet"],
+        category: "integrator",
+        warmth: 48,
+        interest: 30,
       }),
+      // People of their own: science and community, no tracked company.
+      person({
+        id: "s1p",
+        name: "Ada Lindqvist",
+        title: "Professor of Distributed Systems",
+        employer: "Uppsala Institute",
+        segment: "science",
+        category: "science",
+        stage: "connected",
+        warmth: 55,
+        interest: 70,
+        size: 60,
+        level: "director",
+        attention: ["write"],
+        offer_reasons: ["Their talk: Scheduling VMs at scale"],
+      }),
+      person({ id: "s2p", name: "Ravi Menon", title: "KCD organiser", employer: "KCD Pune", segment: "community", category: "community", stage: "warming", warmth: 16, interest: 22 }),
       // Delta Compute: fourteen people across every stage, two rings on the map.
       ...Array.from({ length: 14 }, (_, i) => {
         const stage: PersonStage = PERSON_STAGES[i % PERSON_STAGES.length];
@@ -129,6 +176,8 @@ export function salesState(over: Partial<SalesState> = {}): SalesState {
           title: i === 0 ? "CEO" : "Engineer",
           company_id: "c4",
           stage,
+          warmth: [0, 16, 40, 45, 55, 65, 70, 80, 92][i % 9],
+          interest: (i * 7) % 60,
           guest_invited: stage === "guest",
           attention: stage === "commercial" ? ["push"] : stage === "connected" ? ["invite_guest"] : [],
         });
@@ -139,6 +188,33 @@ export function salesState(over: Partial<SalesState> = {}): SalesState {
       { id: "s1", at: "2026-11-28", company_id: "c1", category: "funding", title: "Acme Cloud raises Series B", relevance: 3, url: "https://acme.io/news/b" },
     ],
     events: [],
+    content: [
+      { id: "k1", title: "Running VMs next to containers, for Acme", kind: "article", channel: "habr", published_at: "2026-11-30", person_ids: ["p1"], company_ids: ["c1"], url: "https://habr.com/x" },
+    ],
+    feedback: [
+      { id: "f1", element: "map.axis.x", route: "/x/sales/map", label: "Our relationship →", text: "What does 50 mean?", author: "anna", at: "2026-11-30T10:00:00Z", status: "open", replies: [] },
+      { id: "f2", element: "actions.group.engage", route: "/x/sales/", label: "Like or comment", text: "Too long", author: "bob", at: "2026-11-29T10:00:00Z", status: "done", replies: [{ by: "tym83", at: "2026-11-30T09:00:00Z", text: "Capped at ten" }] },
+    ],
+    actions: [
+      { kind: "push", title: "Hand over", items: [{ company_id: "c4", category: "dream100", reasons: ["A commercial answer from Delta Person 8"], warmth: 92, interest: 80 }] },
+      { kind: "write", title: "Write", items: [{ person_id: "p3", company_id: "c2", category: "integrator", reasons: ["Talk at KubeCon: “Running VMs on Kubernetes”"], touch: "offer", warmth: 48, interest: 30 }] },
+      { kind: "connect", title: "Connect", items: [{ person_id: "p1", company_id: "c1", category: "dream100", reasons: ["3 public touches of ours, 1 reaction of theirs"], touch: "connect_sent", warmth: 40, interest: 39.3 }] },
+      { kind: "invite_guest", title: "Invite as a guest", items: [] },
+      { kind: "share", title: "Share the piece made for them", items: [] },
+      { kind: "ping", title: "Ping", items: [] },
+      { kind: "engage", title: "Like or comment", items: [{ person_id: "s2p", category: "community", reasons: ["Comment on their latest post"], touch: "comment_post", url: "https://www.linkedin.com/in/ravi/recent-activity/all/", warmth: 16, interest: 22 }] },
+      { kind: "news", title: "React to news", items: [{ company_id: "c1", category: "dream100", reasons: ["Acme Cloud raises Series B"], touch: "comment_company_post", signal: { id: "s1", at: "2026-11-28", title: "Acme Cloud raises Series B" }, warmth: 45, interest: 62 }] },
+      { kind: "update", title: "Update data", items: [{ company_id: "c3", category: "dream100", reasons: ["People pass due (ours, on LinkedIn)"], people: true, warmth: 0, interest: 5 }] },
+    ],
+    segments: [
+      { id: "dream100", person_centred: false, deals: true },
+      { id: "integrator", person_centred: false, deals: true },
+      { id: "industry", person_centred: true, deals: true },
+      { id: "science", person_centred: true, deals: true },
+      { id: "foundation", person_centred: true, deals: false },
+      { id: "community", person_centred: true, deals: false },
+      { id: "other", person_centred: false, deals: true },
+    ],
     today: {
       date: TODAY,
       batch_size: 3,
@@ -220,6 +296,9 @@ export function salesCtx(state: SalesState = salesState(), route: Route = { view
     setQuery: vi.fn(),
     run: vi.fn(async () => ({ ok: false as const })),
     toast: vi.fn(),
+    feedbackMode: false,
+    setFeedbackMode: vi.fn(),
+    openPanel: vi.fn(),
   };
 }
 

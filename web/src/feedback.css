@@ -1,0 +1,155 @@
+/* ============================================================================
+   Feedback mode: the outline under the pointer, the comment box, the tab.
+   ============================================================================ */
+.sales-app-fb .sales-main [data-fb] {
+  cursor: crosshair;
+}
+
+.sales-fb-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: var(--at-coverage);
+  color: #fff;
+  font-size: 12px;
+  box-shadow: 0 6px 18px var(--elev-2);
+  pointer-events: none;
+}
+
+.sales-fb-outline {
+  position: fixed;
+  z-index: 55;
+  pointer-events: none;
+  border: 2px solid var(--at-coverage);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--at-coverage) 6%, transparent);
+}
+
+.sales-fb-outline-on {
+  border-width: 3px;
+}
+
+.sales-fb-flash {
+  animation: sales-fb-flash 1s ease-in-out 3;
+}
+
+@keyframes sales-fb-flash {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.sales-fb-tag {
+  position: absolute;
+  top: -18px;
+  left: -2px;
+  padding: 0 5px;
+  font-size: 10px;
+  line-height: 16px;
+  border-radius: 3px;
+  background: var(--at-coverage);
+  color: #fff;
+  white-space: nowrap;
+}
+
+.sales-fb-box {
+  position: fixed;
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 30px var(--elev-3);
+}
+
+.sales-fb-box textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.sales-fb-box-head {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+
+.sales-fb-id {
+  font-size: 11px;
+  font-family: var(--mono, ui-monospace, monospace);
+}
+
+.sales-fb-box-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* the Feedback tab */
+.sales-fb-screen {
+  margin-bottom: 18px;
+}
+
+.sales-fb-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sales-fb-item {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.sales-fb-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.sales-fb-text {
+  margin: 4px 0;
+  white-space: pre-wrap;
+}
+
+.sales-fb-replies {
+  list-style: none;
+  margin: 4px 0 0 14px;
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--line);
+  font-size: 13px;
+}
+
+.sales-fb-replies li {
+  padding: 2px 0;
+}
+
+.sales-fb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.sales-fb-reply {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  max-width: 560px;
+}
+
+.sales-fb-status-open { color: var(--at-coverage); }
+.sales-fb-status-done { color: var(--st-ready); }
+.sales-fb-status-wontfix { color: var(--muted); }

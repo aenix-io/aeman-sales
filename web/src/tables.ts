@@ -105,6 +105,12 @@ export function companySortValue(c: Company, key: string): SortValue {
       return c.researched_at;
     case "people_pass":
       return c.people_checked_at;
+    case "warmth":
+      return c.warmth;
+    case "interest":
+      return c.interest;
+    case "coverage":
+      return c.covered;
     default:
       return c.name;
   }
@@ -135,11 +141,10 @@ export function filterPeople(
 ): Person[] {
   const q = (f.q ?? "").trim().toLowerCase();
   return people.filter((p) => {
-    const c = p.company_id ? companies.get(p.company_id) : undefined;
     return (
       (on(f.alumni) || !p.alumni) &&
       (!f.stage || p.stage === f.stage) &&
-      (!f.segment || c?.segment === f.segment) &&
+      (!f.segment || p.category === f.segment) &&
       (!f.role || p.role === f.role) &&
       (!on(f.quiet) || p.quiet) &&
       (!on(f.ready) || p.ready_to_connect) &&
@@ -172,6 +177,10 @@ export function personSortValue(p: Person, key: string, companies: ReadonlyMap<s
       return p.next_step;
     case "left":
       return lastLeft(p)?.until;
+    case "warmth":
+      return p.warmth;
+    case "interest":
+      return p.interest;
     default:
       return p.name;
   }

@@ -1,18 +1,28 @@
 import { describe, expect, it } from "vitest";
 
-import { dealUrl, isSalesPath, parseRoute, routeHref, TABS, tabOf, withQuery } from "./routes";
+import { dealUrl, isSalesPath, panelValue, parsePanel, parseRoute, routeHref, TABS, tabOf, withQuery } from "./routes";
 
 // The module's address is its state: every screen and every filter lives in
 // /x/sales/... and its query string, so a view can be linked and the back
 // button walks the screens.
 describe("parseRoute", () => {
-  it("reads /x/sales (and /x/sales/) as Today", () => {
-    expect(parseRoute("/x/sales", "")).toEqual({ view: "today", query: {} });
-    expect(parseRoute("/x/sales/", "")).toEqual({ view: "today", query: {} });
+  it("reads /x/sales (and /x/sales/) as Actions, the landing tab, and keeps /today working", () => {
+    expect(parseRoute("/x/sales", "")).toEqual({ view: "actions", query: {} });
+    expect(parseRoute("/x/sales/", "")).toEqual({ view: "actions", query: {} });
+    expect(parseRoute("/x/sales/today", "").view).toBe("today");
+    expect(tabOf("today")).toBe("actions");
+  });
+
+  it("reads the side panel's address", () => {
+    expect(parsePanel("c:01J")).toEqual({ kind: "company", id: "01J" });
+    expect(parsePanel("p:x")).toEqual({ kind: "person", id: "x" });
+    expect(parsePanel("q:x")).toBeUndefined();
+    expect(parsePanel(undefined)).toBeUndefined();
+    expect(panelValue("person", "x")).toBe("p:x");
   });
 
   it("reads every list screen by its name", () => {
-    for (const view of ["map", "progress", "companies", "people", "signals", "alumni", "pipeline", "import", "settings"]) {
+    for (const view of ["map", "progress", "companies", "people", "signals", "alumni", "pipeline", "feedback", "import", "settings"]) {
       expect(parseRoute(`/x/sales/${view}`, "").view).toBe(view);
     }
   });
@@ -33,15 +43,16 @@ describe("parseRoute", () => {
     });
   });
 
-  it("falls back to Today for an address it does not know rather than an empty page", () => {
-    expect(parseRoute("/x/sales/nope", "").view).toBe("today");
-    expect(parseRoute("/x/sales/signals/123", "").view).toBe("today");
+  it("falls back to Actions for an address it does not know rather than an empty page", () => {
+    expect(parseRoute("/x/sales/nope", "").view).toBe("actions");
+    expect(parseRoute("/x/sales/signals/123", "").view).toBe("actions");
   });
 });
 
 describe("routeHref", () => {
   it("builds the address back from a route", () => {
-    expect(routeHref({ view: "today", query: {} })).toBe("/x/sales/");
+    expect(routeHref({ view: "actions", query: {} })).toBe("/x/sales/");
+    expect(routeHref({ view: "today", query: {} })).toBe("/x/sales/today");
     expect(routeHref({ view: "people", query: {} })).toBe("/x/sales/people");
     expect(routeHref({ view: "company", id: "01JABC", query: {} })).toBe("/x/sales/companies/01JABC");
   });
@@ -74,8 +85,8 @@ describe("withQuery", () => {
 });
 
 describe("TABS", () => {
-  it("puts Map and Progress right after Today", () => {
-    expect(TABS.slice(0, 4).map((t) => t.tab)).toEqual(["today", "map", "progress", "companies"]);
+  it("lands on Actions, then Map and Progress", () => {
+    expect(TABS.slice(0, 4).map((t) => t.tab)).toEqual(["actions", "map", "progress", "companies"]);
   });
 });
 

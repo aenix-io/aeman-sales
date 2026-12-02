@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { salesApi } from "../api";
 import { AsyncButton, Field } from "../components";
+import { segmentLabel } from "../kinds";
 import { useSales } from "../context";
 import type { Settings } from "../types";
 
@@ -43,7 +44,19 @@ export function SettingsScreen() {
     t_guest_invites: String(s.weekly_targets?.guest_invites ?? 0),
     t_offers: String(s.weekly_targets?.offers ?? 0),
     t_meetings: String(s.weekly_targets?.meetings ?? 0),
+    people_per_company: String(s.people_per_company ?? 4),
   });
+  // The pipeline and stage a pushed deal of each category lands in; empty
+  // falls back to the general pipeline and stage above.
+  const dealSegments = state.segments.filter((x) => x.deals).map((x) => x.id);
+  const [targets, setTargets] = useState<Record<string, { pipeline: string; stage: string }>>(() =>
+    Object.fromEntries(
+      dealSegments.map((seg) => {
+        const t = s.pipedrive.targets?.[seg];
+        return [seg, { pipeline: t?.pipeline_id ? String(t.pipeline_id) : "", stage: t?.stage_id ? String(t.stage_id) : "" }];
+      }),
+    ),
+  );
   const [fx, setFx] = useState<FxRow[]>(() => Object.entries(s.fx ?? {}).map(([code, rate]) => ({ code, rate: String(rate) })));
   const set = (patch: Partial<typeof v>) => setV((o) => ({ ...o, ...patch }));
   const ro = !canWrite;
@@ -56,7 +69,14 @@ export function SettingsScreen() {
         fxTable[code] = num(r.rate);
       }
     }
+    const targetTable: Record<string, { pipeline_id?: number; stage_id?: number }> = {};
+    for (const [seg, t] of Object.entries(targets)) {
+      if (t.pipeline.trim() !== "") {
+        targetTable[seg] = { pipeline_id: num(t.pipeline), stage_id: optNum(t.stage) };
+      }
+    }
     const body: Partial<Settings> = {
+      people_per_company: num(v.people_per_company),
       stale_days: num(v.stale_days),
       connect_after_touches: num(v.connect_after_touches),
       connect_after_reactions: num(v.connect_after_reactions),
@@ -70,6 +90,7 @@ export function SettingsScreen() {
         pipeline_id: optNum(v.pipeline_id),
         stage_id: optNum(v.stage_id),
         deal_title_suffix: v.deal_title_suffix,
+        targets: targetTable,
       },
       research_rules: v.research_rules,
       weekly_targets: {
@@ -109,6 +130,7 @@ export function SettingsScreen() {
         {numField("Research cycle, days", "research_cycle_days", 1)}
         {numField("Offer window, days", "offer_window_days", 1)}
         {numField("Event lookahead, days", "event_lookahead_days", 1)}
+        {numField("People to warm up per company", "people_per_company", 1)}
 
         <h2 className="sales-h2 sales-field-wide">Weekly targets</h2>
         {numField("Touches", "t_touches")}
@@ -162,8 +184,36 @@ export function SettingsScreen() {
         </div>
 
         <h2 className="sales-h2 sales-field-wide">Pipedrive</h2>
-        {numField("Pipeline id", "pipeline_id")}
-        {numField("Stage id", "stage_id")}
+        {numField("Pipeline id (any category)", "pipeline_id")}
+        {numField("Stage id (any category)", "stage_id")}
+        <div className="sales-field sales-field-wide" data-fb="settings.pipedrive.targets">
+          <span className="sales-field-label">Where a hand-over lands, by category (pipeline id, stage id)</span>
+          <div className="sales-fx">
+            {dealSegments.map((seg) => (
+              <div key={seg} className="sales-fx-row">
+                <span className="sales-target-seg">{segmentLabel(seg)}</span>
+                <input
+                  aria-label={`${segmentLabel(seg)} pipeline id`}
+                  type="number"
+                  min={0}
+                  placeholder="pipeline"
+                  value={targets[seg]?.pipeline ?? ""}
+                  readOnly={ro}
+                  onChange={(e) => setTargets((t) => ({ ...t, [seg]: { ...(t[seg] ?? { stage: "" }), pipeline: e.target.value } }))}
+                />
+                <input
+                  aria-label={`${segmentLabel(seg)} stage id`}
+                  type="number"
+                  min={0}
+                  placeholder="stage"
+                  value={targets[seg]?.stage ?? ""}
+                  readOnly={ro}
+                  onChange={(e) => setTargets((t) => ({ ...t, [seg]: { ...(t[seg] ?? { pipeline: "" }), stage: e.target.value } }))}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
         <Field label="Deal title suffix" wide>
           <input value={v.deal_title_suffix} readOnly={ro} onChange={(e) => set({ deal_title_suffix: e.target.value })} />
         </Field>

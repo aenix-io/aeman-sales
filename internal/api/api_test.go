@@ -82,3 +82,63 @@ func TestHTTPRightsAndShapes(t *testing.T) {
 		t.Fatalf("no access: %d %v", code, out)
 	}
 }
+
+func callList(t *testing.T, srv *httptest.Server, path string) (int, []any) {
+	t.Helper()
+	resp, err := http.Get(srv.URL + path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var out []any
+	_ = json.NewDecoder(resp.Body).Decode(&out)
+	return resp.StatusCode, out
+}
+
+func TestHTTPv2Routes(t *testing.T) {
+	f := salestest.New(t)
+	w := serve(t, f, service.Visitor{Login: "tim", CanRead: true, CanWrite: true})
+	_, co := call(t, w, "POST", "/api/x/sales/companies", map[string]any{"name": "Acme", "employees": 1200})
+	_, p := call(t, w, "POST", "/api/x/sales/people", map[string]any{"name": "Ada", "segment": "community", "seniority": "vp"})
+	code, st := call(t, w, "GET", "/api/x/sales/state", nil)
+	if code != http.StatusOK || st["actions"] == nil || st["content"] == nil || st["feedback"] == nil {
+		t.Fatalf("state carries actions, content and feedback: %v", st)
+	}
+	if code, h := callList(t, w, "/api/x/sales/history?company_id="+co["id"].(string)+"&weeks=6"); code != http.StatusOK || len(h) != 6 {
+		t.Fatalf("history: %d %v", code, h)
+	}
+	if code, _ := call(t, w, "GET", "/api/x/sales/history", nil); code != http.StatusBadRequest {
+		t.Fatalf("history of nobody: %d", code)
+	}
+	code, piece := call(t, w, "POST", "/api/x/sales/content", map[string]any{"title": "For Ada", "kind": "post", "person_ids": []string{p["id"].(string)}})
+	if code != http.StatusCreated {
+		t.Fatalf("content: %d %v", code, piece)
+	}
+	if code, _ := call(t, w, "PATCH", "/api/x/sales/content/"+piece["id"].(string), map[string]any{"published_at": "2026-11-30"}); code != http.StatusOK {
+		t.Fatalf("publish: %d", code)
+	}
+	if code, list := callList(t, w, "/api/x/sales/content?target="+p["id"].(string)); code != http.StatusOK || len(list) != 1 {
+		t.Fatalf("content for Ada: %v", list)
+	}
+	code, fb := call(t, w, "POST", "/api/x/sales/feedback", map[string]any{"element": "actions.group.engage", "route": "/x/sales/", "label": "Like or comment", "text": "Too many"})
+	if code != http.StatusCreated || fb["status"] != "open" {
+		t.Fatalf("feedback: %d %v", code, fb)
+	}
+	id := fb["id"].(string)
+	if code, out := call(t, w, "POST", "/api/x/sales/feedback/"+id+"/replies", map[string]any{"text": "Capped at ten now"}); code != http.StatusOK || len(out["replies"].([]any)) != 1 {
+		t.Fatalf("reply: %d %v", code, out)
+	}
+	if code, out := call(t, w, "PATCH", "/api/x/sales/feedback/"+id, map[string]any{"status": "done"}); code != http.StatusOK || out["status"] != "done" {
+		t.Fatalf("close: %d %v", code, out)
+	}
+	if code, list := callList(t, w, "/api/x/sales/feedback?status=open"); code != http.StatusOK || len(list) != 0 {
+		t.Fatalf("open: %v", list)
+	}
+	if code, _ := call(t, w, "DELETE", "/api/x/sales/content/"+piece["id"].(string), nil); code != http.StatusNoContent {
+		t.Fatalf("delete content: %d", code)
+	}
+	r := serve(t, f, service.Visitor{Login: "ro", CanRead: true})
+	if code, _ := call(t, r, "POST", "/api/x/sales/feedback", map[string]any{"element": "x", "text": "y"}); code != http.StatusForbidden {
+		t.Fatalf("a reader leaves no comment: %d", code)
+	}
+}

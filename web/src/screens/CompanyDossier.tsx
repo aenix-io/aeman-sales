@@ -7,7 +7,8 @@ import { salesApi } from "../api";
 import { AsyncButton, Chip, Empty, ExternalLink, RelDate, StageChip, linkedinUrl } from "../components";
 import { Link, useSales } from "../context";
 import { CompanyForm, MoveForm, PersonForm, PushForm, SignalForm } from "../forms";
-import { segmentLabel } from "../kinds";
+import { ContentSection, ScoresSection } from "../DossierParts";
+import { attentionLabel, segmentLabel } from "../kinds";
 import { PeopleRows } from "../PeopleRows";
 import { LogButton } from "../QuickLog";
 import { dealUrl, routeHref } from "../routes";
@@ -31,8 +32,10 @@ export function CompanyDossier({ id }: { id: string }) {
     );
   }
   const people = state.people.filter((p) => p.company_id === id && !p.alumni);
-  const touches = state.touches.filter((t) => t.company_id === id);
-  const signals = state.signals.filter((s) => s.company_id === id);
+  // The company's history with its people's merged in, each labelled with the person.
+  const ids = new Set(people.map((p) => p.id));
+  const touches = state.touches.filter((t) => t.company_id === id || (t.person_id && ids.has(t.person_id)));
+  const signals = state.signals.filter((s) => s.company_id === id || (!s.company_id && s.person_id && ids.has(s.person_id)));
   const deal = dealUrl(state.pipedrive.url, company.pipedrive?.deal_id);
   // A demo or staging server reads Pipedrive but creates nothing there.
   const pushBlocker = state.pipedrive.read_only ? "Pipedrive is read-only on this server" : company.push_blocker;
@@ -41,7 +44,7 @@ export function CompanyDossier({ id }: { id: string }) {
 
   return (
     <div className="sales-page">
-      <header className="sales-dossier-head">
+      <header className="sales-dossier-head" data-fb="company.head">
         <div className="sales-dossier-title">
           <h1>{company.name}</h1>
           <StageChip stage={company.stage} of="company" />
@@ -52,6 +55,9 @@ export function CompanyDossier({ id }: { id: string }) {
           {company.domain && <ExternalLink href={`https://${company.domain.replace(/^https?:\/\//, "")}`}>{company.domain}</ExternalLink>}
           {company.linkedin && <ExternalLink href={linkedinUrl(company.linkedin)}>LinkedIn</ExternalLink>}
           {company.owner && <span className="sales-muted">Owner: {company.owner}</span>}
+          {company.employees ? <span className="sales-muted">{company.employees.toLocaleString("en")} employees</span> : null}
+          {company.industry && <span className="sales-muted">{company.industry}</span>}
+          {company.country && <span className="sales-muted">{company.country}</span>}
           <span className="sales-muted">
             Research: <RelDate at={company.researched_at} empty="never" />
           </span>
@@ -59,7 +65,7 @@ export function CompanyDossier({ id }: { id: string }) {
             People pass: <RelDate at={company.people_checked_at} empty="never" />
           </span>
         </div>
-        <div className="sales-dossier-actions">
+        <div className="sales-dossier-actions" data-fb="company.actions">
           {canWrite && (
             <>
               <button type="button" className="btn" onClick={() => setOpen("edit")}>
@@ -113,11 +119,17 @@ export function CompanyDossier({ id }: { id: string }) {
         </div>
       )}
 
-      <section className="sales-section" aria-label="People">
+      <ScoresSection target={{ company_id: company.id }} warmth={company.warmth} interest={company.interest} />
+
+      <section className="sales-section" aria-label="People" data-fb="dossier.people">
         <div className="sales-section-head">
           <h2 className="sales-h2">
             People <span className="sales-count">{people.length}</span>
           </h2>
+          <span className={company.attention.includes("coverage") ? "sales-quiet-stale" : "sales-muted"} data-fb="dossier.coverage">
+            {company.covered} of {company.coverage_target} people engaged
+            {company.attention.includes("coverage") && ` — ${attentionLabel("coverage", "company")}`}
+          </span>
           {canWrite && (
             <button type="button" className="btn" onClick={() => setOpen("person")}>
               Add person
@@ -137,6 +149,12 @@ export function CompanyDossier({ id }: { id: string }) {
           }
         />
       </section>
+
+      <ContentSection
+        companyId={company.id}
+        peopleIds={[...ids]}
+        suggest={company.suggest_piece ? `Warm and loud, and nothing is written for ${company.name} yet: a piece made for them would land now.` : undefined}
+      />
 
       <Timeline
         touches={touches}

@@ -146,3 +146,52 @@ func TestParseCSVSniffsTheDelimiter(t *testing.T) {
 		})
 	}
 }
+
+func TestParseCSVReadsApolloSizesAndSeniority(t *testing.T) {
+	csv := "First Name,Last Name,Title,Seniority,Company,# Employees,Annual Revenue,Industry,Country,Company Country\n" +
+		"Anna,Berg,Head of Platform,head,Acme GmbH,\"1,200\",$45.5M,Information Technology & Services,Germany,Switzerland\n" +
+		"Bo,Chen,CTO,,Beta,,,,,\n"
+	_, _, people, err := ParseCSV(csv)
+	if err != nil || len(people) != 2 {
+		t.Fatalf("people %+v err %v", people, err)
+	}
+	a := people[0]
+	if a.Seniority != "head" || a.Company.Employees != 1200 || a.Company.RevenueUSD != 45_500_000 ||
+		a.Company.Industry != "Information Technology & Services" || a.Company.Country != "Switzerland" {
+		t.Fatalf("first row = %+v", a)
+	}
+	_, companies, _, err := ParseCSV("Company,# Employees,Annual Revenue,Industry,Country\nAcme,40,1200000,Software,Czechia\n")
+	if err != nil || companies[0].Employees != 40 || companies[0].RevenueUSD != 1_200_000 || companies[0].Country != "Czechia" || companies[0].Industry != "Software" {
+		t.Fatalf("companies %+v err %v", companies, err)
+	}
+}
+
+func TestParseAmount(t *testing.T) {
+	cases := map[string]int64{"": 0, "40": 40, "1,200": 1200, "$45.5M": 45_500_000, "2B": 2_000_000_000, "500K": 500_000, "n/a": 0, "1 000 000": 1_000_000}
+	for in, want := range cases {
+		if got := parseAmount(in); got != want {
+			t.Errorf("parseAmount(%q) = %d, want %d", in, got, want)
+		}
+	}
+}
+
+func TestImportFillsSizesAndSeniority(t *testing.T) {
+	d := Dataset{
+		Companies: []Company{{ID: "c", Name: "Acme", Segment: SegmentDream100, Employees: 50}},
+		People:    []Person{{ID: "p", Name: "Anna Berg", CompanyID: "c"}},
+	}
+	plan := PlanImport(d, "people", nil, []PersonRecord{{Name: "Anna Berg", Seniority: "head",
+		Company: CompanyRecord{Name: "Acme", Employees: 1200, RevenueUSD: 9, Industry: "Software", Country: "DE"}}},
+		ImportOptions{Segment: SegmentDream100, NewID: ids()})
+	if len(plan.Companies) != 1 || plan.Companies[0].Employees != 50 || plan.Companies[0].RevenueUSD != 9 || plan.Companies[0].Industry != "Software" || plan.Companies[0].Country != "DE" {
+		t.Fatalf("a head count on record is kept, the blanks filled: %+v", plan.Companies)
+	}
+	if len(plan.People) != 1 || plan.People[0].Seniority != SeniorityHead {
+		t.Fatalf("seniority filled: %+v", plan.People)
+	}
+	created := PlanImport(Dataset{}, "people", nil, []PersonRecord{{Name: "Bo", Seniority: "founder", Company: CompanyRecord{Name: "Beta", Employees: 30}}},
+		ImportOptions{Segment: SegmentDream100, NewID: ids()})
+	if created.People[0].Seniority != SeniorityCSuite || created.Companies[0].Employees != 30 {
+		t.Fatalf("created: %+v %+v", created.People, created.Companies)
+	}
+}

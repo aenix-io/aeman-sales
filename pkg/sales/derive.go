@@ -109,6 +109,21 @@ type PersonView struct {
 	ConnectedAt string `json:"connected_at,omitempty"`
 	// Attention is what wants doing with them, most urgent first.
 	Attention []string `json:"attention"`
+	// LastPublicAt is the day of our latest public touch.
+	LastPublicAt string `json:"last_public_at,omitempty"`
+	// Category is the effective segment: their own, else their company's,
+	// else other.
+	Category Segment `json:"category"`
+	// Level is the seniority (own, or inferred from the title when
+	// LevelInferred).
+	Level         Seniority `json:"level,omitempty"`
+	LevelInferred bool      `json:"level_inferred,omitempty"`
+	// The scores, 0–100: the map's axes and the node's size.
+	Warmth   float64 `json:"warmth"`
+	Interest float64 `json:"interest"`
+	Size     float64 `json:"size"`
+	// SuggestPiece: warm, loud, and no content piece made for them yet.
+	SuggestPiece bool `json:"suggest_piece"`
 }
 
 // CompanyView is a company with everything derived about it.
@@ -126,6 +141,17 @@ type CompanyView struct {
 	PushBlocker  string       `json:"push_blocker,omitempty"`
 	// Attention is what wants doing with the company, most urgent first.
 	Attention []string `json:"attention"`
+	// The scores, 0–100.
+	Warmth   float64 `json:"warmth"`
+	Interest float64 `json:"interest"`
+	Size     float64 `json:"size"`
+	// Covered is how many of its current people are at warming or beyond,
+	// of the target CoverageTarget (people_per_company).
+	Covered        int `json:"covered"`
+	CoverageTarget int `json:"coverage_target"`
+	// SuggestPiece: warm, loud, and no content piece made for it or its
+	// people yet.
+	SuggestPiece bool `json:"suggest_piece"`
 }
 
 // Offer is a person with reasons to write to them now.
@@ -155,7 +181,31 @@ type View struct {
 	Touches   []Touch       `json:"touches"`
 	Signals   []Signal      `json:"signals"`
 	Events    []Event       `json:"events"`
+	Content   []Content     `json:"content"`
+	Feedback  []Feedback    `json:"feedback"`
 	Today     Today         `json:"today"`
+	// Actions is today's prioritised to-do list, grouped by kind.
+	Actions []ActionGroup `json:"actions"`
+	// Segments are the categories in display order and how each is drawn.
+	Segments []SegmentInfo `json:"segments"`
+}
+
+// SegmentInfo is a category and its rules: whether its people stand on
+// their own (drawn as nodes of their own) and whether its companies may be
+// handed to Pipedrive.
+type SegmentInfo struct {
+	ID            Segment `json:"id"`
+	PersonCentred bool    `json:"person_centred"`
+	Deals         bool    `json:"deals"`
+}
+
+// SegmentInfos lists every segment with its rules, in display order.
+func SegmentInfos() []SegmentInfo {
+	out := make([]SegmentInfo, 0, len(Segments))
+	for _, s := range Segments {
+		out = append(out, SegmentInfo{ID: s, PersonCentred: s.PersonCentred(), Deals: s.Deals()})
+	}
+	return out
 }
 
 // Day parses the day part of a date or timestamp ("2026-12-01",
@@ -208,6 +258,12 @@ func Derive(d Dataset, today string) View {
 	})
 	byPerson := map[string][]Touch{}
 	byCompany := map[string][]Touch{}
+	sigByPerson := map[string][]Signal{}
+	for _, x := range d.Signals {
+		if x.PersonID != "" {
+			sigByPerson[x.PersonID] = append(sigByPerson[x.PersonID], x)
+		}
+	}
 	for _, t := range touches {
 		if t.PersonID != "" {
 			byPerson[t.PersonID] = append(byPerson[t.PersonID], t)
@@ -240,23 +296,59 @@ func Derive(d Dataset, today string) View {
 		}
 		pv.NextStep = nextStep(pv, co, st)
 		pv.Attention = personAttention(pv, co, now)
+		pv.Category = p.Segment
+		if pv.Category == "" && co != nil {
+			pv.Category = co.Segment
+		}
+		if !pv.Category.Valid() {
+			pv.Category = SegmentOther
+		}
+		pv.Level, pv.LevelInferred = PersonLevel(p)
+		pv.Size = SenioritySize(pv.Level)
+		pv.Warmth = PersonWarmth(pv.Stage, pv.OurTouches, pv.TheirReactions, pv.QuietDays, st.StaleDays, co != nil && co.Pipedrive != nil)
+		pv.Interest = Interest(sigByPerson[p.ID], now)
+		pv.SuggestPiece = pv.Warmth >= suggestWarmth && pv.Interest >= suggestInterest && !targeted(d.Content, p.ID)
 		people = append(people, pv)
 	}
 
 	views := make([]CompanyView, 0, len(d.Companies))
 	for _, c := range d.Companies {
-		views = append(views, deriveCompany(c, people, byCompany[c.ID], d.Signals, st, now))
+		views = append(views, deriveCompany(c, people, byCompany[c.ID], d.Signals, d.Content, st, now))
 	}
 
-	return View{
+	v := View{
 		Settings:  st,
 		Companies: views,
 		People:    people,
 		Touches:   orEmpty(touches),
 		Signals:   orEmpty(d.Signals),
 		Events:    orEmpty(d.Events),
+		Content:   orEmpty(d.Content),
+		Feedback:  orEmpty(d.Feedback),
 		Today:     deriveToday(views, people, st, now),
 	}
+	v.Actions = BuildActions(v, now)
+	v.Segments = SegmentInfos()
+	return v
+}
+
+// A piece is suggested for a target warm enough to be past the connection
+// request and loud enough in public that a piece will land.
+const (
+	suggestWarmth   = 40
+	suggestInterest = 50
+)
+
+// targeted reports a content piece made for one of the ids.
+func targeted(content []Content, ids ...string) bool {
+	for _, c := range content {
+		for _, id := range ids {
+			if c.Targets(id) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // derivePerson counts a person's touches and finds their stage.
@@ -265,6 +357,9 @@ func derivePerson(p Person, touches []Touch, st Settings, now time.Time) PersonV
 	for _, t := range touches {
 		if t.Kind.public() {
 			pv.OurTouches++
+			if k := dayKey(t.At); k > pv.LastPublicAt {
+				pv.LastPublicAt = k
+			}
 		}
 		if t.Kind.reaction() {
 			pv.TheirReactions++
@@ -401,13 +496,19 @@ func plural(n int, one, many string) string {
 
 // deriveCompany finds a company's stage, its latest touch and signal, and
 // whether it may be pushed.
-func deriveCompany(c Company, people []PersonView, touches []Touch, signals []Signal, st Settings, now time.Time) CompanyView {
-	cv := CompanyView{Company: c, Stage: CompanyResearch}
+func deriveCompany(c Company, people []PersonView, touches []Touch, signals []Signal, content []Content, st Settings, now time.Time) CompanyView {
+	cv := CompanyView{Company: c, Stage: CompanyResearch, CoverageTarget: st.PeoplePerCompany}
 	best := StageCold
+	var current []PersonView
+	ids := []string{c.ID}
+	in := map[string]bool{}
 	for _, p := range people {
 		if p.CompanyID != c.ID {
 			continue
 		}
+		current = append(current, p)
+		ids = append(ids, p.ID)
+		in[p.ID] = true
 		cv.PeopleCount++
 		if p.Stage.Rank() >= StageWarming.Rank() {
 			cv.EngagedCount++
@@ -416,9 +517,14 @@ func deriveCompany(c Company, people []PersonView, touches []Touch, signals []Si
 			best = p.Stage
 		}
 	}
+	pageFrom := addDays(now, -warmthPageWindow)
+	page := false
 	for _, t := range touches {
 		if t.PersonID == "" && best.Rank() < StageWarming.Rank() {
 			best = StageWarming
+		}
+		if t.PersonID == "" && dayKey(t.At) >= pageFrom && dayKey(t.At) <= now.Format("2006-01-02") {
+			page = true
 		}
 		if cv.LastTouch == nil || later(t, *cv.LastTouch) {
 			cv.LastTouch = &LastTouch{At: dayKey(t.At), By: t.By, Kind: t.Kind, PersonID: t.PersonID}
@@ -448,10 +554,12 @@ func deriveCompany(c Company, people []PersonView, touches []Touch, signals []Si
 		cv.Stage = CompanyWarming
 	}
 	from := addDays(now, -30)
+	var mine []Signal
 	for _, s := range signals {
-		if s.CompanyID != c.ID {
+		if s.CompanyID != c.ID && (s.CompanyID != "" || !in[s.PersonID]) {
 			continue
 		}
+		mine = append(mine, s)
 		k := dayKey(s.At)
 		if k >= from {
 			cv.Signals30d++
@@ -462,9 +570,18 @@ func deriveCompany(c Company, people []PersonView, touches []Touch, signals []Si
 	}
 	cv.Due = !c.Parked && (passDue(c.ResearchedAt, st, now) || passDue(c.PeopleCheckedAt, st, now))
 	cv.CanPush, cv.PushBlocker = canPush(c, best)
+	cv.Covered = cv.EngagedCount
+	cv.Warmth = CompanyWarmth(current, page, c.Pipedrive != nil)
+	cv.Interest = Interest(mine, now)
+	cv.Size = CompanySize(c)
+	cv.SuggestPiece = !c.Parked && c.Pipedrive == nil && cv.Warmth >= suggestWarmth && cv.Interest >= suggestInterest && !targeted(content, ids...)
 	cv.Attention = companyAttention(cv, touches, signals, st, now)
 	return cv
 }
+
+// minCoverage is the least number of engaged people the method wants in a
+// company: below it (once anyone is engaged) the company asks for more.
+const minCoverage = 3
 
 // canPush is the hand-over rule: a company goes to Pipedrive only after a
 // commercial answer from one of its people.
@@ -472,8 +589,8 @@ func canPush(c Company, best PersonStage) (bool, string) {
 	switch {
 	case c.Pipedrive != nil:
 		return false, "Already in Pipedrive"
-	case c.Segment == SegmentFoundation:
-		return false, "Foundations are relationships, not deals"
+	case !c.Segment.Deals():
+		return false, "Foundations and communities are relationships, not deals"
 	case best != StageCommercial:
 		return false, "No commercial answer yet: someone here has to book a meeting or ask for a proposal first"
 	}
@@ -613,6 +730,7 @@ const (
 	AttentionQuiet       = "quiet"        // nothing for stale_days
 	AttentionNews        = "news"         // relevant company news nobody acted on
 	AttentionResearch    = "research"     // the weekly pass is due
+	AttentionCoverage    = "coverage"     // fewer than three people engaged: warm up more here
 )
 
 // guestInviteAfterDays is how long a connection settles before the
@@ -667,6 +785,9 @@ func companyAttention(cv CompanyView, touches []Touch, signals []Signal, st Sett
 			break
 		}
 	}
+	if needsCoverage(cv) {
+		out = append(out, AttentionCoverage)
+	}
 	if cv.Due {
 		out = append(out, AttentionResearch)
 	}
@@ -674,4 +795,14 @@ func companyAttention(cv CompanyView, touches []Touch, signals []Signal, st Sett
 		out = append(out, AttentionQuiet)
 	}
 	return out
+}
+
+// needsCoverage: a company of a company-based segment, not handed over, with
+// someone engaged but fewer than three (or the target, when lower).
+func needsCoverage(cv CompanyView) bool {
+	want := min(minCoverage, cv.CoverageTarget)
+	if cv.CoverageTarget <= 0 {
+		want = minCoverage
+	}
+	return !cv.Segment.PersonCentred() && cv.Pipedrive == nil && cv.Covered >= 1 && cv.Covered < want
 }

@@ -2,6 +2,7 @@ package sales
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -98,12 +99,57 @@ func TestCompanyAttention(t *testing.T) {
 		{"ready for Pipedrive", fresh(company("c")), []Touch{touch("1", "p", "c", "meeting", "2026-11-30")}, nil, []string{AttentionPush}},
 		{"parked wants nothing", func() Company { c := company("c"); c.Parked = true; return c }(), []Touch{touch("1", "p", "c", "comment_post", "2026-11-01")}, nil, []string{}},
 	}
+	// One person is the whole coverage these cases want; TestCoverage has
+	// the default of three.
+	st := DefaultSettings()
+	st.PeoplePerCompany = 1
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			v := Derive(Dataset{Settings: DefaultSettings(), Companies: []Company{tc.c}, People: []Person{person("p", "c")}, Touches: tc.touches, Signals: tc.signals}, day)
+			v := Derive(Dataset{Settings: st, Companies: []Company{tc.c}, People: []Person{person("p", "c")}, Touches: tc.touches, Signals: tc.signals}, day)
 			if got := findCompany(t, v, "c").Attention; !reflect.DeepEqual(got, tc.want) {
 				t.Fatalf("attention = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestCoverage(t *testing.T) {
+	fresh := func(c Company) Company { c.ResearchedAt, c.PeopleCheckedAt = "2026-11-30", "2026-11-30"; return c }
+	warm := func(ids ...string) []Touch {
+		var out []Touch
+		for i, id := range ids {
+			out = append(out, touch(fmt.Sprint("t", i), id, "c", "comment_post", "2026-11-28"))
+		}
+		return out
+	}
+	people := []Person{person("a", "c"), person("b", "c"), person("d", "c"), person("e", "c")}
+	cases := []struct {
+		name     string
+		c        Company
+		touches  []Touch
+		target   int
+		covered  int
+		attended bool
+	}{
+		{"nobody engaged: nothing asked yet", fresh(company("c")), nil, 4, 0, false},
+		{"one engaged: warm up more", fresh(company("c")), warm("a"), 4, 1, true},
+		{"two engaged: still below three", fresh(company("c")), warm("a", "b"), 4, 2, true},
+		{"three engaged: enough", fresh(company("c")), warm("a", "b", "d"), 4, 3, false},
+		{"a target of two is met by two", fresh(company("c")), warm("a", "b"), 2, 2, false},
+		{"a person-centred segment has no coverage", func() Company { c := fresh(company("c")); c.Segment = SegmentScience; return c }(), warm("a"), 4, 1, false},
+		{"in Pipedrive: done", func() Company { c := fresh(company("c")); c.Pipedrive = &PipedriveLink{DealID: 1}; return c }(), warm("a"), 4, 1, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			st := DefaultSettings()
+			st.PeoplePerCompany = tc.target
+			cv := findCompany(t, Derive(Dataset{Settings: st, Companies: []Company{tc.c}, People: people, Touches: tc.touches}, day), "c")
+			if cv.Covered != tc.covered || cv.CoverageTarget != tc.target || hasCode(cv.Attention, AttentionCoverage) != tc.attended {
+				t.Fatalf("covered %d of %d, attention %v", cv.Covered, cv.CoverageTarget, cv.Attention)
+			}
+		})
+	}
+	if DefaultSettings().PeoplePerCompany != 4 || (Settings{}).Normalized().PeoplePerCompany != 4 {
+		t.Fatal("the default target is four")
 	}
 }

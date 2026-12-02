@@ -36,7 +36,7 @@ function PassMarks({ company }: { company: Company }) {
   const researched = isToday(company.researched_at, today);
   const checked = isToday(company.people_checked_at, today);
   return (
-    <div className="sales-pass">
+    <div className="sales-pass" data-fb="today.pass">
       <span className={researched ? "sales-pass-done" : "sales-pass-open"} title={company.researched_at ? `Last research: ${absoluteDate(company.researched_at)}` : "Not researched yet"}>
         {researched ? "✓ " : ""}Research
         {!researched && company.researched_at && (
@@ -59,11 +59,11 @@ function PassMarks({ company }: { company: Company }) {
   );
 }
 
-function BatchCompany({ company, people }: { company: Company; people: Person[] }) {
+export function BatchCompany({ company, people }: { company: Company; people: Person[] }) {
   const { today } = useSales();
   const researchedToday = isToday(company.researched_at, today);
   return (
-    <section className="sales-batch-co" aria-label={company.name}>
+    <section className="sales-batch-co" aria-label={company.name} data-fb="today.batch.company">
       <header className="sales-batch-head">
         <Link href={companyHref(company.id)} className="sales-batch-name">
           {company.name}
@@ -80,7 +80,7 @@ function BatchCompany({ company, people }: { company: Company; people: Person[] 
 
 function SideList({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   return (
-    <section className="sales-side-list" aria-label={title}>
+    <section className="sales-side-list" aria-label={title} data-fb={`today.list.${title}`}>
       <h2>
         {title} <span className="sales-count">{count}</span>
       </h2>
@@ -122,8 +122,8 @@ export function TodayScreen() {
   const guests = byAttention(state.people.filter((p) => !p.alumni && p.attention.includes("invite_guest")));
 
   return (
-    <div className="sales-page">
-      <div className="sales-stats">
+    <div className="sales-page" data-fb="today">
+      <div className="sales-stats" data-fb="today.stats">
         <Stat label="companies passed today" value={`${progress.passed} of ${progress.total}`} />
         <Stat label="ready to connect" value={String(ready.length)} href="#sales-ready" />
         <Stat label="reasons to write" value={String(offers.length)} href="#sales-offers" />

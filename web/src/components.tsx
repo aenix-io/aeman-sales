@@ -52,7 +52,7 @@ export function AttentionMark({
   }
   const all = list.map((a) => attentionLabel(a, of)).join(", ");
   return (
-    <span className="sales-attn" title={all}>
+    <span className="sales-attn" title={all} data-fb={`attention.${list[0]}`}>
       <AttentionRing code={list[0]} of={of} />
       {words ? <span>{attentionLabel(list[0], of)}</span> : <span className="sales-sr">{all}</span>}
       {words && list.length > 1 && <span className="sales-muted">+{list.length - 1}</span>}
@@ -103,6 +103,7 @@ export function AsyncButton({
   disabled,
   title,
   pendingText,
+  fb,
 }: {
   onClick: () => Promise<unknown>;
   children: ReactNode;
@@ -110,6 +111,8 @@ export function AsyncButton({
   disabled?: boolean;
   title?: string;
   pendingText?: string;
+  /** fb: the element's id for feedback mode (data-fb). */
+  fb?: string;
 }) {
   const [pending, setPending] = useState(false);
   const alive = useRef(true);
@@ -141,6 +144,7 @@ export function AsyncButton({
       disabled={disabled || pending}
       aria-busy={pending || undefined}
       title={title}
+      data-fb={fb}
     >
       {pending && pendingText ? pendingText : children}
     </button>
@@ -414,6 +418,7 @@ export function DataTable<T>({
                   className={`${c.numeric ? "sales-num " : ""}${c.className ?? ""}`}
                   aria-sort={active ? (sort?.dir === "asc" ? "ascending" : "descending") : undefined}
                   scope="col"
+                  data-fb={`col.${c.key}`}
                 >
                   {c.sort && sort ? (
                     <button type="button" className="sales-th-btn" onClick={() => sort.set(c.key)}>
