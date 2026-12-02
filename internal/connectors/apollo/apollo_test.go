@@ -70,14 +70,15 @@ func TestBulkMatchTenAtATime(t *testing.T) {
 			m := d.(map[string]any)
 			out = append(out, map[string]any{"id": m["id"], "name": "P " + m["id"].(string), "email": m["id"].(string) + "@acme.com", "linkedin_url": "https://linkedin.com/in/" + m["id"].(string)})
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"matches": append(out, nil)})
+		out[0] = nil // nobody matched the first: its place stays
+		_ = json.NewEncoder(w).Encode(map[string]any{"matches": out})
 	})
 	var qs []connectors.PersonQuery
 	for i := range 23 {
 		qs = append(qs, connectors.PersonQuery{ExternalID: string(rune('a'+i%26)) + "x"})
 	}
 	got, err := c.EnrichPeople(context.Background(), qs)
-	if err != nil || calls != 3 || len(got) != 23 || got[0].Email != "ax@acme.com" {
+	if err != nil || calls != 3 || len(got) != 23 || got[0].Email != "" || got[1].Email != "bx@acme.com" {
 		t.Fatalf("calls %d, got %d, err %v", calls, len(got), err)
 	}
 }

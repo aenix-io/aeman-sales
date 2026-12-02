@@ -151,10 +151,14 @@ func (c *Client) EnrichPeople(ctx context.Context, qs []connectors.PersonQuery) 
 			map[string]any{"details": details, "reveal_personal_emails": false, "reveal_phone_number": false}, &out); err != nil {
 			return res, err
 		}
+		// The matches come in the order asked, null where nobody matched:
+		// an empty candidate keeps the order.
 		for _, m := range out.Matches {
-			if m != nil {
-				res = append(res, m.candidate())
+			if m == nil {
+				res = append(res, connectors.Candidate{Source: "apollo"})
+				continue
 			}
+			res = append(res, m.candidate())
 		}
 	}
 	return res, nil

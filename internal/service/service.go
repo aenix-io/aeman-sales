@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aenix-io/aeman-sales/internal/connectors"
 	"github.com/aenix-io/aeman-sales/internal/pipedrive"
 	"github.com/aenix-io/aeman-sales/internal/store"
 	model "github.com/aenix-io/aeman-sales/pkg/sales"
@@ -48,19 +49,9 @@ func invalid(format string, a ...any) error {
 	return errf(http.StatusBadRequest, "invalid", format, a...)
 }
 
-// Pipedrive is what the service needs of the Pipedrive client.
-type Pipedrive interface {
-	Configured() bool
-	AppURL() string
-	DealURL(id int64) string
-	Pipelines(ctx context.Context) ([]model.PDPipeline, error)
-	Stages(ctx context.Context) ([]model.PDStage, error)
-	Deals(ctx context.Context) ([]model.PDDeal, error)
-	FindOrCreateOrg(ctx context.Context, name string) (int64, error)
-	CreatePerson(ctx context.Context, p pipedrive.NewPerson) (int64, error)
-	CreateDeal(ctx context.Context, d pipedrive.NewDeal) (int64, error)
-	AddNote(ctx context.Context, dealID, orgID int64, html string) error
-}
+// Pipedrive is what the service needs of the Pipedrive client: the CRM
+// connector.
+type Pipedrive = connectors.CRM
 
 // Service is the sales module's one set of actions, shared by REST and MCP.
 type Service struct {
@@ -75,6 +66,12 @@ type Service struct {
 	// hand-over is refused — for a demo or staging server pointed at the
 	// real account.
 	PipedriveReadOnly bool
+
+	// V3 holds the connectors and the sequence executor.
+	V3 V3
+
+	oauthMu sync.Mutex
+	oauth   map[string]oauthState
 
 	reportMu  sync.Mutex
 	report    *model.Report

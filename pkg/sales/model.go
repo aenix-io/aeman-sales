@@ -90,6 +90,12 @@ type PipedriveLink struct {
 	DealID   int64  `yaml:"deal_id,omitempty" json:"deal_id,omitempty"`
 	PushedAt string `yaml:"pushed_at,omitempty" json:"pushed_at,omitempty"`
 	PushedBy string `yaml:"pushed_by,omitempty" json:"pushed_by,omitempty"`
+	// What Pipedrive's webhooks said of the deal since: its pipeline,
+	// stage and status, and when the stage last changed.
+	PipelineID     int64  `yaml:"pipeline_id,omitempty" json:"pipeline_id,omitempty"`
+	StageID        int64  `yaml:"stage_id,omitempty" json:"stage_id,omitempty"`
+	Status         string `yaml:"status,omitempty" json:"status,omitempty"`
+	StageChangedAt string `yaml:"stage_changed_at,omitempty" json:"stage_changed_at,omitempty"`
 }
 
 // Company is one target account.

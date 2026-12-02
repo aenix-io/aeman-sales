@@ -91,6 +91,8 @@ type Enricher interface {
 	// and the budget check before the call.
 	Cost(op string, n int) int
 	SearchPeople(ctx context.Context, q Search) ([]Candidate, error)
+	// EnrichPeople answers in the order asked; a person nobody matched is
+	// an empty candidate in their place.
 	EnrichPeople(ctx context.Context, qs []PersonQuery) ([]Candidate, error)
 	EnrichCompany(ctx context.Context, domain string) (CompanyFacts, error)
 }
