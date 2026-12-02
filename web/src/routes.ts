@@ -1,4 +1,4 @@
-// The sales module's address: /x/sales/<screen>[/<id>] plus the filters in the
+// The sales module's address: /<screen>[/<id>] plus the filters in the
 // query string. Pure; SalesApp pushes and pops these through history.
 
 export type View =
@@ -17,7 +17,8 @@ export type View =
   | "feedback"
   | "sequences"
   | "mailboxes"
-  | "settings";
+  | "settings"
+ | "access";
 
 export type Tab = Exclude<View, "company" | "person" | "today">;
 
@@ -41,14 +42,17 @@ export const TABS: readonly { tab: Tab; label: string }[] = [
   { tab: "feedback", label: "Feedback" },
   { tab: "import", label: "Import" },
   { tab: "settings", label: "Settings" },
+  { tab: "access", label: "Access" },
 ];
 
-/** today: the old landing, now a section of Actions; its address still works. */
-const LISTS = new Set<string>(["today", "map", "progress", "companies", "people", "signals", "alumni", "pipeline", "feedback", "import", "settings", "sequences", "mailboxes"]);
+/** The tabs under the header's Admin menu: setup, not daily work. */
+export const ADMIN_TABS: ReadonlySet<Tab> = new Set<Tab>(["mailboxes", "import", "settings", "access"]);
 
-/** SALES_BASE: where the module lives — aeman mounts an extension at
- *  /x/<name>/ and the build's base is /x/sales/. */
-export const SALES_BASE = "/x/sales";
+/** today: the old landing, now a section of Actions; its address still works. */
+const LISTS = new Set<string>(["today", "map", "progress", "companies", "people", "signals", "alumni", "pipeline", "feedback", "import", "settings", "sequences", "mailboxes", "access"]);
+
+/** SALES_BASE: all screens live at the standalone origin root. */
+export const SALES_BASE = "";
 
 /** isSalesPath: whether the page address belongs to the sales module. */
 export function isSalesPath(pathname: string): boolean {

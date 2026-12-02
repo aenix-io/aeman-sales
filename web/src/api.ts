@@ -1,4 +1,4 @@
-// The fetch wrapper for /api/x/sales: JSON in and out, problem+json errors
+// The fetch wrapper for /api: JSON in and out, problem+json errors
 // turned into a SalesError whose `detail` is what a toast shows.
 
 import type {
@@ -97,76 +97,76 @@ export async function request<T>(
 const enc = encodeURIComponent;
 
 export const salesApi = {
-  state: () => request<SalesState>("GET", "/api/x/sales/state").then(normalizeState),
+  state: () => request<SalesState>("GET", "/api/state").then(normalizeState),
 
-  createCompany: (body: CompanyInput) => request<unknown>("POST", "/api/x/sales/companies", body),
-  updateCompany: (id: string, body: CompanyInput) => request<unknown>("PATCH", `/api/x/sales/companies/${enc(id)}`, body),
-  deleteCompany: (id: string) => request<unknown>("DELETE", `/api/x/sales/companies/${enc(id)}`),
-  pass: (id: string, body: PassInput) => request<unknown>("POST", `/api/x/sales/companies/${enc(id)}/pass`, body),
-  push: (id: string, body: PushInput) => request<PushResult>("POST", `/api/x/sales/companies/${enc(id)}/push`, body),
+  createCompany: (body: CompanyInput) => request<unknown>("POST", "/api/companies", body),
+  updateCompany: (id: string, body: CompanyInput) => request<unknown>("PATCH", `/api/companies/${enc(id)}`, body),
+  deleteCompany: (id: string) => request<unknown>("DELETE", `/api/companies/${enc(id)}`),
+  pass: (id: string, body: PassInput) => request<unknown>("POST", `/api/companies/${enc(id)}/pass`, body),
+  push: (id: string, body: PushInput) => request<PushResult>("POST", `/api/companies/${enc(id)}/push`, body),
 
-  createPerson: (body: PersonInput) => request<unknown>("POST", "/api/x/sales/people", body),
-  updatePerson: (id: string, body: PersonInput) => request<unknown>("PATCH", `/api/x/sales/people/${enc(id)}`, body),
-  deletePerson: (id: string) => request<unknown>("DELETE", `/api/x/sales/people/${enc(id)}`),
-  movePerson: (id: string, body: MoveInput) => request<unknown>("POST", `/api/x/sales/people/${enc(id)}/move`, body),
+  createPerson: (body: PersonInput) => request<unknown>("POST", "/api/people", body),
+  updatePerson: (id: string, body: PersonInput) => request<unknown>("PATCH", `/api/people/${enc(id)}`, body),
+  deletePerson: (id: string) => request<unknown>("DELETE", `/api/people/${enc(id)}`),
+  movePerson: (id: string, body: MoveInput) => request<unknown>("POST", `/api/people/${enc(id)}/move`, body),
 
-  logTouch: (body: TouchInput) => request<Touch>("POST", "/api/x/sales/touches", body),
-  deleteTouch: (id: string) => request<unknown>("DELETE", `/api/x/sales/touches/${enc(id)}`),
+  logTouch: (body: TouchInput) => request<Touch>("POST", "/api/touches", body),
+  deleteTouch: (id: string) => request<unknown>("DELETE", `/api/touches/${enc(id)}`),
 
-  createSignal: (body: SignalInput) => request<unknown>("POST", "/api/x/sales/signals", body),
-  updateSignal: (id: string, body: Partial<SignalInput>) => request<unknown>("PATCH", `/api/x/sales/signals/${enc(id)}`, body),
-  deleteSignal: (id: string) => request<unknown>("DELETE", `/api/x/sales/signals/${enc(id)}`),
+  createSignal: (body: SignalInput) => request<unknown>("POST", "/api/signals", body),
+  updateSignal: (id: string, body: Partial<SignalInput>) => request<unknown>("PATCH", `/api/signals/${enc(id)}`, body),
+  deleteSignal: (id: string) => request<unknown>("DELETE", `/api/signals/${enc(id)}`),
 
-  createEvent: (body: EventInput) => request<unknown>("POST", "/api/x/sales/events", body),
-  updateEvent: (id: string, body: Partial<EventInput>) => request<unknown>("PATCH", `/api/x/sales/events/${enc(id)}`, body),
-  deleteEvent: (id: string) => request<unknown>("DELETE", `/api/x/sales/events/${enc(id)}`),
+  createEvent: (body: EventInput) => request<unknown>("POST", "/api/events", body),
+  updateEvent: (id: string, body: Partial<EventInput>) => request<unknown>("PATCH", `/api/events/${enc(id)}`, body),
+  deleteEvent: (id: string) => request<unknown>("DELETE", `/api/events/${enc(id)}`),
 
-  updateSettings: (body: Partial<Settings>) => request<unknown>("PATCH", "/api/x/sales/settings", body),
-  importCsv: (body: ImportInput) => request<ImportResult>("POST", "/api/x/sales/import", body),
+  updateSettings: (body: Partial<Settings>) => request<unknown>("PATCH", "/api/settings", body),
+  importCsv: (body: ImportInput) => request<ImportResult>("POST", "/api/import", body),
   /** progress: the weekly series of a segment ("" = every segment). */
   progress: (segment: string, weeks = 12) =>
     request<Progress>(
       "GET",
-      `/api/x/sales/progress?${new URLSearchParams({ ...(segment ? { segment } : {}), weeks: String(weeks) }).toString()}`,
+      `/api/progress?${new URLSearchParams({ ...(segment ? { segment } : {}), weeks: String(weeks) }).toString()}`,
     ).then(normalizeProgress),
   history: (target: { company_id?: string; person_id?: string }, weeks = 26) =>
     request<ScorePoint[]>(
       "GET",
-      `/api/x/sales/history?${new URLSearchParams({ ...target, weeks: String(weeks) } as Record<string, string>).toString()}`,
+      `/api/history?${new URLSearchParams({ ...target, weeks: String(weeks) } as Record<string, string>).toString()}`,
     ).then((h) => list(h)),
-  createContent: (body: ContentInput) => request<ContentPiece>("POST", "/api/x/sales/content", body),
-  updateContent: (id: string, body: ContentInput) => request<ContentPiece>("PATCH", `/api/x/sales/content/${enc(id)}`, body),
-  deleteContent: (id: string) => request<unknown>("DELETE", `/api/x/sales/content/${enc(id)}`),
-  createFeedback: (body: FeedbackInput) => request<Feedback>("POST", "/api/x/sales/feedback", body),
-  replyFeedback: (id: string, text: string) => request<Feedback>("POST", `/api/x/sales/feedback/${enc(id)}/replies`, { text }),
+  createContent: (body: ContentInput) => request<ContentPiece>("POST", "/api/content", body),
+  updateContent: (id: string, body: ContentInput) => request<ContentPiece>("PATCH", `/api/content/${enc(id)}`, body),
+  deleteContent: (id: string) => request<unknown>("DELETE", `/api/content/${enc(id)}`),
+  createFeedback: (body: FeedbackInput) => request<Feedback>("POST", "/api/feedback", body),
+  replyFeedback: (id: string, text: string) => request<Feedback>("POST", `/api/feedback/${enc(id)}/replies`, { text }),
   setFeedbackStatus: (id: string, status: Feedback["status"], reply = "") =>
-    request<Feedback>("PATCH", `/api/x/sales/feedback/${enc(id)}`, { status, reply }),
+    request<Feedback>("PATCH", `/api/feedback/${enc(id)}`, { status, reply }),
   // ---- v3 ----
   enrichCompany: (id: string, source: string, dryRun = false) =>
-    request<{ credits: number; filled: string[]; dry_run: boolean }>("POST", `/api/x/sales/enrich/companies/${enc(id)}`, { source, dry_run: dryRun }),
-  connectMailbox: (email: string) => request<{ url: string }>("POST", "/api/x/sales/mailboxes/connect", { email }),
+    request<{ credits: number; filled: string[]; dry_run: boolean }>("POST", `/api/enrich/companies/${enc(id)}`, { source, dry_run: dryRun }),
+  connectMailbox: (email: string) => request<{ url: string }>("POST", "/api/mailboxes/connect", { email }),
   updateMailbox: (id: string, body: { paused?: boolean; daily_cap?: number; name?: string }) =>
-    request<MailboxView>("PATCH", `/api/x/sales/mailboxes/${enc(id)}`, body),
-  removeMailbox: (id: string) => request<unknown>("DELETE", `/api/x/sales/mailboxes/${enc(id)}`),
-  refreshMailboxes: () => request<unknown>("POST", "/api/x/sales/mailboxes/refresh"),
-  playbook: (id: string) => request<PlaybookCheck>("GET", `/api/x/sales/playbooks/${enc(id)}`),
-  checkPlaybook: (id: string, yaml: string) => request<PlaybookCheck>("POST", "/api/x/sales/playbooks/check", { id, yaml }),
-  savePlaybook: (id: string, yaml: string) => request<Playbook>("PUT", `/api/x/sales/playbooks/${enc(id)}`, { yaml }),
-  deletePlaybook: (id: string) => request<unknown>("DELETE", `/api/x/sales/playbooks/${enc(id)}`),
-  saveTemplate: (id: string, body: { subject: string; body: string }) => request<Template>("PUT", `/api/x/sales/templates/${enc(id)}`, body),
-  approveTemplate: (id: string) => request<Template>("POST", `/api/x/sales/templates/${enc(id)}/approve`),
-  deleteTemplate: (id: string) => request<unknown>("DELETE", `/api/x/sales/templates/${enc(id)}`),
+    request<MailboxView>("PATCH", `/api/mailboxes/${enc(id)}`, body),
+  removeMailbox: (id: string) => request<unknown>("DELETE", `/api/mailboxes/${enc(id)}`),
+  refreshMailboxes: () => request<unknown>("POST", "/api/mailboxes/refresh"),
+  playbook: (id: string) => request<PlaybookCheck>("GET", `/api/playbooks/${enc(id)}`),
+  checkPlaybook: (id: string, yaml: string) => request<PlaybookCheck>("POST", "/api/playbooks/check", { id, yaml }),
+  savePlaybook: (id: string, yaml: string) => request<Playbook>("PUT", `/api/playbooks/${enc(id)}`, { yaml }),
+  deletePlaybook: (id: string) => request<unknown>("DELETE", `/api/playbooks/${enc(id)}`),
+  saveTemplate: (id: string, body: { subject: string; body: string }) => request<Template>("PUT", `/api/templates/${enc(id)}`, body),
+  approveTemplate: (id: string) => request<Template>("POST", `/api/templates/${enc(id)}/approve`),
+  deleteTemplate: (id: string) => request<unknown>("DELETE", `/api/templates/${enc(id)}`),
   sequence: (company: string, action: "start" | "pause" | "resume" | "switch" | "task-done", body: { playbook?: string; person_id?: string; reason?: string } = {}) =>
-    request<unknown>("POST", `/api/x/sales/sequences/${enc(company)}/${action}`, body),
-  tick: () => request<unknown>("POST", "/api/x/sales/sequences/tick"),
-  plan: (days = 7) => request<PlanItem[]>("GET", `/api/x/sales/sequences/plan?days=${days}`).then((p) => list(p)),
-  editDraft: (id: string, body: DraftInput) => request<Draft>("PATCH", `/api/x/sales/drafts/${enc(id)}`, body),
-  approveDraft: (id: string, body: DraftInput = {}) => request<SendResult>("POST", `/api/x/sales/drafts/${enc(id)}/approve`, body),
-  skipDraft: (id: string) => request<Draft>("POST", `/api/x/sales/drafts/${enc(id)}/skip`),
+    request<unknown>("POST", `/api/sequences/${enc(company)}/${action}`, body),
+  tick: () => request<unknown>("POST", "/api/sequences/tick"),
+  plan: (days = 7) => request<PlanItem[]>("GET", `/api/sequences/plan?days=${days}`).then((p) => list(p)),
+  editDraft: (id: string, body: DraftInput) => request<Draft>("PATCH", `/api/drafts/${enc(id)}`, body),
+  approveDraft: (id: string, body: DraftInput = {}) => request<SendResult>("POST", `/api/drafts/${enc(id)}/approve`, body),
+  skipDraft: (id: string) => request<Draft>("POST", `/api/drafts/${enc(id)}/skip`),
   devReply: (draftId: string, kind: string, text: string) =>
-    request<unknown>("POST", "/api/x/sales/dev/reply", { draft_id: draftId, kind, text }),
+    request<unknown>("POST", "/api/dev/reply", { draft_id: draftId, kind, text }),
   pipeline: (refresh = false) =>
-    request<PipelineReport>("GET", refresh ? "/api/x/sales/pipeline?refresh=1" : "/api/x/sales/pipeline"),
+    request<PipelineReport>("GET", refresh ? "/api/pipeline?refresh=1" : "/api/pipeline"),
 };
 
 /** noAccess: the state answer that means this account has no sales seat. */

@@ -1,6 +1,6 @@
 name: Release image
 
-# The public image ghcr.io/aenix-io/aeman-sales (linux/amd64 + linux/arm64).
+# The public image ghcr.io/aenix-io/aemarket (linux/amd64 + linux/arm64).
 # A release tag publishes it; the manual run republishes an
 # existing tag (or any commit) without minting a new version.
 on:
@@ -39,7 +39,7 @@ jobs:
           # `latest` is what a deployment tracks, so only a release tag moves
           # it — never a one-off build of some commit.
           if [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "latest=,ghcr.io/${{ github.repository }}:latest" >> "$GITHUB_OUTPUT"
+            echo "latest=,ghcr.io/aenix-io/aemarket:latest" >> "$GITHUB_OUTPUT"
           else
             echo "latest=" >> "$GITHUB_OUTPUT"
           fi
@@ -59,7 +59,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           build-args: VERSION=${{ steps.v.outputs.version }}
-          tags: ghcr.io/${{ github.repository }}:${{ steps.v.outputs.version }}${{ steps.v.outputs.latest }}
+          tags: ghcr.io/aenix-io/aemarket:${{ steps.v.outputs.version }}${{ steps.v.outputs.latest }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.v.outputs.version }}

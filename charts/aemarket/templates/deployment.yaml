@@ -1,9 +1,9 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "aeman-sales.fullname" . }}
+  name: {{ include "aemarket.fullname" . }}
   labels:
-    {{- include "aeman-sales.labels" . | nindent 4 }}
+    {{- include "aemarket.labels" . | nindent 4 }}
 spec:
   # One writer over one clone: a second replica would race the first.
   replicas: 1
@@ -11,11 +11,11 @@ spec:
     type: Recreate
   selector:
     matchLabels:
-      {{- include "aeman-sales.selectorLabels" . | nindent 6 }}
+      {{- include "aemarket.selectorLabels" . | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "aeman-sales.selectorLabels" . | nindent 8 }}
+        {{- include "aemarket.selectorLabels" . | nindent 8 }}
     spec:
       securityContext:
         runAsNonRoot: true
@@ -23,50 +23,52 @@ spec:
         runAsGroup: 65532
         fsGroup: 65532
       containers:
-        - name: aeman-sales
+        - name: aemarket
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default (printf "v%s" .Chart.AppVersion) }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args: ["serve"]
           env:
-            - name: AEMAN_SALES_LISTEN
+            - name: AEMARKET_LISTEN
               value: "0.0.0.0:{{ .Values.service.port }}"
-            - name: AEMAN_SALES_DATA
+            - name: AEMARKET_DATA
               value: /data
-            - name: AEMAN_SALES_REPO
+            - name: AEMARKET_REPO
               value: {{ required "dataRepo is required" .Values.dataRepo | quote }}
-            - name: AEMAN_SALES_NAME
-              value: {{ .Values.name | quote }}
+            {{- range $env, $value := dict "AEMARKET_ADMINS" .Values.auth.admins "AEMARKET_OIDC_ISSUER" .Values.auth.oidcIssuer "AEMARKET_OIDC_NAME" .Values.auth.oidcName "AEMARKET_OIDC_HOSTED_DOMAIN" .Values.auth.oidcHostedDomain "AEMARKET_AEMAN_URL" .Values.auth.aemanURL }}
+            - name: {{ $env }}
+              value: {{ $value | quote }}
+            {{- end }}
             {{- with .Values.timezone }}
-            - name: AEMAN_TZ
+            - name: AEMARKET_TZ
               value: {{ . | quote }}
             {{- end }}
             {{- with .Values.pipedrive.domain }}
-            - name: AEMAN_PIPEDRIVE_DOMAIN
+            - name: AEMARKET_PIPEDRIVE_DOMAIN
               value: {{ . | quote }}
             {{- end }}
             {{- if .Values.pipedrive.readOnly }}
-            - name: AEMAN_PIPEDRIVE_READONLY
+            - name: AEMARKET_PIPEDRIVE_READONLY
               value: "1"
             {{- end }}
-            - name: AEMAN_EXTENSION_SECRET
+            - name: AEMARKET_SESSION_KEY
               valueFrom:
                 secretKeyRef:
                   name: {{ .Values.secret.name }}
-                  key: {{ .Values.secret.keys.extensionSecret }}
-            - name: AEMAN_SALES_GIT_TOKEN
+                  key: {{ .Values.secret.keys.sessionKey }}
+            - name: AEMARKET_GIT_TOKEN
               valueFrom:
                 secretKeyRef:
                   name: {{ .Values.secret.name }}
                   key: {{ .Values.secret.keys.gitToken }}
             {{- with .Values.publicURL }}
-            - name: AEMAN_PUBLIC_URL
+            - name: AEMARKET_PUBLIC_URL
               value: {{ . | quote }}
             {{- end }}
             {{- with .Values.sequenceInterval }}
-            - name: AEMAN_SEQUENCE_INTERVAL
+            - name: AEMARKET_SEQUENCE_INTERVAL
               value: {{ . | quote }}
             {{- end }}
-            {{- range $env, $key := dict "AEMAN_PIPEDRIVE_TOKEN" .Values.secret.keys.pipedriveToken "AEMAN_PIPEDRIVE_WEBHOOK_USER" .Values.secret.keys.pipedriveWebhookUser "AEMAN_PIPEDRIVE_WEBHOOK_PASSWORD" .Values.secret.keys.pipedriveWebhookPassword "AEMAN_APOLLO_KEY" .Values.secret.keys.apolloKey "AEMAN_CLAY_KEY" .Values.secret.keys.clayKey "AEMAN_MAILREACH_KEY" .Values.secret.keys.mailreachKey "AEMAN_GOOGLE_CLIENT_ID" .Values.secret.keys.googleClientID "AEMAN_GOOGLE_CLIENT_SECRET" .Values.secret.keys.googleClientSecret "AEMAN_SALES_SECRET_KEY" .Values.secret.keys.salesSecretKey }}
+            {{- range $env, $key := dict "AEMARKET_GITHUB_CLIENT_ID" .Values.secret.keys.githubClientID "AEMARKET_GITHUB_CLIENT_SECRET" .Values.secret.keys.githubClientSecret "AEMARKET_OIDC_CLIENT_ID" .Values.secret.keys.oidcClientID "AEMARKET_OIDC_CLIENT_SECRET" .Values.secret.keys.oidcClientSecret "AEMARKET_PIPEDRIVE_TOKEN" .Values.secret.keys.pipedriveToken "AEMARKET_PIPEDRIVE_WEBHOOK_USER" .Values.secret.keys.pipedriveWebhookUser "AEMARKET_PIPEDRIVE_WEBHOOK_PASSWORD" .Values.secret.keys.pipedriveWebhookPassword "AEMARKET_APOLLO_KEY" .Values.secret.keys.apolloKey "AEMARKET_CLAY_KEY" .Values.secret.keys.clayKey "AEMARKET_MAILREACH_KEY" .Values.secret.keys.mailreachKey "AEMARKET_GOOGLE_CLIENT_ID" .Values.secret.keys.googleClientID "AEMARKET_GOOGLE_CLIENT_SECRET" .Values.secret.keys.googleClientSecret "AEMARKET_SECRET_KEY" .Values.secret.keys.salesSecretKey }}
             - name: {{ $env }}
               valueFrom:
                 secretKeyRef:
@@ -103,7 +105,7 @@ spec:
         - name: data
           {{- if .Values.persistence.enabled }}
           persistentVolumeClaim:
-            claimName: {{ include "aeman-sales.fullname" . }}
+            claimName: {{ include "aemarket.fullname" . }}
           {{- else }}
           emptyDir: {}
           {{- end }}

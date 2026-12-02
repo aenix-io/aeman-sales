@@ -7,16 +7,16 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/aenix-io/aeman-sales/internal/salestest"
-	"github.com/aenix-io/aeman-sales/internal/service"
-	model "github.com/aenix-io/aeman-sales/pkg/sales"
+	"github.com/aenix-io/aemarket/internal/salestest"
+	"github.com/aenix-io/aemarket/internal/service"
+	model "github.com/aenix-io/aemarket/pkg/sales"
 )
 
 func TestMCPEnrichmentAndSequences(t *testing.T) {
 	f := salestest.New(t)
 	f.V3(t)
 	co := salestest.Must[model.Company](t)(f.Svc.CreateCompany("tim", service.CompanyInput{Name: salestest.Str("Acme"), Domain: salestest.Str("acme.com")}))
-	cs := connectMCP(t, f, service.Visitor{Login: "tim", CanRead: true, CanWrite: true})
+	cs := connectMCP(t, f, service.Visitor{Login: "tim", CanRead: true, CanWrite: true, CanAdmin: true})
 
 	caps, _ := callTool(t, cs, "sales_connectors", map[string]any{})
 	if caps["linkedin"] != "manual" || len(caps["enrichers"].([]any)) != 2 {

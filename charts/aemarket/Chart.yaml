@@ -1,0 +1,9 @@
+apiVersion: v2
+name: aemarket
+description: Standalone account-based outreach over a private git repository
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/aenix-io/aemarket
+sources:
+  - https://github.com/aenix-io/aemarket

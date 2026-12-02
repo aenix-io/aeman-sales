@@ -6,8 +6,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/aenix-io/aeman-sales/internal/service"
-	model "github.com/aenix-io/aeman-sales/pkg/sales"
+	"github.com/aenix-io/aemarket/internal/service"
+	model "github.com/aenix-io/aemarket/pkg/sales"
 )
 
 // addV3 adds the connector, enrichment and sequence tools. Claude may write
@@ -27,8 +27,12 @@ func addV3(s *mcp.Server, t *tools) {
 }
 
 func (t *tools) connectors(ctx context.Context, _ *mcp.CallToolRequest, _ empty) (*mcp.CallToolResult, any, error) {
-	if _, err := t.visitor(ctx, false); err != nil {
+	v, err := t.visitor(ctx, false)
+	if err != nil {
 		return nil, nil, err
+	}
+	if !v.CanAdmin {
+		return nil, nil, errors.New("admin access required")
 	}
 	return nil, t.svc.Connectors(), nil
 }

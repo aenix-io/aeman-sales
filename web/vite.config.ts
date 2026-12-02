@@ -7,18 +7,17 @@ import react from "@vitejs/plugin-react";
 // checkout that has not built the UI, and emptyOutDir would delete it.
 function keepDist(): Plugin {
   return {
-    name: "aeman-sales-keep-dist",
+    name: "aemarket-keep-dist",
     closeBundle() {
       writeFileSync("dist/.gitkeep", "");
     },
   };
 }
 
-// The UI lives at /x/sales/ — where aeman mounts the extension — so every
-// asset URL carries that base. During `vite dev`, /api/x/sales is proxied to
-// a local aeman-sales (`aeman-sales serve --dev-login <login>`).
+// The UI and assets live at the origin root. During `vite dev`, /api is proxied to
+// a local aemarket (`aemarket serve --dev-login <login>`).
 export default defineConfig({
-  base: "/x/sales/",
+  base: "/",
   plugins: [react(), keepDist()],
   build: {
     outDir: "dist",
@@ -27,7 +26,7 @@ export default defineConfig({
   server: {
     port: 5174,
     proxy: {
-      "/api/x/sales": { target: "http://127.0.0.1:8790" },
+      "/api": { target: "http://127.0.0.1:8790" },
     },
   },
 });

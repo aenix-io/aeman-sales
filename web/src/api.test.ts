@@ -30,10 +30,10 @@ describe("problemOf", () => {
 describe("request", () => {
   it("sends JSON and returns the parsed answer", async () => {
     const f = vi.fn(async () => new Response(JSON.stringify({ id: "t1" }), { status: 201 }));
-    const out = await request<{ id: string }>("POST", "/api/x/sales/touches", { kind: "like" }, f as unknown as typeof fetch);
+    const out = await request<{ id: string }>("POST", "/api/touches", { kind: "like" }, f as unknown as typeof fetch);
     expect(out).toEqual({ id: "t1" });
     const [path, init] = f.mock.calls[0] as unknown as [string, RequestInit];
-    expect(path).toBe("/api/x/sales/touches");
+    expect(path).toBe("/api/touches");
     expect(init.method).toBe("POST");
     expect(init.body).toBe('{"kind":"like"}');
     expect((init.headers as Record<string, string>)["Content-Type"]).toBe("application/json");

@@ -11,14 +11,15 @@ import (
 
 	"github.com/go-git/go-git/v5"
 
-	"github.com/aenix-io/aeman-sales/internal/connectors"
-	"github.com/aenix-io/aeman-sales/internal/connectors/fake"
-	"github.com/aenix-io/aeman-sales/internal/pipedrive"
-	"github.com/aenix-io/aeman-sales/internal/secretbox"
-	"github.com/aenix-io/aeman-sales/internal/sequences"
-	"github.com/aenix-io/aeman-sales/internal/service"
-	"github.com/aenix-io/aeman-sales/internal/store"
-	model "github.com/aenix-io/aeman-sales/pkg/sales"
+	"github.com/aenix-io/aemarket/internal/connectors"
+	"github.com/aenix-io/aemarket/internal/connectors/fake"
+	"github.com/aenix-io/aemarket/internal/pipedrive"
+	"github.com/aenix-io/aemarket/internal/secretbox"
+	"github.com/aenix-io/aemarket/internal/sequences"
+	"github.com/aenix-io/aemarket/internal/service"
+	"github.com/aenix-io/aemarket/internal/store"
+	model "github.com/aenix-io/aemarket/pkg/sales"
+
 	"github.com/aenix-io/aeman/pkg/gitstore"
 )
 

@@ -1,185 +1,202 @@
-# Running aeman-sales next to aeman
+# Deploying aemarket
 
-aeman-sales is an aeman extension: a separate service that aeman shows as part
-of itself, at aeman's address, under aeman's sign-in and in aeman's header. The
-browser never talks to the extension directly: aeman proxies its paths and signs
-every forwarded request with the visitor's identity. This page sets up the
-three pieces this needs: the private data repository, the extension itself, and
-the four settings on aeman's side.
+aemarket serves its own UI, REST API and MCP endpoint. Put its HTTP listener
+behind an HTTPS reverse proxy at a dedicated origin such as
+`https://market.example.com`. Forward `/` to aemarket, preserving paths.
+Set `AEMARKET_PUBLIC_URL` to that origin, without a path. Browser sessions use
+Secure, HttpOnly, SameSite=Lax cookies; API mutations require an exact matching
+Origin. Plain HTTP development uses `--dev-login` on loopback.
 
-## 1. The data repository
+## Repository and service credential
 
-Create an empty private repository on the forge aeman signs in with, for
-example `github.com/your-org/sales-data`. Who may see the sales module is
-decided by this repository alone: a person who can read it reads the module,
-a person who can push to it may also change it. Give your sales team access to
-the repository, and nobody else.
+Create an empty private repository, for example
+`https://github.com/your-org/aemarket-data.git`. Set `AEMARKET_REPO` to its clone
+URL and `AEMARKET_GIT_TOKEN` to a service credential with Contents read/write
+on that repository. A GitLab project token with `write_repository` also works.
+Only this service credential accesses the data repository. Users do not need
+forge repository permissions. Protect direct repository writes: anyone who
+can push can change the access policy outside the application's controls.
 
-The extension pushes with a credential of its own, `AEMAN_SALES_GIT_TOKEN`: on
-GitHub a fine-grained token with *Contents: read and write* on this one
-repository (or a classic token with `repo`), on GitLab a project access token
-with `write_repository`. On the first start the extension initialises the empty
-repository with `sales.yaml` holding the default settings.
+Mount persistent storage at `AEMARKET_DATA` (the chart uses `/data`). Run one
+replica: the clone has one writer. The server initializes `sales.yaml`, commits
+changes locally and pushes in the background, replaying after remote changes.
+Back up the clone, encrypted session file, client registry and encryption keys.
 
-## 2. The extension
+## Sign-in providers
 
-Pick a shared secret, for example `openssl rand -hex 32`. aeman and the
-extension both hold it; it is the key of the HMAC that signs the identity.
+At least one provider is required outside `--dev-login`. With one configured
+provider, sign-in redirects directly to it; with both, users choose a button.
 
-The container image is `ghcr.io/aenix-io/aeman-sales`. It listens on
-`0.0.0.0:8080` and keeps the clone under `/data`, so mount a volume there:
+### Google Workspace / generic OIDC
 
-```sh
-docker run -d --name aeman-sales \
-  -v aeman-sales-data:/data \
-  -e AEMAN_SALES_REPO=https://github.com/your-org/sales-data.git \
-  -e AEMAN_SALES_GIT_TOKEN=... \
-  -e AEMAN_EXTENSION_SECRET=... \
-  -e AEMAN_TZ=Europe/Prague \
-  ghcr.io/aenix-io/aeman-sales:latest
+In Google Cloud, create an OAuth client of type **Web application**. Configure
+the consent screen for your organization (Internal for a Workspace-only app),
+with `openid`, `email` and `profile`. Register this exact redirect URI:
+
+```
+https://market.example.com/auth/callback/oidc
 ```
 
-In Kubernetes, the chart in `charts/aeman-sales` runs one replica (one clone,
-one writer) with a volume claim for the clone and reads the secrets from an
-existing Secret:
-
 ```sh
-kubectl create secret generic aeman-sales \
-  --from-literal=AEMAN_EXTENSION_SECRET=... \
-  --from-literal=AEMAN_SALES_GIT_TOKEN=... \
-  --from-literal=AEMAN_PIPEDRIVE_TOKEN=...
-helm install aeman-sales ./charts/aeman-sales \
-  --set dataRepo=https://github.com/your-org/sales-data.git \
-  --set timezone=Europe/Prague \
-  --set pipedrive.domain=your-company
+AEMARKET_OIDC_ISSUER=https://accounts.google.com
+AEMARKET_OIDC_CLIENT_ID=...
+AEMARKET_OIDC_CLIENT_SECRET=...
+AEMARKET_OIDC_NAME=Google
+AEMARKET_OIDC_HOSTED_DOMAIN=example.com
 ```
 
-Keep the extension's port reachable from aeman only (a ClusterIP service, a
-private network): aeman is the one that signs visitors in.
+The hosted domain is optional. When configured it is both an authorization
+hint and a required `hd` claim; it does not itself grant application access.
+aemarket verifies the ID token's signature through JWKS, issuer, audience,
+expiry, nonce and verified email. PKCE protects the authorization code.
 
-The full list of settings is in `.env.example` and in `docs/design/sales.md`
-(Configuration). Pipedrive is optional: without `AEMAN_PIPEDRIVE_TOKEN` and
-`AEMAN_PIPEDRIVE_DOMAIN` the module works without the hand-over and the
-pipeline tab, and `AEMAN_PIPEDRIVE_READONLY=1` reads the real account while
-refusing the hand-over (for a demo or a staging server).
+For Keycloak, Dex, Okta or another OpenID Connect provider, set its issuer URL
+and client credentials instead. The provider must expose discovery and JWKS
+and return a verified email. Leave the Google-specific hosted-domain setting
+empty for providers without an `hd` claim.
 
-## 3. aeman
+### GitHub
 
-Four settings on aeman's side register the extension:
+Create a GitHub OAuth App with homepage `https://market.example.com` and callback:
 
-```sh
-# name=url: where aeman reaches the extension. The name must be sales.
-AEMAN_EXTENSIONS=sales=http://aeman-sales:8080
-# The same secret the extension holds.
-AEMAN_EXTENSION_SECRET=...
-# Forward the visitor's forge token to sales: it decides access by the
-# visitor's own rights on the data repository.
-AEMAN_EXTENSION_TOKENS=sales
-# Optional: a short host name that redirects to /x/sales/ on aeman's address.
-AEMAN_EXTENSION_HOSTS=sales.aeman.example.com=sales
+```
+https://market.example.com/auth/callback/github
 ```
 
-aeman reads `/.well-known/aeman-extension` from the extension at start and
-every five minutes, and asks `/api/x/sales/access` per visitor (cached for two
-minutes) to decide whether to draw the "Sales" link in the board's header. The
-module then lives at `https://<aeman>/x/sales/`, and its MCP tools at
-`https://<aeman>/mcp/x/sales` behind aeman's OAuth.
+Set `AEMARKET_GITHUB_CLIENT_ID` and `AEMARKET_GITHUB_CLIENT_SECRET`. Sign-in asks
+only for `read:user user:email`, never repository access. A GitHub App user
+OAuth flow is also supported; expiring user tokens are refreshed. Organization
+bindings use membership visible to the visitor's token at sign-in; inaccessible
+membership never grants access. Public membership can be used with these scopes;
+private membership may require different organization/provider arrangements.
 
-aeman signs in with GitHub (or GitLab) with the `repo` scope, so the token it
-forwards can see private repositories; a visitor whose sign-in predates that
-scope signs in again.
+### Session key and first administrator
 
-## 4. Connectors and sequences
-
-Everything in this section is optional: a connector that is not configured
-hides its controls in the interface, and the MCP tools refuse with the setting
-that is missing. Add the secrets to the same Secret as above; the chart reads
-each key when it is present.
+Generate independent secrets, for example with `openssl rand -hex 32`:
 
 ```sh
-kubectl create secret generic aeman-sales \
-  --from-literal=AEMAN_EXTENSION_SECRET=... \
-  --from-literal=AEMAN_SALES_GIT_TOKEN=... \
-  --from-literal=AEMAN_PIPEDRIVE_TOKEN=... \
-  --from-literal=AEMAN_SALES_SECRET_KEY="$(openssl rand -hex 32)" \
-  --from-literal=AEMAN_GOOGLE_CLIENT_ID=... \
-  --from-literal=AEMAN_GOOGLE_CLIENT_SECRET=... \
-  --from-literal=AEMAN_MAILREACH_KEY=... \
-  --from-literal=AEMAN_APOLLO_KEY=... \
-  --from-literal=AEMAN_PIPEDRIVE_WEBHOOK_USER=pipedrive \
-  --from-literal=AEMAN_PIPEDRIVE_WEBHOOK_PASSWORD="$(openssl rand -hex 24)" \
-  --dry-run=client -o yaml | kubectl apply -f -
-helm upgrade aeman-sales ./charts/aeman-sales --reuse-values \
-  --set publicURL=https://aeman.example.com
+AEMARKET_PUBLIC_URL=https://market.example.com
+AEMARKET_SESSION_KEY=...
+AEMARKET_ADMINS=github:your-login,oidc:you@example.com
 ```
 
-**Mailboxes (Gmail).** In the Google Cloud console of the Workspace, create an
-OAuth client of type *Web application* in a project whose consent screen is
-*Internal* (only the Workspace's own accounts may sign in, and Google does not
-review the app). Enable the Gmail API, add the scopes `gmail.send`,
-`gmail.readonly`, `openid` and `email`, and register the redirect URI
-`https://<aeman>/api/x/sales/mailboxes/callback`. Its client id and secret are
-`AEMAN_GOOGLE_CLIENT_ID` and `AEMAN_GOOGLE_CLIENT_SECRET`; `AEMAN_PUBLIC_URL`
-is aeman's address, so the extension builds the same redirect URI. Without
-`AEMAN_PUBLIC_URL` it reads the address from the forwarded request.
+Sessions are opaque random IDs, last 14 days and are persisted with AES-256-GCM
+encryption under the session key. Losing or rotating this key invalidates
+sessions and MCP tokens. The dynamic client registry persists separately and
+contains registered redirect URIs, not provider tokens. Protect both files.
 
-`AEMAN_SALES_SECRET_KEY` seals each mailbox's refresh token (AES-256-GCM)
-before it is written to `mailboxes/<id>.yaml` in the data repository. Give 64
-hex digits and keep the key: a new key cannot open the stored tokens, and each
-mailbox then has to be signed in again. No token appears in clear text in the
-repository, a response or a log.
+Bootstrap principals are administrators even when no policy exists. Sign in
+as one, open **Access**, and save a policy. IDs are stable author names used
+for touches, signals, approvals, feedback and commits:
 
-**Warm-up (MailReach).** Create an email workspace in MailReach once, with the
-Google service account that may act for the Workspace mailboxes, and note its
-id. With `AEMAN_MAILREACH_KEY` (a project API key) and
-`AEMAN_MAILREACH_WORKSPACE` (that id) set, a newly connected mailbox is
-imported into the workspace for warm-up, pausing a mailbox pauses its warm-up, and the score is
-read every hour. A mailbox sends only once its score reaches the floor in the
-settings (70 by default).
+```yaml
+# access/policy.yaml in the DATA repository
+users:
+  tim: {github: tym83, emails: [tim@example.com]}
+  anna: {emails: [anna@example.com]}
+admins: [tim]
+bindings:
+  - {role: editor, users: [anna]}
+  - {role: viewer, groups: ["domain:example.com"]}
+roles:
+  viewer: {verbs: [view]}
+  editor: {verbs: [view, edit]}
+```
 
-**Enrichment.** `AEMAN_APOLLO_KEY` is an Apollo API key (a master key, since
-the people search and the bulk match need one); Clay is optional: without
-`AEMAN_CLAY_KEY` its controls are hidden. With a Clay API key in it (add
-`--from-literal=AEMAN_CLAY_KEY=...` to the secret), the routines it runs are
-named in the settings (`enrichment.clay_people_routine`,
-`clay_company_routine`). The monthly credit
-budget is `enrichment.monthly_credits` in the settings.
+The Access screen edits the equivalent JSON representation and shows the
+review of users and bindings. Unknown roles, duplicate identities and a policy
+that leaves no administrator are rejected with a 422 problem. Keep bootstrap
+admins configured until policy admins have been verified.
 
-**Pipedrive webhooks.** Pipedrive calls the extension directly, not through
-aeman, so `POST /hooks/pipedrive` has to be reachable from the internet (an
-ingress path to the extension's service that exposes this one path only). In
-Pipedrive, under *Tools and apps → Webhooks*, create a webhook for the event
-`change.deal` (or `updated.deal` on v1) with the URL
-`https://<public host>/hooks/pipedrive` and HTTP auth with
-`AEMAN_PIPEDRIVE_WEBHOOK_USER` and `AEMAN_PIPEDRIVE_WEBHOOK_PASSWORD`. Without
-the password the route answers 404.
+Unmapped principals need a matching verified domain or GitHub organization
+binding to sign in. Once admitted, their default author ID is their GitHub
+login or `oidc:<email-local-part>`. Map identities explicitly to avoid unwanted
+ID collisions across email domains. `view` allows reads, `edit` allows writes,
+and `admin` allows policy, settings, mailboxes, connectors and send approvals.
+Admins have all verbs; send approval requires edit as well. Permissions are
+recomputed against the current policy on every request.
 
-**The sequences** run every five minutes (`AEMAN_SEQUENCE_INTERVAL`): they read
-the replies, make the drafts and send what the owner approved. Nothing goes
-out without approval, except an approved template's unedited fill on a step
-marked `auto`, and never past a mailbox's daily cap.
+## Helm
 
-## A local demo without aeman
-
-`--dev-login <login>` skips the identity and grants that login read and write.
-It is refused unless `--listen` is a loopback address. A bare local repository
-is enough as the data repository:
+Create a Kubernetes Secret containing `AEMARKET_GIT_TOKEN`,
+`AEMARKET_SESSION_KEY` and the configured provider credentials. Never put
+secret values in versioned Helm values. Then:
 
 ```sh
-git init --bare /tmp/sales-demo.git
+helm install aemarket ./charts/aemarket \
+  --set dataRepo=https://github.com/your-org/aemarket-data.git \
+  --set publicURL=https://market.example.com \
+  --set auth.admins=github:your-login \
+  --set auth.oidcIssuer=https://accounts.google.com
+```
+
+The chart reads keys from the existing Secret named `aemarket` by default.
+Use an ingress or reverse proxy with HTTPS for the whole origin. `/healthz`
+is unauthenticated; `/hooks/pipedrive` has its own Basic authentication.
+
+## Claude and MCP
+
+```sh
+claude mcp add --transport http aemarket https://market.example.com/mcp
+```
+
+The client discovers aemarket's authorization server, registers a redirect URI,
+and signs you in through the same providers and admission policy as the UI.
+Remote redirects require explicit browser consent. PKCE S256 is required;
+authorization codes are short-lived and single-use. Bearer tokens are aemarket
+tokens, not provider credentials, and tools enforce current view/edit/admin
+rights. Tool names remain `sales_*`. Registration is capped at 512 clients
+and 30 registrations per minute; persisted clients survive restarts.
+
+To show a link to aeman, set `AEMARKET_AEMAN_URL=https://board.example.com`.
+Using the same upstream provider in both products lets an existing provider
+session pass through without another password; the applications still keep
+independent sessions and access policies.
+
+## Optional connectors
+
+- Pipedrive: `AEMARKET_PIPEDRIVE_TOKEN` and `AEMARKET_PIPEDRIVE_DOMAIN`.
+  `AEMARKET_PIPEDRIVE_READONLY=1` permits reports and refuses hand-over.
+- Apollo / Clay: `AEMARKET_APOLLO_KEY`, `AEMARKET_CLAY_KEY`; configure routine
+  names and the monthly enrichment budget in Settings.
+- MailReach: `AEMARKET_MAILREACH_KEY`, `AEMARKET_MAILREACH_WORKSPACE`.
+- Time zone: `AEMARKET_TZ`; sequence interval: `AEMARKET_SEQUENCE_INTERVAL`
+  (default `5m`).
+
+### Mailboxes
+
+Mailbox consent is separate from sign-in and asks for Gmail access. Enable
+the Gmail API and configure a Web application OAuth client with Gmail send
+and readonly scopes, `openid` and `email`. Register:
+
+```
+https://market.example.com/api/mailboxes/callback
+```
+
+Set `AEMARKET_GOOGLE_CLIENT_ID`, `AEMARKET_GOOGLE_CLIENT_SECRET` and
+`AEMARKET_SECRET_KEY` (64 hexadecimal digits). You may reuse the Google
+sign-in client by adding both redirect URIs and setting both sets of environment
+variables; Gmail scopes are requested only when connecting a mailbox.
+The mailbox key seals refresh tokens before they enter the data repository.
+Keep it separate from the session key. Losing it requires reconnecting mailboxes.
+
+### Pipedrive webhooks
+
+Register `https://market.example.com/hooks/pipedrive` for deal changes and set
+HTTP Basic auth matching `AEMARKET_PIPEDRIVE_WEBHOOK_USER` and
+`AEMARKET_PIPEDRIVE_WEBHOOK_PASSWORD`. Without a password this route is disabled.
+
+## Local demo
+
+```sh
+git init --bare /tmp/aemarket-demo.git
+export GOFLAGS=-p=2
 make build
-./aeman-sales serve --listen 127.0.0.1:8790 \
-  --data-repo /tmp/sales-demo.git --data /tmp/sales-demo-clone --dev-login "$USER"
-open http://127.0.0.1:8790/x/sales/
+nice ./aemarket serve --listen 127.0.0.1:8790 \
+  --data-repo /tmp/aemarket-demo.git --data /tmp/aemarket-demo \
+  --dev-login "$USER" --dev-fake-connectors
 ```
 
-The "Board" link in the header goes to `/`, which outside aeman is the
-extension's own redirect back to `/x/sales/`.
-
-`--dev-fake-connectors` stands fakes in for Apollo, Clay, Google, MailReach
-and the mailboxes, so the Mailboxes screen, enrichment and the sequences can be
-shown without an account anywhere; no email leaves the machine. It is refused
-unless `--listen` is a loopback address. In this mode
-`POST /api/x/sales/dev/reply` (`{"draft_id": …, "kind": "reply" | "negative"
-| "bounce" | "out_of_office", "text": …}`) drops an answer to a sent draft into
-its mailbox and runs the sequences, to show reply detection.
+Open `http://127.0.0.1:8790/`. The dev user is admin. Fake connectors send no
+mail; `POST /api/dev/reply` can simulate a reply, negative answer, bounce or
+out-of-office response to a draft. Both flags are loopback-only.

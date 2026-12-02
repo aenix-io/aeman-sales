@@ -1,0 +1,37 @@
+package store_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/aenix-io/aemarket/internal/access"
+	"github.com/aenix-io/aemarket/internal/salestest"
+)
+
+func TestAccessPolicyCommitAndReload(t *testing.T) {
+	f := salestest.New(t)
+	p := access.Policy{Users: map[string]access.User{"alice": {GitHub: "octocat"}}, Admins: []string{"alice"}}
+	before := f.Store.Head()
+	if err := f.Store.SetPolicy("alice", p); err != nil {
+		t.Fatal(err)
+	}
+	if before == f.Store.Head() {
+		t.Fatal("policy did not create a commit")
+	}
+	read, err := f.Store.Policy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	delete(read.Users, "alice")
+	again, err := f.Store.Policy()
+	if err != nil || again.Users["alice"].GitHub != "octocat" {
+		t.Fatal("caller mutated policy cache")
+	}
+	if err := f.Store.Sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := salestest.OpenAt(t, f.Remote).Policy()
+	if err != nil || reopened.Users["alice"].GitHub != "octocat" {
+		t.Fatalf("%+v %v", reopened, err)
+	}
+}

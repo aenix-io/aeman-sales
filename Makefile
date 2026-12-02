@@ -1,4 +1,6 @@
-BINARY := aeman-sales
+export GOFLAGS := -p=2
+
+BINARY := aemarket
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 
@@ -11,19 +13,19 @@ build: frontend backend
 
 ## frontend: build the UI into web/dist (embedded into the Go binary)
 frontend:
-	cd web && npm ci && npm run build
+	cd web && npm run build
 
 ## backend: build only the Go binary (expects web/dist to exist)
 backend:
-	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(BINARY) ./cmd/aeman-sales
+	CGO_ENABLED=0 nice go build -trimpath -ldflags "$(LDFLAGS)" -o $(BINARY) ./cmd/aemarket
 
 ## lint: run golangci-lint (CI pins v2.13.2, .golangci.yaml)
 lint:
-	golangci-lint run
+	nice golangci-lint run
 
 ## test: run the Go tests
 test:
-	go test -race ./...
+	nice go test -race ./...
 
 ## test-web: typecheck and run the UI tests
 test-web:
@@ -37,9 +39,9 @@ fmt:
 tidy:
 	go mod tidy
 
-## run: a local demo without aeman (needs AEMAN_SALES_REPO; the UI built once)
+## run: a local demo without aeman (needs AEMARKET_REPO; the UI built once)
 run:
-	go run ./cmd/aeman-sales serve --dev-login $${USER}
+	go run ./cmd/aemarket serve --dev-login $${USER}
 
 ## clean: remove build artifacts
 clean:

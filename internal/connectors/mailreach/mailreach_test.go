@@ -78,7 +78,7 @@ func TestWarmup(t *testing.T) {
 
 func TestRegisterNeedsAWorkspace(t *testing.T) {
 	c := New(key)
-	if _, err := c.Register(context.Background(), "tim@aenix.io"); err == nil || !strings.Contains(err.Error(), "AEMAN_MAILREACH_WORKSPACE") {
+	if _, err := c.Register(context.Background(), "tim@aenix.io"); err == nil || !strings.Contains(err.Error(), "AEMARKET_MAILREACH_WORKSPACE") {
 		t.Fatalf("a missing workspace is said, with the variable: %v", err)
 	}
 }

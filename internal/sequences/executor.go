@@ -17,15 +17,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/aenix-io/aeman-sales/internal/connectors"
-	"github.com/aenix-io/aeman-sales/internal/secretbox"
-	"github.com/aenix-io/aeman-sales/internal/store"
-	model "github.com/aenix-io/aeman-sales/pkg/sales"
+	"github.com/aenix-io/aemarket/internal/connectors"
+	"github.com/aenix-io/aemarket/internal/secretbox"
+	"github.com/aenix-io/aemarket/internal/store"
+	model "github.com/aenix-io/aemarket/pkg/sales"
+
 	"github.com/aenix-io/aeman/pkg/gitstore"
 )
 
 // Actor is who the executor's commits are by.
-const Actor = "aeman-sales"
+const Actor = "aemarket"
 
 // healthEvery is how often the warm-up scores and the mailboxes' health
 // are read.

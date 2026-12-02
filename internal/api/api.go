@@ -1,4 +1,4 @@
-// Package api serves the sales module's REST surface under /api/x/sales/:
+// Package api serves the sales module's REST surface under /api/:
 // JSON in and out, RFC 9457 problems, every route guarded by the visitor's
 // rights on the sales repository.
 package api
@@ -10,9 +10,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/aenix-io/aeman-sales/internal/connectors"
-	"github.com/aenix-io/aeman-sales/internal/service"
-	model "github.com/aenix-io/aeman-sales/pkg/sales"
+	"github.com/aenix-io/aemarket/internal/connectors"
+	"github.com/aenix-io/aemarket/internal/service"
+	model "github.com/aenix-io/aemarket/pkg/sales"
 )
 
 // Visitor is who calls and what they may do with the sales repository.
@@ -22,15 +22,16 @@ type Visitor = service.Visitor
 type Authorizer func(r *http.Request) (Visitor, error)
 
 // Prefix is where the routes live: aeman forwards /api/x/<name>/… unchanged.
-const Prefix = "/api/x/sales"
+const Prefix = "/api"
 
-// Handler serves /api/x/sales.
+// Handler serves /api.
 type Handler struct {
 	svc  *service.Service
 	auth Authorizer
 	// PublicURL is aeman's address as visitors reach it, for the mailbox
 	// sign-in's return address; empty reads it from the request.
 	PublicURL string
+	AemanURL  string
 }
 
 // NewHandler builds the REST surface over the service.
@@ -70,10 +71,12 @@ func writeErr(w http.ResponseWriter, err error) {
 	WriteProblem(w, http.StatusInternalServerError, "internal", err.Error())
 }
 
-// StateResponse is GET /api/x/sales/state.
+// StateResponse is GET /api/state.
 type StateResponse struct {
 	model.View
 	Me        string        `json:"me"`
+	CanAdmin  bool          `json:"can_admin"`
+	AemanURL  string        `json:"aeman_url,omitempty"`
 	CanWrite  bool          `json:"can_write"`
 	Pipedrive PipedriveInfo `json:"pipedrive"`
 	// Connectors says which outside services are switched on.
@@ -107,7 +110,7 @@ type route func(http.ResponseWriter, *http.Request, Visitor)
 func (h *Handler) read(fn route) http.HandlerFunc  { return h.guard(false, fn) }
 func (h *Handler) write(fn route) http.HandlerFunc { return h.guard(true, fn) }
 
-// Access is GET /api/x/sales/access: what the signed-in visitor may do with
+// Access is GET /api/access: what the signed-in visitor may do with
 // the sales repository. aeman asks it to decide whether to draw the header
 // link; it answers for anyone signed in, a visitor without a seat included.
 type Access struct {
@@ -129,7 +132,7 @@ func (h *Handler) registerReads(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET "+Prefix+"/state", read(func(w http.ResponseWriter, _ *http.Request, v Visitor) {
 		ok, url := h.svc.PipedriveInfo()
-		writeJSON(w, http.StatusOK, StateResponse{View: h.svc.View(), Me: v.Login, CanWrite: v.CanWrite, Pipedrive: PipedriveInfo{Configured: ok, URL: url, ReadOnly: h.svc.PipedriveReadOnly},
+		writeJSON(w, http.StatusOK, StateResponse{View: h.svc.View(), Me: v.Login, CanAdmin: v.CanAdmin, AemanURL: h.AemanURL, CanWrite: v.CanWrite, Pipedrive: PipedriveInfo{Configured: ok, URL: url, ReadOnly: h.svc.PipedriveReadOnly},
 			Connectors: h.svc.Connectors()})
 	}))
 	mux.HandleFunc("GET "+Prefix+"/progress", read(func(w http.ResponseWriter, r *http.Request, _ Visitor) {

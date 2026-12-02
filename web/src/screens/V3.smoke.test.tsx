@@ -30,10 +30,10 @@ describe("the Mailboxes screen", () => {
 
   it("says why a mailbox cannot be connected instead of offering the button", () => {
     const s = salesState();
-    s.connectors = { ...s.connectors, mail: { configured: false, can_connect: false, why: "set AEMAN_GOOGLE_CLIENT_ID" } };
+    s.connectors = { ...s.connectors, mail: { configured: false, can_connect: false, why: "set AEMARKET_GOOGLE_CLIENT_ID" } };
     const html = draw("mailboxes", <MailboxesScreen />, {}, s);
     expect(html).not.toContain("Connect a Google mailbox");
-    expect(html).toContain("set AEMAN_GOOGLE_CLIENT_ID");
+    expect(html).toContain("set AEMARKET_GOOGLE_CLIENT_ID");
   });
 });
 

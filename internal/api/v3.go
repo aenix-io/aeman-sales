@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/aenix-io/aeman-sales/internal/service"
+	"github.com/aenix-io/aemarket/internal/service"
 )
 
 // registerV3 adds the connectors, enrichment, mailboxes, playbooks,
@@ -126,7 +126,7 @@ func (h *Handler) registerMailboxes(mux *http.ServeMux) {
 
 // callbackPage closes the sign-in popup and tells the Mailboxes screen.
 func callbackPage(w http.ResponseWriter, ok bool, email, detail string) {
-	msg, _ := json.Marshal(map[string]any{"type": "aeman-sales-mailbox", "ok": ok, "email": email, "detail": detail})
+	msg, _ := json.Marshal(map[string]any{"type": "aemarket-mailbox", "ok": ok, "email": email, "detail": detail})
 	text := "Connected " + email + ". This window closes by itself."
 	if !ok {
 		text = "The mailbox was not connected: " + detail
@@ -139,7 +139,7 @@ func callbackPage(w http.ResponseWriter, ok bool, email, detail string) {
 	_, _ = w.Write([]byte(`<!doctype html><meta charset="utf-8"><title>Mailbox</title>` +
 		`<body style="font:15px system-ui;margin:3em;color:#333"><p>` + html.EscapeString(text) + `</p>` +
 		`<script>var m=` + string(msg) + `;try{if(window.opener){window.opener.postMessage(m,location.origin)}}catch(e){}` +
-		`if(m.ok){setTimeout(function(){window.close();location.replace("/x/sales/mailboxes")},400)}</script></body>`))
+		`if(m.ok){setTimeout(function(){window.close();location.replace("/mailboxes")},400)}</script></body>`))
 }
 
 func (h *Handler) registerSequences(mux *http.ServeMux) {

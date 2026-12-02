@@ -2282,3 +2282,53 @@ span.sales-fill-2 {
     width: 100vw;
   }
 }
+
+.aemarket-wordmark.brand-logo { width: auto; height: auto; font-size: 24px; font-weight: 750; letter-spacing: -1px; }
+
+.access-screen { max-width: 1200px; }
+.access-editor.sales-form { display: flex; flex-direction: column; gap: 16px; max-width: none; min-width: 0; margin: 20px 0; padding: 0; border: 0; }
+.access-editor h2, .access-editor p { margin: 0; }
+.access-editor h2 { margin-top: 12px; }
+.access-editor input:not([type="checkbox"]), .access-editor select { min-width: 120px; max-width: 100%; }
+.access-inline, .access-chips, .access-role { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.access-chips:not(:empty) { margin-bottom: 8px; }
+.access-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-soft); font-size: 12px; }
+.access-chip button { background: none; color: var(--muted); border: 0; cursor: pointer; font-size: 16px; }
+.access-error { color: var(--danger); font-size: 12px; }
+.access-editor details { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.access-editor summary { cursor: pointer; font-weight: 600; }
+.access-editor details > * + * { margin-top: 16px; }
+.access-role label { display: inline-flex; gap: 4px; align-items: center; }
+.access-confirm { padding: 16px; background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: var(--radius); }
+.access-confirm p { margin-bottom: 12px; }
+
+.sales-admin-menu {
+  position: relative;
+}
+
+.sales-admin-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.sales-admin-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sales-admin-menu > summary::after {
+  content: " ▾";
+}
+
+.sales-admin-list {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  min-width: 150px;
+  margin-top: 4px;
+  padding: 4px;
+  background: var(--bg, #fff);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
+}

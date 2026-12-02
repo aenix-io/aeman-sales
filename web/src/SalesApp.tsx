@@ -1,15 +1,16 @@
-// The sales module's shell at /x/sales/: the board's header look with the
-// module's tabs and search, the state from GET /api/x/sales/state (on load, on
+// The sales module's shell at /: the board's header look with the
+// module's tabs and search, the state from GET /api/state (on load, on
 // window focus and every minute, and after every mutation), the in-module
 // routing through history, and the toasts.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
+import { AccessScreen } from "./screens/Access";
 import { Logo } from "./Logo";
 import { applyAppearance, readAppearance } from "./theme";
 import { isNoAccess, salesApi, SalesError } from "./api";
 import { indexState, SalesProvider, type RunResult, type SalesCtx, type ToastInput } from "./context";
-import { companyHref, panelValue, parseRoute, SALES_BASE, personHref, routeHref, TABS, tabOf, withQuery, type Route } from "./routes";
+import { ADMIN_TABS, companyHref, panelValue, parseRoute, SALES_BASE, personHref, routeHref, TABS, tabOf, withQuery, type Route, type Tab } from "./routes";
 import { CompaniesScreen } from "./screens/Companies";
 import { CompanyDossier } from "./screens/CompanyDossier";
 import { ImportScreen } from "./screens/Import";
@@ -84,7 +85,9 @@ function Screen({ route }: { route: Route }) {
       return <PipelineScreen />;
     case "import":
       return <ImportScreen />;
-    case "settings":
+    case "access":
+ return <AccessScreen />;
+ case "settings":
       return <SettingsScreen />;
     case "feedback":
       return <FeedbackScreen />;
@@ -202,6 +205,7 @@ function Search({ state, navigate }: { state: SalesState; navigate: (href: strin
 }
 
 function Toasts({ toasts, dismiss }: { toasts: Toast[]; dismiss: (id: number) => void }) {
+
   return (
     <div className="sales-toasts" aria-live="polite">
       {toasts.map((t) => (
@@ -252,7 +256,7 @@ export function SalesApp() {
   }, []);
 
   useEffect(() => {
-    document.title = "Sales · aeman";
+    document.title = "aemarket";
     const onPop = () => setRoute(parseRoute(window.location.pathname, window.location.search));
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -355,37 +359,51 @@ export function SalesApp() {
   }, [state, route, navigate, setQuery, run, toast, feedbackMode]);
 
   const active = tabOf(route.view);
+  const tabLink = (t: { tab: Tab; label: string }) => {
+    const href = routeHref({ view: t.tab, query: {} });
+    return (
+      <a
+        key={t.tab}
+        href={href}
+        className={t.tab === active ? "sales-tab sales-tab-on" : "sales-tab"}
+        data-fb={`tab.${t.tab}`}
+        aria-current={t.tab === active ? "page" : undefined}
+        onClick={(e) => {
+          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+            return;
+          }
+          e.preventDefault();
+          (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
+          navigate(href);
+        }}
+      >
+        {t.label}
+      </a>
+    );
+  };
   const header = (
     <header className="app-header sales-header" data-fb="header">
       <div className="brand">
         <a href={`${SALES_BASE}/`} className="sales-brand" onClick={(e) => { e.preventDefault(); navigate(`${SALES_BASE}/`); }}>
           <Logo className="brand-logo" />
-          <span className="sales-brand-name">Sales</span>
         </a>
       </div>
       {load.kind === "ok" && (
-        <nav className="sales-tabs" aria-label="Sales" data-fb="tabs">
-          {TABS.map((t) => {
-            const href = routeHref({ view: t.tab, query: {} });
+        <nav className="sales-tabs" aria-label="aemarket" data-fb="tabs">
+          {TABS.filter((t) => !ADMIN_TABS.has(t.tab)).map((t) => tabLink(t))}
+          {(() => {
+            const admin = TABS.filter((t) => ADMIN_TABS.has(t.tab) && (t.tab === "import" ? state?.can_write : state?.can_admin));
+            if (admin.length === 0) {
+              return null;
+            }
+            const on = admin.some((t) => t.tab === active);
             return (
-              <a
-                key={t.tab}
-                href={href}
-                className={t.tab === active ? "sales-tab sales-tab-on" : "sales-tab"}
-                data-fb={`tab.${t.tab}`}
-                aria-current={t.tab === active ? "page" : undefined}
-                onClick={(e) => {
-                  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
-                    return;
-                  }
-                  e.preventDefault();
-                  navigate(href);
-                }}
-              >
-                {t.label}
-              </a>
+              <details className="sales-admin-menu" data-fb="tabs.admin">
+                <summary className={on ? "sales-tab sales-tab-on" : "sales-tab"}>Admin</summary>
+                <div className="sales-admin-list">{admin.map((t) => tabLink(t))}</div>
+              </details>
             );
-          })}
+          })()}
         </nav>
       )}
       <div className="account sales-account">
@@ -398,12 +416,11 @@ export function SalesApp() {
             title="Comment on any part of the interface (Shift+F)"
             onClick={() => setFeedbackMode(!feedbackMode)}
           >
-            {feedbackMode ? "Leave feedback mode" : "Feedback"}
+            {feedbackMode ? "Leave feedback mode" : "Feedback mode"}
           </button>
         )}
-        <a href="/" className="btn">
-          Board
-        </a>
+        {state?.aeman_url && <a href={state.aeman_url} className="sales-muted">aeman</a>}
+        <form method="post" action="/auth/logout"><button className="btn" type="submit">Sign out</button></form>
       </div>
     </header>
   );

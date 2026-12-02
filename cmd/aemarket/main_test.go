@@ -6,29 +6,29 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aenix-io/aeman-sales/internal/server"
+	"github.com/aenix-io/aemarket/internal/server"
 )
 
 func envOf(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 
 func TestServeNeedsARepositoryAndASecret(t *testing.T) {
-	if _, err := parseServe(nil, envOf(map[string]string{"AEMAN_EXTENSION_SECRET": "s"}), io.Discard); err == nil {
+	if _, err := parseServe(nil, envOf(map[string]string{"AEMARKET_PUBLIC_URL": "https://market.example", "AEMARKET_SESSION_KEY": "s", "AEMARKET_GITHUB_CLIENT_ID": "id", "AEMARKET_GITHUB_CLIENT_SECRET": "secret"}), io.Discard); err == nil {
 		t.Fatal("no data repository must not start")
 	}
 	if _, err := parseServe([]string{"--data-repo", "https://github.com/acme/sales"}, envOf(nil), io.Discard); err == nil {
-		t.Fatal("no secret must not start: nothing aeman signs could be verified")
+		t.Fatal("unconfigured sign-in must not start")
 	}
 	c, err := parseServe(nil, envOf(map[string]string{
-		"AEMAN_SALES_REPO": "https://github.com/acme/sales", "AEMAN_EXTENSION_SECRET": "s",
-		"AEMAN_PIPEDRIVE_TOKEN": "pd", "AEMAN_PIPEDRIVE_READONLY": "1", "AEMAN_TZ": "Europe/Prague",
+		"AEMARKET_REPO": "https://github.com/acme/sales", "AEMARKET_PUBLIC_URL": "https://market.example", "AEMARKET_SESSION_KEY": "s", "AEMARKET_GITHUB_CLIENT_ID": "id", "AEMARKET_GITHUB_CLIENT_SECRET": "secret",
+		"AEMARKET_PIPEDRIVE_TOKEN": "pd", "AEMARKET_PIPEDRIVE_READONLY": "1", "AEMARKET_TZ": "Europe/Prague",
 	}), io.Discard)
-	if err != nil || c.Listen != "127.0.0.1:8790" || c.Name != "sales" || c.PipedriveToken != "pd" || !c.PipedriveReadOnly || c.Location.String() != "Europe/Prague" {
+	if err != nil || c.Listen != "127.0.0.1:8790" || c.PipedriveToken != "pd" || !c.PipedriveReadOnly || c.Location.String() != "Europe/Prague" {
 		t.Fatalf("cfg %+v err %v", c, err)
 	}
 }
 
 func TestDevLoginIsLoopbackOnly(t *testing.T) {
-	env := envOf(map[string]string{"AEMAN_SALES_REPO": "/tmp/sales.git"})
+	env := envOf(map[string]string{"AEMARKET_REPO": "/tmp/sales.git"})
 	for _, listen := range []string{"127.0.0.1:8791", "localhost:8791", "[::1]:8791"} {
 		if _, err := parseServe([]string{"--listen", listen, "--dev-login", "tym83"}, env, io.Discard); err != nil {
 			t.Errorf("%s: %v", listen, err)
@@ -37,15 +37,6 @@ func TestDevLoginIsLoopbackOnly(t *testing.T) {
 	for _, listen := range []string{":8791", "0.0.0.0:8791", "10.0.0.5:8791", "[::]:8791"} {
 		if _, err := parseServe([]string{"--listen", listen, "--dev-login", "tym83"}, env, io.Discard); !errors.Is(err, server.ErrNotLoopback) {
 			t.Errorf("%s: %v, want refused", listen, err)
-		}
-	}
-}
-
-func TestNameIsAnExtensionName(t *testing.T) {
-	env := envOf(map[string]string{"AEMAN_SALES_REPO": "r", "AEMAN_EXTENSION_SECRET": "s"})
-	for _, bad := range []string{"Sales", "1sales", "sa_les"} {
-		if _, err := parseServe([]string{"--name", bad}, env, io.Discard); err == nil {
-			t.Errorf("%q accepted", bad)
 		}
 	}
 }
@@ -59,7 +50,7 @@ func TestPipedriveReadOnlyFlag(t *testing.T) {
 }
 
 func TestV3Configuration(t *testing.T) {
-	base := map[string]string{"AEMAN_EXTENSION_SECRET": "s", "AEMAN_SALES_REPO": "https://github.com/acme/sales"}
+	base := map[string]string{"AEMARKET_PUBLIC_URL": "https://market.example", "AEMARKET_SESSION_KEY": "s", "AEMARKET_GITHUB_CLIENT_ID": "id", "AEMARKET_GITHUB_CLIENT_SECRET": "secret", "AEMARKET_REPO": "https://github.com/acme/sales"}
 	with := func(kv ...string) func(string) string {
 		m := map[string]string{}
 		for k, v := range base {
@@ -76,14 +67,23 @@ func TestV3Configuration(t *testing.T) {
 	if _, err := parseServe([]string{"--listen", "127.0.0.1:8792", "--dev-fake-connectors"}, with(), io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := parseServe(nil, with("AEMAN_SALES_SECRET_KEY", "short"), io.Discard); err == nil {
+	if _, err := parseServe(nil, with("AEMARKET_SECRET_KEY", "short"), io.Discard); err == nil {
 		t.Fatal("a short sealing key is refused at start")
 	}
-	if _, err := parseServe(nil, with("AEMAN_GOOGLE_CLIENT_ID", "id"), io.Discard); err == nil {
+	if _, err := parseServe(nil, with("AEMARKET_GOOGLE_CLIENT_ID", "id"), io.Discard); err == nil {
 		t.Fatal("a client id without its secret is refused")
 	}
-	c, err := parseServe(nil, with("AEMAN_APOLLO_KEY", "k", "AEMAN_SEQUENCE_INTERVAL", "30s", "AEMAN_PUBLIC_URL", "https://aeman.example.com"), io.Discard)
+	c, err := parseServe(nil, with("AEMARKET_APOLLO_KEY", "k", "AEMARKET_SEQUENCE_INTERVAL", "30s", "AEMARKET_PUBLIC_URL", "https://aeman.example.com"), io.Discard)
 	if err != nil || c.ApolloKey != "k" || c.SequenceInterval.Seconds() != 30 || c.PublicURL != "https://aeman.example.com" {
 		t.Fatalf("%+v %v", c, err)
+	}
+}
+
+func TestSignInRequiresPublicHTTPSOrigin(t *testing.T) {
+	for _, origin := range []string{"", "http://market.example", "https://market.example/path", "https://user:secret@market.example", "https://market.example?query=1"} {
+		_, err := parseServe(nil, envOf(map[string]string{"AEMARKET_REPO": "/tmp/repo", "AEMARKET_SESSION_KEY": "key", "AEMARKET_GITHUB_CLIENT_ID": "id", "AEMARKET_GITHUB_CLIENT_SECRET": "secret", "AEMARKET_PUBLIC_URL": origin}), io.Discard)
+		if err == nil {
+			t.Errorf("accepted origin %q", origin)
+		}
 	}
 }

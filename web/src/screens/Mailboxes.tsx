@@ -12,7 +12,7 @@ import { useSales } from "../context";
 import type { MailboxView } from "../types";
 
 /** MAILBOX_MESSAGE: what the sign-in popup posts back when it is done. */
-export const MAILBOX_MESSAGE = "aeman-sales-mailbox";
+export const MAILBOX_MESSAGE = "aemarket-mailbox";
 
 function WarmupCell({ m, floor }: { m: MailboxView; floor: number }) {
   if (!m.warmup_id && m.warmup_score === undefined) {
@@ -88,7 +88,7 @@ export function MailboxesScreen() {
 
   const connect = async () => {
     // Opened before the request so the browser lets the popup through.
-    const win = window.open("", "aeman-sales-mailbox", "width=520,height=680");
+    const win = window.open("", "aemarket-mailbox", "width=520,height=680");
     const r = await run(() => salesApi.connectMailbox(email.trim()));
     if (r.ok) {
       setEmail("");

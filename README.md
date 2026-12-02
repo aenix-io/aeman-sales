@@ -1,65 +1,77 @@
-# aeman-sales
+# aemarket
 
-Account-based outreach for [aeman](https://github.com/aenix-io/aeman): target
-companies, the people in them, every touch we made with those people and every
-reaction we got, the market signals that tell us when to speak, and the
-hand-over to Pipedrive once a person has answered commercially.
-
-aeman-sales is an aeman *extension*. It runs as a service of its own, and aeman
-shows it as part of itself: at `/x/sales/` of aeman's address, under aeman's
-sign-in and in aeman's header, with its MCP tools at `/mcp/x/sales`. The data
-lives in a private git repository of its own, and whoever can read that
-repository can read the module; whoever can push to it can change it.
+Standalone account-based outreach: target companies, the people in them,
+every touch and reaction, market signals, and a hand-over to Pipedrive once
+someone answers commercially. Data lives in your private Git repository;
+each change is a commit attributed to the acting user.
 
 [Русская версия](README.ru.md)
 
-## What is inside
+The product has its own GitHub and generic OpenID Connect sign-in, encrypted
+14-day sessions, access policy, and OAuth-protected MCP endpoint. It does not
+need aeman running. The only runtime library shared with aeman is `pkg/gitstore`.
 
-- `pkg/sales` is the pure domain: the touch → stage rules, quiet days, offer
-  reasons, the daily batch, the Pipedrive hand-over rule, the Apollo import
-  matcher, the progress and pipeline reports.
-- `internal/store` keeps the clone of the data repository: one commit per
-  write, pushed in the background, with a rejected push fetched and replayed.
-- `internal/service`, `internal/api` and `internal/mcptools` provide the actions,
-  the REST API under `/api/x/sales/` and the `sales_*` MCP tools.
-- `internal/identity` verifies the identity aeman signs, and `internal/forge`
-  asks the forge what the visitor may do with the data repository.
-- `web/` is the React UI, built into the binary.
-
-The design is in [docs/design/sales.md](docs/design/sales.md), and running it next
-to aeman is described in [docs/deploy.md](docs/deploy.md).
-
-## Quick start without aeman
+## Run locally
 
 ```sh
-git init --bare /tmp/sales-demo.git
+export GOFLAGS=-p=2
+git init --bare /tmp/aemarket-demo.git
 make build
-./aeman-sales serve --data-repo /tmp/sales-demo.git --data /tmp/sales-demo-clone --dev-login "$USER"
-open http://127.0.0.1:8790/x/sales/
+nice ./aemarket serve --listen 127.0.0.1:8790 \
+  --data-repo /tmp/aemarket-demo.git --data /tmp/aemarket-demo \
+  --dev-login "$USER" --dev-fake-connectors
+open http://127.0.0.1:8790/
 ```
 
-`--dev-login` skips aeman's identity and is refused unless the server listens
-on a loopback address.
+`--dev-login` makes the named user an administrator. Both development flags
+are refused on non-loopback listeners. Fake connectors let you try mailbox,
+enrichment and sequence workflows without outside accounts or sending mail.
+
+## Deploy
+
+Use HTTPS, a service credential for the data repository, a persistent data
+volume, a session encryption key, and at least one sign-in provider. Configure
+`AEMARKET_ADMINS=github:your-login` or `oidc:you@example.com` for the first
+administrator, then manage users and roles in **Access**.
+
+See [deployment instructions](docs/deploy.md) for Google Workspace, GitHub,
+secrets, Helm, mailbox consent and Claude. Configuration is in [.env.example](.env.example).
+The image is `ghcr.io/aenix-io/aemarket`; the chart is `charts/aemarket`.
+
+The UI is at `/`, REST at `/api/`, MCP at `/mcp`, and health at `/healthz`.
+
+```sh
+claude mcp add --transport http aemarket https://market.example.com/mcp
+```
+
+## Inside
+
+- `pkg/sales`: domain rules, scoring, outreach sequences and reports.
+- `internal/store`: Git-backed persistence and background synchronization.
+- `internal/access`: users, additive roles and bindings in one namespace.
+- `internal/server`: sign-in, encrypted sessions, CSRF checks and MCP OAuth.
+- `internal/service`, `internal/api`, `internal/mcptools`: shared actions,
+  REST resources and the unchanged `sales_*` MCP tools.
+- `web`: React UI embedded in the Go binary.
+
+See [sales design](docs/design/sales.md) and [standalone design](docs/design/standalone.md).
 
 ## Development
 
 ```sh
-make test        # go test -race ./...
-make lint        # golangci-lint v2.13.2
-make test-web    # typecheck and vitest (TZ=UTC)
-make build       # the UI, then the binary
+export GOFLAGS=-p=2
+nice go test -race ./...
+nice ~/go/bin/golangci-lint run
+cd web
+nice npm run typecheck
+TZ=UTC nice npx vitest run
+nice npm run build
 ```
 
-## Container image
-
-`ghcr.io/aenix-io/aeman-sales` is built for linux/amd64 and linux/arm64 on every
-`v*` tag (`.github/workflows/release.yml`). GitHub creates a new package as
-private, and its API cannot change that, so the package's visibility is switched
-to public once by hand after the first push (package settings → Change
-visibility).
-
-A Helm chart is in `charts/aeman-sales`.
+Install frontend dependencies with `npm ci` when needed. `make build` uses
+installed dependencies and builds the frontend and binary. Do not commit
+provider secrets, session files or mailbox encryption keys.
 
 ## License
 
-Apache License 2.0, see [LICENSE](LICENSE).
+Apache License 2.0; see [LICENSE](LICENSE).

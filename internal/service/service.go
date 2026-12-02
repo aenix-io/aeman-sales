@@ -14,10 +14,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/aenix-io/aeman-sales/internal/connectors"
-	"github.com/aenix-io/aeman-sales/internal/pipedrive"
-	"github.com/aenix-io/aeman-sales/internal/store"
-	model "github.com/aenix-io/aeman-sales/pkg/sales"
+	"github.com/aenix-io/aemarket/internal/connectors"
+	"github.com/aenix-io/aemarket/internal/pipedrive"
+	"github.com/aenix-io/aemarket/internal/store"
+	model "github.com/aenix-io/aemarket/pkg/sales"
+
 	"github.com/aenix-io/aeman/pkg/gitstore"
 )
 
@@ -37,7 +38,7 @@ func errf(status int, code, format string, a ...any) error {
 
 var (
 	ErrNotConfigured = &Error{Status: http.StatusPreconditionFailed, Code: "pipedriveNotConfigured",
-		Detail: "Pipedrive is not connected: set AEMAN_PIPEDRIVE_TOKEN and AEMAN_PIPEDRIVE_DOMAIN on the server"}
+		Detail: "Pipedrive is not connected: set AEMARKET_PIPEDRIVE_TOKEN and AEMARKET_PIPEDRIVE_DOMAIN on the server"}
 )
 
 // NotFound is the refusal for a record that is not on file.
@@ -966,4 +967,5 @@ type Visitor struct {
 	Login    string
 	CanRead  bool
 	CanWrite bool
+	CanAdmin bool
 }

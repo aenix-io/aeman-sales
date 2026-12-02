@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aenix-io/aeman-sales/internal/connectors"
-	"github.com/aenix-io/aeman-sales/internal/connectors/fake"
+	"github.com/aenix-io/aemarket/internal/connectors"
+	"github.com/aenix-io/aemarket/internal/connectors/fake"
 )
 
 func TestCapabilities(t *testing.T) {
@@ -21,7 +21,7 @@ func TestCapabilities(t *testing.T) {
 	hub := fake.NewHub()
 	r := &connectors.Registry{Enrichers: []connectors.Enricher{fake.Enricher{}, fake.Enricher{Source: "clay"}}, Mail: fake.Mail{Hub: hub}}
 	c = r.Capabilities()
-	if c.Mail.CanConnect || !strings.Contains(c.Mail.Why, "AEMAN_SALES_SECRET_KEY") {
+	if c.Mail.CanConnect || !strings.Contains(c.Mail.Why, "AEMARKET_SECRET_KEY") {
 		t.Fatalf("a mailbox needs the secret key to be stored: %+v", c.Mail)
 	}
 	r.SecretKey, r.Warmup = true, fake.Warmup{Hub: hub}

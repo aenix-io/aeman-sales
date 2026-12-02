@@ -277,7 +277,7 @@ export function PipelineScreen() {
         <div className="sales-center-note">
           <p>Pipedrive is not connected.</p>
           <p className="sales-muted">
-            Set <code>AEMAN_PIPEDRIVE_TOKEN</code> and <code>AEMAN_PIPEDRIVE_DOMAIN</code> on the server.
+            Set <code>AEMARKET_PIPEDRIVE_TOKEN</code> and <code>AEMARKET_PIPEDRIVE_DOMAIN</code> on the server.
           </p>
         </div>
       )}

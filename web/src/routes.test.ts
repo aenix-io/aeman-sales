@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 import { dealUrl, isSalesPath, panelValue, parsePanel, parseRoute, routeHref, TABS, tabOf, withQuery } from "./routes";
 
 // The module's address is its state: every screen and every filter lives in
-// /x/sales/... and its query string, so a view can be linked and the back
+// /... and its query string, so a view can be linked and the back
 // button walks the screens.
 describe("parseRoute", () => {
-  it("reads /x/sales (and /x/sales/) as Actions, the landing tab, and keeps /today working", () => {
-    expect(parseRoute("/x/sales", "")).toEqual({ view: "actions", query: {} });
-    expect(parseRoute("/x/sales/", "")).toEqual({ view: "actions", query: {} });
-    expect(parseRoute("/x/sales/today", "").view).toBe("today");
+  it("reads  (and /) as Actions, the landing tab, and keeps /today working", () => {
+    expect(parseRoute("", "")).toEqual({ view: "actions", query: {} });
+    expect(parseRoute("/", "")).toEqual({ view: "actions", query: {} });
+    expect(parseRoute("/today", "").view).toBe("today");
     expect(tabOf("today")).toBe("actions");
   });
 
@@ -23,43 +23,43 @@ describe("parseRoute", () => {
 
   it("reads every list screen by its name", () => {
     for (const view of ["map", "progress", "companies", "people", "signals", "alumni", "pipeline", "feedback", "import", "settings"]) {
-      expect(parseRoute(`/x/sales/${view}`, "").view).toBe(view);
+      expect(parseRoute(`/${view}`, "").view).toBe(view);
     }
   });
 
   it("reads a dossier as the list's name plus the id", () => {
-    expect(parseRoute("/x/sales/companies/01JABC", "")).toEqual({ view: "company", id: "01JABC", query: {} });
-    expect(parseRoute("/x/sales/people/01JXYZ/", "")).toEqual({ view: "person", id: "01JXYZ", query: {} });
+    expect(parseRoute("/companies/01JABC", "")).toEqual({ view: "company", id: "01JABC", query: {} });
+    expect(parseRoute("/people/01JXYZ/", "")).toEqual({ view: "person", id: "01JXYZ", query: {} });
   });
 
   it("decodes an id that needed escaping", () => {
-    expect(parseRoute("/x/sales/people/a%20b", "").id).toBe("a b");
+    expect(parseRoute("/people/a%20b", "").id).toBe("a b");
   });
 
   it("carries the filters of the query string", () => {
-    expect(parseRoute("/x/sales/companies", "?segment=dream100&quiet=1").query).toEqual({
+    expect(parseRoute("/companies", "?segment=dream100&quiet=1").query).toEqual({
       segment: "dream100",
       quiet: "1",
     });
   });
 
   it("falls back to Actions for an address it does not know rather than an empty page", () => {
-    expect(parseRoute("/x/sales/nope", "").view).toBe("actions");
-    expect(parseRoute("/x/sales/signals/123", "").view).toBe("actions");
+    expect(parseRoute("/nope", "").view).toBe("actions");
+    expect(parseRoute("/signals/123", "").view).toBe("actions");
   });
 });
 
 describe("routeHref", () => {
   it("builds the address back from a route", () => {
-    expect(routeHref({ view: "actions", query: {} })).toBe("/x/sales/");
-    expect(routeHref({ view: "today", query: {} })).toBe("/x/sales/today");
-    expect(routeHref({ view: "people", query: {} })).toBe("/x/sales/people");
-    expect(routeHref({ view: "company", id: "01JABC", query: {} })).toBe("/x/sales/companies/01JABC");
+    expect(routeHref({ view: "actions", query: {} })).toBe("/");
+    expect(routeHref({ view: "today", query: {} })).toBe("/today");
+    expect(routeHref({ view: "people", query: {} })).toBe("/people");
+    expect(routeHref({ view: "company", id: "01JABC", query: {} })).toBe("/companies/01JABC");
   });
 
   it("drops empty filters from the query string", () => {
     expect(routeHref({ view: "companies", query: { segment: "dream100", stage: "" } })).toBe(
-      "/x/sales/companies?segment=dream100",
+      "/companies?segment=dream100",
     );
   });
 
@@ -73,7 +73,7 @@ describe("routeHref", () => {
   });
 
   it("escapes an id with odd characters", () => {
-    expect(routeHref({ view: "person", id: "a b", query: {} })).toBe("/x/sales/people/a%20b");
+    expect(routeHref({ view: "person", id: "a b", query: {} })).toBe("/people/a%20b");
   });
 });
 
@@ -99,12 +99,12 @@ describe("tabOf", () => {
 });
 
 describe("isSalesPath", () => {
-  it("claims /x/sales and everything under it, not a lookalike", () => {
-    expect(isSalesPath("/x/sales")).toBe(true);
-    expect(isSalesPath("/x/sales/people/1")).toBe(true);
-    expect(isSalesPath("/x/salesforce")).toBe(false);
-    expect(isSalesPath("/sales")).toBe(false);
-    expect(isSalesPath("/")).toBe(false);
+  it("claims  and everything under it, not a lookalike", () => {
+    expect(isSalesPath("")).toBe(true);
+    expect(isSalesPath("/people/1")).toBe(true);
+    expect(isSalesPath("force")).toBe(false);
+    expect(isSalesPath("/sales")).toBe(true);
+    expect(isSalesPath("/")).toBe(true);
   });
 });
 

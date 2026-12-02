@@ -309,8 +309,8 @@ export function salesState(over: Partial<SalesState> = {}): SalesState {
       { id: "k1", title: "Running VMs next to containers, for Acme", kind: "article", channel: "habr", published_at: "2026-11-30", person_ids: ["p1"], company_ids: ["c1"], url: "https://habr.com/x" },
     ],
     feedback: [
-      { id: "f1", element: "map.axis.x", route: "/x/sales/map", label: "Our relationship →", text: "What does 50 mean?", author: "anna", at: "2026-11-30T10:00:00Z", status: "open", replies: [] },
-      { id: "f2", element: "actions.group.engage", route: "/x/sales/", label: "Like or comment", text: "Too long", author: "bob", at: "2026-11-29T10:00:00Z", status: "done", replies: [{ by: "tym83", at: "2026-11-30T09:00:00Z", text: "Capped at ten" }] },
+      { id: "f1", element: "map.axis.x", route: "/map", label: "Our relationship →", text: "What does 50 mean?", author: "anna", at: "2026-11-30T10:00:00Z", status: "open", replies: [] },
+      { id: "f2", element: "actions.group.engage", route: "/", label: "Like or comment", text: "Too long", author: "bob", at: "2026-11-29T10:00:00Z", status: "done", replies: [{ by: "tym83", at: "2026-11-30T09:00:00Z", text: "Capped at ten" }] },
     ],
     actions: [
       { kind: "push", title: "Hand over", items: [{ company_id: "c4", category: "dream100", reasons: ["A commercial answer from Delta Person 8"], warmth: 92, interest: 80 }] },

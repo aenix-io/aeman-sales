@@ -1,5 +1,5 @@
 // Package mcptools is the sales module's MCP tool set (sales_*), served at
-// /mcp and reached through aeman at /mcp/x/sales. Every call is checked
+// /mcp and reached through aeman at /mcp. Every call is checked
 // against the caller's rights on the sales repository.
 package mcptools
 
@@ -11,8 +11,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/aenix-io/aeman-sales/internal/service"
-	model "github.com/aenix-io/aeman-sales/pkg/sales"
+	"github.com/aenix-io/aemarket/internal/service"
+	model "github.com/aenix-io/aemarket/pkg/sales"
 )
 
 // Who resolves an MCP caller's visitor from the call's context.
