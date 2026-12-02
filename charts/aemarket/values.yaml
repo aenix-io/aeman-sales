@@ -4,9 +4,6 @@ image:
   tag: ""
   pullPolicy: IfNotPresent
 
-# The extension's name in aeman's AEMARKET_EXTENSIONS (the identity's audience).
-name: sales
-
 # The private sales data repository (HTTPS clone URL).
 dataRepo: ""
 
@@ -19,19 +16,29 @@ pipedrive:
   # Read Pipedrive for the dashboard, refuse the hand-over.
   readOnly: false
 
-# aeman's address as visitors reach it: a mailbox's Google sign-in returns
+# The public aemarket HTTPS origin: a mailbox's Google sign-in returns
 # to <publicURL>/api/mailboxes/callback.
 publicURL: ""
+auth:
+  admins: ""
+  oidcIssuer: ""
+  oidcName: Google
+  oidcHostedDomain: ""
+  aemanURL: ""
 
 # How often the sequences run (replies read, drafts made, approved mail sent).
 sequenceInterval: 5m
 
 # The secrets come from an existing Secret; each key is optional except the
-# extension secret and the git token.
+# session key and the git token.
 secret:
   name: aemarket
   keys:
-    extensionSecret: AEMARKET_EXTENSION_SECRET
+    sessionKey: AEMARKET_SESSION_KEY
+    githubClientID: AEMARKET_GITHUB_CLIENT_ID
+    githubClientSecret: AEMARKET_GITHUB_CLIENT_SECRET
+    oidcClientID: AEMARKET_OIDC_CLIENT_ID
+    oidcClientSecret: AEMARKET_OIDC_CLIENT_SECRET
     gitToken: AEMARKET_GIT_TOKEN
     pipedriveToken: AEMARKET_PIPEDRIVE_TOKEN
     pipedriveWebhookUser: AEMARKET_PIPEDRIVE_WEBHOOK_USER

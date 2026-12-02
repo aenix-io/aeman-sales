@@ -1,6 +1,6 @@
 apiVersion: v2
 name: aemarket
-description: The sales extension of aeman — account-based outreach over a private git repository
+description: Standalone account-based outreach over a private git repository
 type: application
 version: 0.1.0
 appVersion: "0.1.0"

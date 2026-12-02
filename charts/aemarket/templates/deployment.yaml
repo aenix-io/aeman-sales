@@ -34,8 +34,10 @@ spec:
               value: /data
             - name: AEMARKET_REPO
               value: {{ required "dataRepo is required" .Values.dataRepo | quote }}
-            - name: AEMARKET_NAME
-              value: {{ .Values.name | quote }}
+            {{- range $env, $value := dict "AEMARKET_ADMINS" .Values.auth.admins "AEMARKET_OIDC_ISSUER" .Values.auth.oidcIssuer "AEMARKET_OIDC_NAME" .Values.auth.oidcName "AEMARKET_OIDC_HOSTED_DOMAIN" .Values.auth.oidcHostedDomain "AEMARKET_AEMAN_URL" .Values.auth.aemanURL }}
+            - name: {{ $env }}
+              value: {{ $value | quote }}
+            {{- end }}
             {{- with .Values.timezone }}
             - name: AEMARKET_TZ
               value: {{ . | quote }}
@@ -48,11 +50,11 @@ spec:
             - name: AEMARKET_PIPEDRIVE_READONLY
               value: "1"
             {{- end }}
-            - name: AEMARKET_EXTENSION_SECRET
+            - name: AEMARKET_SESSION_KEY
               valueFrom:
                 secretKeyRef:
                   name: {{ .Values.secret.name }}
-                  key: {{ .Values.secret.keys.extensionSecret }}
+                  key: {{ .Values.secret.keys.sessionKey }}
             - name: AEMARKET_GIT_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -66,7 +68,7 @@ spec:
             - name: AEMARKET_SEQUENCE_INTERVAL
               value: {{ . | quote }}
             {{- end }}
-            {{- range $env, $key := dict "AEMARKET_PIPEDRIVE_TOKEN" .Values.secret.keys.pipedriveToken "AEMARKET_PIPEDRIVE_WEBHOOK_USER" .Values.secret.keys.pipedriveWebhookUser "AEMARKET_PIPEDRIVE_WEBHOOK_PASSWORD" .Values.secret.keys.pipedriveWebhookPassword "AEMARKET_APOLLO_KEY" .Values.secret.keys.apolloKey "AEMARKET_CLAY_KEY" .Values.secret.keys.clayKey "AEMARKET_MAILREACH_KEY" .Values.secret.keys.mailreachKey "AEMARKET_GOOGLE_CLIENT_ID" .Values.secret.keys.googleClientID "AEMARKET_GOOGLE_CLIENT_SECRET" .Values.secret.keys.googleClientSecret "AEMARKET_SECRET_KEY" .Values.secret.keys.salesSecretKey }}
+            {{- range $env, $key := dict "AEMARKET_GITHUB_CLIENT_ID" .Values.secret.keys.githubClientID "AEMARKET_GITHUB_CLIENT_SECRET" .Values.secret.keys.githubClientSecret "AEMARKET_OIDC_CLIENT_ID" .Values.secret.keys.oidcClientID "AEMARKET_OIDC_CLIENT_SECRET" .Values.secret.keys.oidcClientSecret "AEMARKET_PIPEDRIVE_TOKEN" .Values.secret.keys.pipedriveToken "AEMARKET_PIPEDRIVE_WEBHOOK_USER" .Values.secret.keys.pipedriveWebhookUser "AEMARKET_PIPEDRIVE_WEBHOOK_PASSWORD" .Values.secret.keys.pipedriveWebhookPassword "AEMARKET_APOLLO_KEY" .Values.secret.keys.apolloKey "AEMARKET_CLAY_KEY" .Values.secret.keys.clayKey "AEMARKET_MAILREACH_KEY" .Values.secret.keys.mailreachKey "AEMARKET_GOOGLE_CLIENT_ID" .Values.secret.keys.googleClientID "AEMARKET_GOOGLE_CLIENT_SECRET" .Values.secret.keys.googleClientSecret "AEMARKET_SECRET_KEY" .Values.secret.keys.salesSecretKey }}
             - name: {{ $env }}
               valueFrom:
                 secretKeyRef:

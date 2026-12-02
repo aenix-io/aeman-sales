@@ -1,19 +1,10 @@
 # Sales: account-based outreach next to the board
 
-aeman's sales module is a workspace for slow, methodical account work: a list of
-target companies (a "Dream 100", system integrators, the foundations a vendor
-needs to be known at), the people in them, every touch we made with those people
-and every reaction we got, and the market signals that tell us when to speak.
-It is an aeman extension: a service of its own (`aenix-io/aemarket`) that
-aeman shows under its own address, sign-in and header, at `/`, with its
-tools behind aeman's MCP endpoint at `/mcp`. It keeps its data in its
-own private git repository, and hands a company over to
-Pipedrive only once a person there has answered commercially. A second tab reads
-Pipedrive back and shows how the pipeline moves.
-
-aeman's core knows nothing of sales: it only proxies the extension's paths and
-signs the visitor in (the extension contract, `design/extensions.md` in the
-aeman documentation). Running it next to aeman is `docs/deploy.md`.
+aemarket is a standalone workspace for methodical account work: target
+companies, their people, every touch and reaction, and market signals. It has
+its own address, sign-in, access policy and MCP endpoint. Data lives in a
+private Git repository; a company is handed to Pipedrive only after a commercial
+answer. See [standalone design](standalone.md) and [deployment](../deploy.md).
 
 ## The method it encodes
 
@@ -54,7 +45,7 @@ companies' people on LinkedIn by hand.
 
 One private git repository (`--data-repo`, `AEMARKET_REPO`), separate from
 the board's: contact data does not belong next to an open-source team's cards,
-and the access rule is the repository's own (see Access). Every write is one
+and access is governed by the application policy (see Access). Every write is one
 commit authored by the person who made it; the server pushes in the background
 and, on a rejected push, fetches and replays its commits onto the remote tip
 (the board's `gitstore.Rebase`; a sales file is replaced whole, the last writer
@@ -536,8 +527,7 @@ approved the day it is made.
 ### Pipedrive stage changes
 
 Pipedrive's deal webhooks (v2 `change` with `data` and `previous`, or v1
-`updated` with `current`) arrive at `POST /hooks/pipedrive`, outside aeman's
-proxy and guarded by the webhook's basic auth. For a deal handed over from
+`updated` with `current`) arrive at `POST /hooks/pipedrive`, with separate Basic authentication and guarded by the webhook's basic auth. For a deal handed over from
 here, the company's `pipedrive` link gets `pipeline_id`, `stage_id`, `status`
 and `stage_changed_at`, and the pipeline report is read again; other deals are
 ignored.
@@ -593,38 +583,27 @@ it is counted at par and flagged.
 
 ## Access
 
-aeman signs every request it forwards with `X-Aeman-Identity` (an HMAC over the
-visitor's login, the audience `sales` and an expiry a minute out, keyed by
-`AEMARKET_EXTENSION_SECRET`); `internal/identity` verifies it and answers 401 for a
-missing, forged, expired or foreign one. Because the extension is listed in
-aeman's `AEMARKET_EXTENSION_TOKENS`, aeman also forwards the visitor's forge token
-(`X-Aeman-Forge-Token`, with `X-Aeman-Forge` and `X-Aeman-Forge-Host`). The
-extension asks the forge, as the visitor, what that token may do with the data
-repository (GitHub `GET /repos/{owner}/{repo}` and its permissions, GitLab
-`GET /projects/{path}` and its access level): read there is read here, write
-there is write here. The answer is cached for two minutes per login and token,
-so a revoked seat stops working within that time. No token, or a token for
-another forge host than the data repository's, is no access; the token is only
-ever sent to the data repository's own forge. The board's rights are not
-consulted: a sales seat and a board seat are separate grants.
+GitHub and generic OIDC establish a principal. The repository's
+`access/policy.yaml` maps provider identities to stable user IDs, administrators,
+roles and bindings. Bootstrap administrators come from `AEMARKET_ADMINS`.
+Admission requires a mapped user or a matching verified domain / GitHub
+organization group. Every REST route and MCP tool enforces current view, edit
+and admin permissions; approval requires admin and edit. The policy and review
+are at `/api/access/policy` and `/api/access/review`. See [standalone design](standalone.md)
+for the complete schema and sign-in rules. Recorded `by` values are user IDs.
 
-`GET /api/access` answers `{"read": …, "write": …}` for the signed-in
-visitor; aeman asks it to decide whether to draw the header link, and the
-extension enforces the same rights on every request regardless.
+Sessions are opaque cookies, encrypted at rest; state-changing API requests
+check Origin. MCP has its own OAuth server, registration, PKCE and consent.
+The service token alone accesses the data repository. No forwarded identity,
+forwarded forge token or extension discovery document is used.
 
-For a local demo without aeman, `--dev-login <login>` skips the identity and
-grants that login read and write; it is refused unless `--listen` is a loopback
-address.
+For local demos, `--dev-login <login>` grants admin and is loopback-only.
 
-## Address
+## HTTP surface
 
-aeman forwards `/…` (the UI, built with that base), `/api/…`
-(the REST API) and `/mcp` (to the extension's `/mcp`). The extension
-also answers `/.well-known/aeman-extension` (`{"name":"sales","title":"Sales",
-"entry":"/"}`, read by aeman at start and every five minutes) and
-`/healthz`, both without an identity. A short host name for the module is
-aeman's `AEMARKET_EXTENSION_HOSTS` (`sales.aeman.example.com=sales`), which
-redirects to `/` on aeman's address so the sign-in stays on one origin.
+The UI is at `/`, REST at `/api/`, MCP at `/mcp`, health at `/healthz`.
+The mailbox OAuth callback is `/api/mailboxes/callback`; the separately
+Basic-authenticated Pipedrive callback stays at `/hooks/pipedrive`.
 
 ## Configuration
 
@@ -633,11 +612,15 @@ redirects to `/` on aeman's address so the sign-in stays on one origin.
 | `--listen` | `AEMARKET_LISTEN` | the address, default `127.0.0.1:8790` |
 | `--data-repo` | `AEMARKET_REPO` | the private data repository, HTTPS clone URL |
 | `--data` | `AEMARKET_DATA` | where its clone lives (`<data>/sales`), default `data` |
-| `--name` | `AEMARKET_NAME` | the name aeman registers the extension under, the identity's audience; default `sales` (the UI and the API are built for `/`) |
 | `--dev-login` | | a local demo without aeman (loopback only) |
 | `--committer`, `--author-email` | `AEMARKET_COMMITTER`, `AEMARKET_AUTHOR_EMAIL` | the commits' committer and the authors' address (`{login}` replaced) |
 | | `AEMARKET_GIT_TOKEN` | the server's credential for the data repository |
-| | `AEMARKET_EXTENSION_SECRET` | the HMAC key shared with aeman; required unless `--dev-login` |
+| | `AEMARKET_SESSION_KEY` | encrypts persisted sign-in sessions |
+| | `AEMARKET_ADMINS` | comma-separated bootstrap principals |
+| | `AEMARKET_GITHUB_CLIENT_ID/SECRET` | GitHub sign-in credentials |
+| | `AEMARKET_OIDC_ISSUER`, `AEMARKET_OIDC_CLIENT_ID/SECRET` | generic OIDC sign-in |
+| | `AEMARKET_OIDC_NAME`, `AEMARKET_OIDC_HOSTED_DOMAIN` | provider label and optional Google domain check |
+| | `AEMARKET_AEMAN_URL` | optional header link to aeman |
 | | `AEMARKET_PIPEDRIVE_TOKEN`, `AEMARKET_PIPEDRIVE_DOMAIN`, `AEMARKET_PIPEDRIVE_READONLY` | Pipedrive, below |
 | | `AEMARKET_TZ` | the IANA time zone "today" is read in |
 | `--sequence-interval` | `AEMARKET_SEQUENCE_INTERVAL` | how often the sequences run, default `5m` |
@@ -645,7 +628,7 @@ redirects to `/` on aeman's address so the sign-in stays on one origin.
 | | `AEMARKET_APOLLO_KEY`, `AEMARKET_CLAY_KEY` | the enrichers |
 | | `AEMARKET_GOOGLE_CLIENT_ID`, `AEMARKET_GOOGLE_CLIENT_SECRET` | the OAuth client mailboxes sign in with |
 | | `AEMARKET_SECRET_KEY` | seals the mailboxes' tokens (64 hex digits); without it no mailbox connects |
-| | `AEMARKET_PUBLIC_URL` | aeman's address, for the sign-in's return address |
+| | `AEMARKET_PUBLIC_URL` | public aemarket HTTPS origin |
 | | `AEMARKET_MAILREACH_KEY` | the warm-up |
 | | `AEMARKET_PIPEDRIVE_WEBHOOK_USER`, `AEMARKET_PIPEDRIVE_WEBHOOK_PASSWORD` | the basic auth of `POST /hooks/pipedrive`; without them the route is off |
 
@@ -656,7 +639,7 @@ reasons, the daily batch, the Pipedrive hand-over rule, the Apollo import
 matcher, the progress and pipeline reports); `internal/store` the clone and its
 sync; `internal/service` the one set of actions; `internal/api` the REST
 surface; `internal/mcptools` the `sales_*` tools; `internal/pipedrive` the
-client; `internal/identity` and `internal/forge` the identity and the access
+client; `internal/access` the access policy, and `internal/server` the sign-in
 question; `internal/connectors` the outside services and their fakes,
 `internal/secretbox` the sealing of tokens, `internal/sequences` the executor; `internal/server` the routes; `web/` the UI. The server derives every
 stage and list; the UI draws them and mirrors no rule, so a sales rule changes
@@ -694,13 +677,12 @@ All bodies are JSON. Errors are `application/problem+json` like the board's.
 | `POST /api/sequences/{company}/start`, `/pause`, `/resume`, `/switch`, `/task-done` | `{"playbook"}`, `{"reason"}`, `{"person_id", "reason"}` |
 | `GET /api/sequences/plan`, `POST …/sequences/tick` | the week ahead (`?days=7`); run the sequences now |
 | `GET /api/drafts`, `PATCH …/drafts/{id}`, `POST …/drafts/{id}/approve`, `POST …/drafts/{id}/skip` | the drafts (`?status=`), edit (`{"subject", "body", "personal"}`), approve and send, skip |
-| `POST /hooks/pipedrive` | Pipedrive's deal webhooks, basic auth, outside aeman's proxy |
+| `POST /hooks/pipedrive` | Pipedrive's deal webhooks, basic auth, with separate Basic authentication |
 
 ## MCP
 
-The extension serves these tools at `/mcp` (stateless streamable HTTP); aeman
-exposes them behind its OAuth at `/mcp`, and every call is checked
-against the caller's rights on the sales repository:
+aemarket serves these tools at `/mcp` (stateless streamable HTTP), protected by
+its own OAuth server. Each tool checks the caller's current application verbs:
 
 - `sales_today` — today's batch and lists: who is ready to connect, who has a
   reason for an offer, who has gone quiet;
