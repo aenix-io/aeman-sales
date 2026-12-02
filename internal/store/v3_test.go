@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aenix-io/aeman-sales/internal/salestest"
-	"github.com/aenix-io/aeman-sales/internal/store"
-	model "github.com/aenix-io/aeman-sales/pkg/sales"
+	"github.com/aenix-io/aemarket/internal/salestest"
+	"github.com/aenix-io/aemarket/internal/store"
+	model "github.com/aenix-io/aemarket/pkg/sales"
 )
 
 // The v3 records go to their files and read back in another clone;

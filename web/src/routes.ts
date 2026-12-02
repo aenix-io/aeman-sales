@@ -1,4 +1,4 @@
-// The sales module's address: /x/sales/<screen>[/<id>] plus the filters in the
+// The sales module's address: /<screen>[/<id>] plus the filters in the
 // query string. Pure; SalesApp pushes and pops these through history.
 
 export type View =
@@ -47,8 +47,8 @@ export const TABS: readonly { tab: Tab; label: string }[] = [
 const LISTS = new Set<string>(["today", "map", "progress", "companies", "people", "signals", "alumni", "pipeline", "feedback", "import", "settings", "sequences", "mailboxes"]);
 
 /** SALES_BASE: where the module lives — aeman mounts an extension at
- *  /x/<name>/ and the build's base is /x/sales/. */
-export const SALES_BASE = "/x/sales";
+ *  /x/<name>/ and the build's base is /. */
+export const SALES_BASE = "";
 
 /** isSalesPath: whether the page address belongs to the sales module. */
 export function isSalesPath(pathname: string): boolean {

@@ -5,7 +5,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	model "github.com/aenix-io/aeman-sales/pkg/sales"
+	model "github.com/aenix-io/aemarket/pkg/sales"
 	"github.com/aenix-io/aeman/pkg/gitstore"
 )
 

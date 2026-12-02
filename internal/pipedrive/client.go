@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aenix-io/aeman-sales/pkg/sales"
+	"github.com/aenix-io/aemarket/pkg/sales"
 )
 
 // DefaultBaseURL is Pipedrive's v1 API.

@@ -8,10 +8,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/aenix-io/aeman-sales/internal/mcptools"
-	"github.com/aenix-io/aeman-sales/internal/salestest"
-	"github.com/aenix-io/aeman-sales/internal/service"
-	model "github.com/aenix-io/aeman-sales/pkg/sales"
+	"github.com/aenix-io/aemarket/internal/mcptools"
+	"github.com/aenix-io/aemarket/internal/salestest"
+	"github.com/aenix-io/aemarket/internal/service"
+	model "github.com/aenix-io/aemarket/pkg/sales"
 )
 
 func connectMCP(t *testing.T, f *salestest.Fixture, v service.Visitor) *mcp.ClientSession {
@@ -79,7 +79,7 @@ func TestMCPFeedbackContentAndActions(t *testing.T) {
 	f := salestest.New(t)
 	co := salestest.Must[model.Company](t)(f.Svc.CreateCompany("tim", service.CompanyInput{Name: salestest.Str("Acme")}))
 	p := salestest.Must[model.Person](t)(f.Svc.CreatePerson("tim", service.PersonInput{Name: salestest.Str("Anna"), CompanyID: &co.ID}))
-	salestest.Must[model.Feedback](t)(f.Svc.CreateFeedback("anna", service.FeedbackInput{Element: "map.panel", Route: "/x/sales/map", Text: "Bigger buttons"}))
+	salestest.Must[model.Feedback](t)(f.Svc.CreateFeedback("anna", service.FeedbackInput{Element: "map.panel", Route: "/map", Text: "Bigger buttons"}))
 	cs := connectMCP(t, f, service.Visitor{Login: "tim", CanRead: true, CanWrite: true})
 
 	list, _ := callTool(t, cs, "sales_feedback_list", map[string]any{})

@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/aenix-io/aeman-sales/internal/salestest"
-	"github.com/aenix-io/aeman-sales/internal/service"
-	model "github.com/aenix-io/aeman-sales/pkg/sales"
+	"github.com/aenix-io/aemarket/internal/salestest"
+	"github.com/aenix-io/aemarket/internal/service"
+	model "github.com/aenix-io/aemarket/pkg/sales"
 )
 
 func TestContentPiecesAndTheirTouches(t *testing.T) {
@@ -54,7 +54,7 @@ func TestFeedbackThread(t *testing.T) {
 		t.Fatal("a comment needs a text")
 	}
 	fb := salestest.Must[model.Feedback](t)(f.Svc.CreateFeedback("anna", service.FeedbackInput{
-		Element: "map.axis.x", Route: "/x/sales/map", Label: "Our relationship →", Text: "Say what 50 means",
+		Element: "map.axis.x", Route: "/map", Label: "Our relationship →", Text: "Say what 50 means",
 	}))
 	if fb.Status != model.FeedbackOpen || fb.Author != "anna" {
 		t.Fatalf("fb %+v", fb)

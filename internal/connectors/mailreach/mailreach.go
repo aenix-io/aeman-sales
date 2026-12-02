@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aenix-io/aeman-sales/internal/connectors"
+	"github.com/aenix-io/aemarket/internal/connectors"
 )
 
 // DefaultBaseURL is MailReach's API.
@@ -66,7 +66,7 @@ func (a account) id() string {
 // returns its MailReach account id.
 func (c *Client) Register(ctx context.Context, email string) (string, error) {
 	if c.Workspace == "" {
-		return "", errors.New("mailreach: no email workspace is set (AEMAN_MAILREACH_WORKSPACE): create one in MailReach with the Google service account and name its id")
+		return "", errors.New("mailreach: no email workspace is set (AEMARKET_MAILREACH_WORKSPACE): create one in MailReach with the Google service account and name its id")
 	}
 	if err := c.call(ctx, http.MethodPost, "/v1/email_workspaces/"+url.PathEscape(c.Workspace)+"/accounts",
 		map[string]any{"accounts": []string{email}}, nil); err != nil {

@@ -1,6 +1,6 @@
 name: Release image
 
-# The public image ghcr.io/aenix-io/aeman-sales (linux/amd64 + linux/arm64).
+# The public image ghcr.io/aenix-io/aemarket (linux/amd64 + linux/arm64).
 # A release tag publishes it; the manual run republishes an
 # existing tag (or any commit) without minting a new version.
 on:

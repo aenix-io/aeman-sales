@@ -2,9 +2,9 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: {{ include "aeman-sales.fullname" . }}
+  name: {{ include "aemarket.fullname" . }}
   labels:
-    {{- include "aeman-sales.labels" . | nindent 4 }}
+    {{- include "aemarket.labels" . | nindent 4 }}
 spec:
   accessModes:
     - {{ .Values.persistence.accessMode }}

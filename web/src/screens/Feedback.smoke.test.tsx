@@ -55,15 +55,15 @@ describe("the feedback helpers", () => {
   });
 
   it("name a screen in words", () => {
-    expect(screenName("/x/sales/")).toBe("Actions");
-    expect(screenName("/x/sales/map?cat=science")).toBe("Map");
-    expect(screenName("/x/sales/companies/01J")).toBe("Company dossier");
-    expect(screenName("/x/sales/people/01J")).toBe("Person dossier");
-    expect(screenName("/x/sales/companies")).toBe("Companies");
+    expect(screenName("/")).toBe("Actions");
+    expect(screenName("/map?cat=science")).toBe("Map");
+    expect(screenName("/companies/01J")).toBe("Company dossier");
+    expect(screenName("/people/01J")).toBe("Person dossier");
+    expect(screenName("/companies")).toBe("Companies");
   });
 
   it("add the element to the route", () => {
-    expect(withFb("/x/sales/map?cat=science", "map.axis.x")).toBe("/x/sales/map?cat=science&fb=map.axis.x");
-    expect(withFb("/x/sales/", "a")).toBe("/x/sales/?fb=a");
+    expect(withFb("/map?cat=science", "map.axis.x")).toBe("/map?cat=science&fb=map.axis.x");
+    expect(withFb("/", "a")).toBe("/?fb=a");
   });
 });

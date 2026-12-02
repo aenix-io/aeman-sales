@@ -1,7 +1,7 @@
 // Progress: how the outreach moves. The funnel of companies as it stands,
 // this week's pace against the weekly targets, the people by stage week by
 // week, what was done each week, and who moved up. Every number is the
-// server's (GET /api/x/sales/progress); this screen draws them.
+// server's (GET /api/progress); this screen draws them.
 
 import { useCallback, useEffect, useState } from "react";
 

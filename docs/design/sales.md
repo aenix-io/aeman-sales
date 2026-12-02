@@ -4,9 +4,9 @@ aeman's sales module is a workspace for slow, methodical account work: a list of
 target companies (a "Dream 100", system integrators, the foundations a vendor
 needs to be known at), the people in them, every touch we made with those people
 and every reaction we got, and the market signals that tell us when to speak.
-It is an aeman extension: a service of its own (`aenix-io/aeman-sales`) that
-aeman shows under its own address, sign-in and header, at `/x/sales/`, with its
-tools behind aeman's MCP endpoint at `/mcp/x/sales`. It keeps its data in its
+It is an aeman extension: a service of its own (`aenix-io/aemarket`) that
+aeman shows under its own address, sign-in and header, at `/`, with its
+tools behind aeman's MCP endpoint at `/mcp`. It keeps its data in its
 own private git repository, and hands a company over to
 Pipedrive only once a person there has answered commercially. A second tab reads
 Pipedrive back and shows how the pipeline moves.
@@ -52,7 +52,7 @@ companies' people on LinkedIn by hand.
 
 ## Storage
 
-One private git repository (`--data-repo`, `AEMAN_SALES_REPO`), separate from
+One private git repository (`--data-repo`, `AEMARKET_REPO`), separate from
 the board's: contact data does not belong next to an open-source team's cards,
 and the access rule is the repository's own (see Access). Every write is one
 commit authored by the person who made it; the server pushes in the background
@@ -390,7 +390,7 @@ Every client goes through one HTTP helper that redacts its secrets (an API
 key, a client secret, an access or refresh token, also URL-escaped) from every
 error; the tests of each connector run against an `httptest` server and check
 that no secret reaches an error. A mailbox's refresh token is sealed with
-AES-256-GCM under `AEMAN_SALES_SECRET_KEY` (`internal/secretbox`) before it is
+AES-256-GCM under `AEMARKET_SECRET_KEY` (`internal/secretbox`) before it is
 stored, never appears in a response (`token` is not part of the JSON), and a
 failed send keeps its error with the token removed. `--dev-fake-connectors`
 (loopback only) stands fakes in for every service in a local demo.
@@ -557,8 +557,8 @@ and the share of it expected by today (working days begun, of five).
 
 ## Pipedrive
 
-`AEMAN_PIPEDRIVE_TOKEN` (an API token) and `AEMAN_PIPEDRIVE_DOMAIN` (the
-company subdomain, for links) switch the integration on. `AEMAN_PIPEDRIVE_READONLY=1`
+`AEMARKET_PIPEDRIVE_TOKEN` (an API token) and `AEMARKET_PIPEDRIVE_DOMAIN` (the
+company subdomain, for links) switch the integration on. `AEMARKET_PIPEDRIVE_READONLY=1`
 keeps it to reading — the dashboard works, the hand-over is refused — for a
 demo or staging server pointed at the real account.
 
@@ -595,9 +595,9 @@ it is counted at par and flagged.
 
 aeman signs every request it forwards with `X-Aeman-Identity` (an HMAC over the
 visitor's login, the audience `sales` and an expiry a minute out, keyed by
-`AEMAN_EXTENSION_SECRET`); `internal/identity` verifies it and answers 401 for a
+`AEMARKET_EXTENSION_SECRET`); `internal/identity` verifies it and answers 401 for a
 missing, forged, expired or foreign one. Because the extension is listed in
-aeman's `AEMAN_EXTENSION_TOKENS`, aeman also forwards the visitor's forge token
+aeman's `AEMARKET_EXTENSION_TOKENS`, aeman also forwards the visitor's forge token
 (`X-Aeman-Forge-Token`, with `X-Aeman-Forge` and `X-Aeman-Forge-Host`). The
 extension asks the forge, as the visitor, what that token may do with the data
 repository (GitHub `GET /repos/{owner}/{repo}` and its permissions, GitLab
@@ -608,7 +608,7 @@ another forge host than the data repository's, is no access; the token is only
 ever sent to the data repository's own forge. The board's rights are not
 consulted: a sales seat and a board seat are separate grants.
 
-`GET /api/x/sales/access` answers `{"read": …, "write": …}` for the signed-in
+`GET /api/access` answers `{"read": …, "write": …}` for the signed-in
 visitor; aeman asks it to decide whether to draw the header link, and the
 extension enforces the same rights on every request regardless.
 
@@ -618,36 +618,36 @@ address.
 
 ## Address
 
-aeman forwards `/x/sales/…` (the UI, built with that base), `/api/x/sales/…`
-(the REST API) and `/mcp/x/sales` (to the extension's `/mcp`). The extension
+aeman forwards `/…` (the UI, built with that base), `/api/…`
+(the REST API) and `/mcp` (to the extension's `/mcp`). The extension
 also answers `/.well-known/aeman-extension` (`{"name":"sales","title":"Sales",
-"entry":"/x/sales/"}`, read by aeman at start and every five minutes) and
+"entry":"/"}`, read by aeman at start and every five minutes) and
 `/healthz`, both without an identity. A short host name for the module is
-aeman's `AEMAN_EXTENSION_HOSTS` (`sales.aeman.example.com=sales`), which
-redirects to `/x/sales/` on aeman's address so the sign-in stays on one origin.
+aeman's `AEMARKET_EXTENSION_HOSTS` (`sales.aeman.example.com=sales`), which
+redirects to `/` on aeman's address so the sign-in stays on one origin.
 
 ## Configuration
 
 | Flag | Environment | What |
 | --- | --- | --- |
-| `--listen` | `AEMAN_SALES_LISTEN` | the address, default `127.0.0.1:8790` |
-| `--data-repo` | `AEMAN_SALES_REPO` | the private data repository, HTTPS clone URL |
-| `--data` | `AEMAN_SALES_DATA` | where its clone lives (`<data>/sales`), default `data` |
-| `--name` | `AEMAN_SALES_NAME` | the name aeman registers the extension under, the identity's audience; default `sales` (the UI and the API are built for `/x/sales/`) |
+| `--listen` | `AEMARKET_LISTEN` | the address, default `127.0.0.1:8790` |
+| `--data-repo` | `AEMARKET_REPO` | the private data repository, HTTPS clone URL |
+| `--data` | `AEMARKET_DATA` | where its clone lives (`<data>/sales`), default `data` |
+| `--name` | `AEMARKET_NAME` | the name aeman registers the extension under, the identity's audience; default `sales` (the UI and the API are built for `/`) |
 | `--dev-login` | | a local demo without aeman (loopback only) |
-| `--committer`, `--author-email` | `AEMAN_COMMITTER`, `AEMAN_AUTHOR_EMAIL` | the commits' committer and the authors' address (`{login}` replaced) |
-| | `AEMAN_SALES_GIT_TOKEN` | the server's credential for the data repository |
-| | `AEMAN_EXTENSION_SECRET` | the HMAC key shared with aeman; required unless `--dev-login` |
-| | `AEMAN_PIPEDRIVE_TOKEN`, `AEMAN_PIPEDRIVE_DOMAIN`, `AEMAN_PIPEDRIVE_READONLY` | Pipedrive, below |
-| | `AEMAN_TZ` | the IANA time zone "today" is read in |
-| `--sequence-interval` | `AEMAN_SEQUENCE_INTERVAL` | how often the sequences run, default `5m` |
+| `--committer`, `--author-email` | `AEMARKET_COMMITTER`, `AEMARKET_AUTHOR_EMAIL` | the commits' committer and the authors' address (`{login}` replaced) |
+| | `AEMARKET_GIT_TOKEN` | the server's credential for the data repository |
+| | `AEMARKET_EXTENSION_SECRET` | the HMAC key shared with aeman; required unless `--dev-login` |
+| | `AEMARKET_PIPEDRIVE_TOKEN`, `AEMARKET_PIPEDRIVE_DOMAIN`, `AEMARKET_PIPEDRIVE_READONLY` | Pipedrive, below |
+| | `AEMARKET_TZ` | the IANA time zone "today" is read in |
+| `--sequence-interval` | `AEMARKET_SEQUENCE_INTERVAL` | how often the sequences run, default `5m` |
 | `--dev-fake-connectors` | | fakes for every outside service: a local demo (loopback only) |
-| | `AEMAN_APOLLO_KEY`, `AEMAN_CLAY_KEY` | the enrichers |
-| | `AEMAN_GOOGLE_CLIENT_ID`, `AEMAN_GOOGLE_CLIENT_SECRET` | the OAuth client mailboxes sign in with |
-| | `AEMAN_SALES_SECRET_KEY` | seals the mailboxes' tokens (64 hex digits); without it no mailbox connects |
-| | `AEMAN_PUBLIC_URL` | aeman's address, for the sign-in's return address |
-| | `AEMAN_MAILREACH_KEY` | the warm-up |
-| | `AEMAN_PIPEDRIVE_WEBHOOK_USER`, `AEMAN_PIPEDRIVE_WEBHOOK_PASSWORD` | the basic auth of `POST /hooks/pipedrive`; without them the route is off |
+| | `AEMARKET_APOLLO_KEY`, `AEMARKET_CLAY_KEY` | the enrichers |
+| | `AEMARKET_GOOGLE_CLIENT_ID`, `AEMARKET_GOOGLE_CLIENT_SECRET` | the OAuth client mailboxes sign in with |
+| | `AEMARKET_SECRET_KEY` | seals the mailboxes' tokens (64 hex digits); without it no mailbox connects |
+| | `AEMARKET_PUBLIC_URL` | aeman's address, for the sign-in's return address |
+| | `AEMARKET_MAILREACH_KEY` | the warm-up |
+| | `AEMARKET_PIPEDRIVE_WEBHOOK_USER`, `AEMARKET_PIPEDRIVE_WEBHOOK_PASSWORD` | the basic auth of `POST /hooks/pipedrive`; without them the route is off |
 
 ## Code
 
@@ -662,44 +662,44 @@ question; `internal/connectors` the outside services and their fakes,
 stage and list; the UI draws them and mirrors no rule, so a sales rule changes
 in Go with its test and nowhere else.
 
-## REST: `/api/x/sales`
+## REST: `/api`
 
 All bodies are JSON. Errors are `application/problem+json` like the board's.
 
 | Route | What it does |
 | --- | --- |
-| `GET /api/x/sales/access` | what the visitor may do: `{"read": true, "write": false}` |
-| `GET /api/x/sales/state` | everything the UI draws: settings, companies, people, touches, signals, events, the derived fields and today's lists |
-| `POST /api/x/sales/companies`, `PATCH /api/x/sales/companies/{id}`, `DELETE …` | create, edit, delete a company (delete also removes its touches and signals; its people become untracked) |
-| `POST /api/x/sales/companies/{id}/pass` | mark a pass made today: `{"research": true, "note": "…"}` or `{"people": true}` |
-| `POST /api/x/sales/companies/{id}/push` | hand over to Pipedrive: `{"person_ids": […]}` |
-| `POST /api/x/sales/people`, `PATCH /api/x/sales/people/{id}`, `DELETE …` | create, edit, delete a person |
-| `POST /api/x/sales/people/{id}/move` | the person left: `{"company_id": …}` or `{"employer": "…", "title": "…"}`; without a tracked company they become alumni |
-| `POST /api/x/sales/touches`, `DELETE /api/x/sales/touches/{id}` | log or undo a touch |
-| `POST /api/x/sales/signals`, `PATCH`, `DELETE /api/x/sales/signals/{id}` | record, edit, delete a signal |
-| `POST /api/x/sales/events`, `PATCH`, `DELETE /api/x/sales/events/{id}` | our events |
-| `PATCH /api/x/sales/settings` | thresholds, research rules, Pipedrive targets |
-| `POST /api/x/sales/import` | `{"csv": "…", "segment": "dream100", "tier": 1, "dry_run": true}` — Apollo company or people export; the dry run returns what would be created, updated or skipped |
-| `GET /api/x/sales/progress` | the progress report: `?segment=dream100&weeks=12` (no segment: all) |
-| `GET /api/x/sales/pipeline` | the Pipedrive report (`?refresh=1` skips the cache) |
-| `GET /api/x/sales/history` | `?company_id=…` or `?person_id=…` (`&weeks=26`): warmth and interest at the end of each week, with that week's touches and signals |
-| `GET`, `POST /api/x/sales/content`, `PATCH`, `DELETE /api/x/sales/content/{id}` | content pieces made for targets (`?target=<id>` lists those made for one) |
-| `GET /api/x/sales/feedback`, `POST …`, `POST /api/x/sales/feedback/{id}/replies`, `PATCH /api/x/sales/feedback/{id}` | comments on the interface: list (`?status=`), create, reply, set the status (`{"status": "done", "reply": "…"}`) |
-| `GET /api/x/sales/connectors` | what is switched on |
-| `POST /api/x/sales/enrich/companies/{id}`, `POST …/enrich/find`, `POST …/enrich/people` | enrichment: `{"source": "apollo", "dry_run": true}`; find `{"company_id", "titles", "seniorities", "limit"}`; people `{"person_ids": […]}` |
-| `POST /api/x/sales/mailboxes/connect`, `GET …/mailboxes/callback` | a mailbox's sign-in: `{"email": "…"}` answers the consent URL; Google returns to the callback |
-| `PATCH`, `DELETE /api/x/sales/mailboxes/{id}`, `POST …/mailboxes/refresh` | pause, resume, own cap (`{"paused": true, "daily_cap": 20}`), remove; read the warm-up scores and health now |
-| `GET`, `PUT`, `DELETE /api/x/sales/playbooks/{id}`, `POST …/playbooks/check` | a playbook as YAML (`{"yaml": "…"}`); check validates without storing |
-| `PUT`, `DELETE /api/x/sales/templates/{id}`, `POST …/templates/{id}/approve` | a template (`{"subject", "body"}`) and its approval |
-| `POST /api/x/sales/sequences/{company}/start`, `/pause`, `/resume`, `/switch`, `/task-done` | `{"playbook"}`, `{"reason"}`, `{"person_id", "reason"}` |
-| `GET /api/x/sales/sequences/plan`, `POST …/sequences/tick` | the week ahead (`?days=7`); run the sequences now |
-| `GET /api/x/sales/drafts`, `PATCH …/drafts/{id}`, `POST …/drafts/{id}/approve`, `POST …/drafts/{id}/skip` | the drafts (`?status=`), edit (`{"subject", "body", "personal"}`), approve and send, skip |
+| `GET /api/access` | what the visitor may do: `{"read": true, "write": false}` |
+| `GET /api/state` | everything the UI draws: settings, companies, people, touches, signals, events, the derived fields and today's lists |
+| `POST /api/companies`, `PATCH /api/companies/{id}`, `DELETE …` | create, edit, delete a company (delete also removes its touches and signals; its people become untracked) |
+| `POST /api/companies/{id}/pass` | mark a pass made today: `{"research": true, "note": "…"}` or `{"people": true}` |
+| `POST /api/companies/{id}/push` | hand over to Pipedrive: `{"person_ids": […]}` |
+| `POST /api/people`, `PATCH /api/people/{id}`, `DELETE …` | create, edit, delete a person |
+| `POST /api/people/{id}/move` | the person left: `{"company_id": …}` or `{"employer": "…", "title": "…"}`; without a tracked company they become alumni |
+| `POST /api/touches`, `DELETE /api/touches/{id}` | log or undo a touch |
+| `POST /api/signals`, `PATCH`, `DELETE /api/signals/{id}` | record, edit, delete a signal |
+| `POST /api/events`, `PATCH`, `DELETE /api/events/{id}` | our events |
+| `PATCH /api/settings` | thresholds, research rules, Pipedrive targets |
+| `POST /api/import` | `{"csv": "…", "segment": "dream100", "tier": 1, "dry_run": true}` — Apollo company or people export; the dry run returns what would be created, updated or skipped |
+| `GET /api/progress` | the progress report: `?segment=dream100&weeks=12` (no segment: all) |
+| `GET /api/pipeline` | the Pipedrive report (`?refresh=1` skips the cache) |
+| `GET /api/history` | `?company_id=…` or `?person_id=…` (`&weeks=26`): warmth and interest at the end of each week, with that week's touches and signals |
+| `GET`, `POST /api/content`, `PATCH`, `DELETE /api/content/{id}` | content pieces made for targets (`?target=<id>` lists those made for one) |
+| `GET /api/feedback`, `POST …`, `POST /api/feedback/{id}/replies`, `PATCH /api/feedback/{id}` | comments on the interface: list (`?status=`), create, reply, set the status (`{"status": "done", "reply": "…"}`) |
+| `GET /api/connectors` | what is switched on |
+| `POST /api/enrich/companies/{id}`, `POST …/enrich/find`, `POST …/enrich/people` | enrichment: `{"source": "apollo", "dry_run": true}`; find `{"company_id", "titles", "seniorities", "limit"}`; people `{"person_ids": […]}` |
+| `POST /api/mailboxes/connect`, `GET …/mailboxes/callback` | a mailbox's sign-in: `{"email": "…"}` answers the consent URL; Google returns to the callback |
+| `PATCH`, `DELETE /api/mailboxes/{id}`, `POST …/mailboxes/refresh` | pause, resume, own cap (`{"paused": true, "daily_cap": 20}`), remove; read the warm-up scores and health now |
+| `GET`, `PUT`, `DELETE /api/playbooks/{id}`, `POST …/playbooks/check` | a playbook as YAML (`{"yaml": "…"}`); check validates without storing |
+| `PUT`, `DELETE /api/templates/{id}`, `POST …/templates/{id}/approve` | a template (`{"subject", "body"}`) and its approval |
+| `POST /api/sequences/{company}/start`, `/pause`, `/resume`, `/switch`, `/task-done` | `{"playbook"}`, `{"reason"}`, `{"person_id", "reason"}` |
+| `GET /api/sequences/plan`, `POST …/sequences/tick` | the week ahead (`?days=7`); run the sequences now |
+| `GET /api/drafts`, `PATCH …/drafts/{id}`, `POST …/drafts/{id}/approve`, `POST …/drafts/{id}/skip` | the drafts (`?status=`), edit (`{"subject", "body", "personal"}`), approve and send, skip |
 | `POST /hooks/pipedrive` | Pipedrive's deal webhooks, basic auth, outside aeman's proxy |
 
 ## MCP
 
 The extension serves these tools at `/mcp` (stateless streamable HTTP); aeman
-exposes them behind its OAuth at `/mcp/x/sales`, and every call is checked
+exposes them behind its OAuth at `/mcp`, and every call is checked
 against the caller's rights on the sales repository:
 
 - `sales_today` — today's batch and lists: who is ready to connect, who has a

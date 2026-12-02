@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aenix-io/aeman-sales/internal/salestest"
-	"github.com/aenix-io/aeman-sales/internal/server"
-	"github.com/aenix-io/aeman-sales/internal/store"
-	model "github.com/aenix-io/aeman-sales/pkg/sales"
+	"github.com/aenix-io/aemarket/internal/salestest"
+	"github.com/aenix-io/aemarket/internal/server"
+	"github.com/aenix-io/aemarket/internal/store"
+	model "github.com/aenix-io/aemarket/pkg/sales"
 )
 
 func TestPipedriveHook(t *testing.T) {
@@ -30,12 +30,12 @@ func TestPipedriveHook(t *testing.T) {
 		_ = resp.Body.Close()
 		return resp.StatusCode
 	}
-	off := httptest.NewServer(server.New(server.Config{RepoURL: dataRepo, Secret: secret}, f.Svc).Handler())
+	off := httptest.NewServer(server.New(server.Config{}, f.Svc).Handler())
 	defer off.Close()
 	if code := post(off, "pd", "x"); code != http.StatusNotFound {
 		t.Fatalf("without a password the route is off: %d", code)
 	}
-	on := httptest.NewServer(server.New(server.Config{RepoURL: dataRepo, Secret: secret, HookUser: "pd", HookPassword: "hook-s3cret"}, f.Svc).Handler())
+	on := httptest.NewServer(server.New(server.Config{HookUser: "pd", HookPassword: "hook-s3cret"}, f.Svc).Handler())
 	defer on.Close()
 	if code := post(on, "", ""); code != http.StatusUnauthorized {
 		t.Fatalf("no credentials: %d", code)

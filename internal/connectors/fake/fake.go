@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/aenix-io/aeman-sales/internal/connectors"
+	"github.com/aenix-io/aemarket/internal/connectors"
 )
 
 // Enricher answers from the domain alone: three people at every company.

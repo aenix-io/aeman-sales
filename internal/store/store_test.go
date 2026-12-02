@@ -3,7 +3,7 @@ package store_test
 import (
 	"testing"
 
-	"github.com/aenix-io/aeman-sales/internal/salestest"
+	"github.com/aenix-io/aemarket/internal/salestest"
 )
 
 func TestAnEmptyRemoteIsStartedWithDefaultSettings(t *testing.T) {

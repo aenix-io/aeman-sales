@@ -1,13 +1,13 @@
-# aeman-sales
+# aemarket
 
 Account-based outreach for [aeman](https://github.com/aenix-io/aeman): target
 companies, the people in them, every touch we made with those people and every
 reaction we got, the market signals that tell us when to speak, and the
 hand-over to Pipedrive once a person has answered commercially.
 
-aeman-sales is an aeman *extension*. It runs as a service of its own, and aeman
-shows it as part of itself: at `/x/sales/` of aeman's address, under aeman's
-sign-in and in aeman's header, with its MCP tools at `/mcp/x/sales`. The data
+aemarket is an aeman *extension*. It runs as a service of its own, and aeman
+shows it as part of itself: at `/` of aeman's address, under aeman's
+sign-in and in aeman's header, with its MCP tools at `/mcp`. The data
 lives in a private git repository of its own, and whoever can read that
 repository can read the module; whoever can push to it can change it.
 
@@ -21,7 +21,7 @@ repository can read the module; whoever can push to it can change it.
 - `internal/store` keeps the clone of the data repository: one commit per
   write, pushed in the background, with a rejected push fetched and replayed.
 - `internal/service`, `internal/api` and `internal/mcptools` provide the actions,
-  the REST API under `/api/x/sales/` and the `sales_*` MCP tools.
+  the REST API under `/api/` and the `sales_*` MCP tools.
 - `internal/identity` verifies the identity aeman signs, and `internal/forge`
   asks the forge what the visitor may do with the data repository.
 - `web/` is the React UI, built into the binary.
@@ -34,8 +34,8 @@ to aeman is described in [docs/deploy.md](docs/deploy.md).
 ```sh
 git init --bare /tmp/sales-demo.git
 make build
-./aeman-sales serve --data-repo /tmp/sales-demo.git --data /tmp/sales-demo-clone --dev-login "$USER"
-open http://127.0.0.1:8790/x/sales/
+./aemarket serve --data-repo /tmp/sales-demo.git --data /tmp/sales-demo-clone --dev-login "$USER"
+open http://127.0.0.1:8790/
 ```
 
 `--dev-login` skips aeman's identity and is refused unless the server listens
@@ -52,13 +52,13 @@ make build       # the UI, then the binary
 
 ## Container image
 
-`ghcr.io/aenix-io/aeman-sales` is built for linux/amd64 and linux/arm64 on every
+`ghcr.io/aenix-io/aemarket` is built for linux/amd64 and linux/arm64 on every
 `v*` tag (`.github/workflows/release.yml`). GitHub creates a new package as
 private, and its API cannot change that, so the package's visibility is switched
 to public once by hand after the first push (package settings → Change
 visibility).
 
-A Helm chart is in `charts/aeman-sales`.
+A Helm chart is in `charts/aemarket`.
 
 ## License
 

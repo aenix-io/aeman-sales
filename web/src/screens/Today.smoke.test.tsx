@@ -24,9 +24,9 @@ describe("the Today screen", () => {
 
   it("draws the batch in the server's order, each company linked to its dossier", () => {
     const html = draw();
-    const acme = html.indexOf('href="/x/sales/companies/c1"');
-    const beta = html.indexOf('href="/x/sales/companies/c2"');
-    const gamma = html.indexOf('href="/x/sales/companies/c3"');
+    const acme = html.indexOf('href="/companies/c1"');
+    const beta = html.indexOf('href="/companies/c2"');
+    const gamma = html.indexOf('href="/companies/c3"');
     expect(acme).toBeGreaterThan(-1);
     expect(acme).toBeLessThan(beta);
     expect(beta).toBeLessThan(gamma);

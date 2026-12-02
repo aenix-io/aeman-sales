@@ -1,4 +1,4 @@
-// The wire shapes of /api/x/sales (docs/design/sales.md). The server derives
+// The wire shapes of /api (docs/design/sales.md). The server derives
 // every field below `// derived`; the client draws them and decides nothing.
 // The Go side is pkg/sales (model.go, derive.go, report.go).
 
@@ -334,7 +334,7 @@ export interface SegmentInfo {
   deals: boolean;
 }
 
-/** One week of a dossier's score lines (GET /api/x/sales/history). */
+/** One week of a dossier's score lines (GET /api/history). */
 export interface ScorePoint {
   week_start: string;
   week_end: string;
@@ -661,7 +661,7 @@ export interface PushResult {
   deal_url?: string;
 }
 
-// The Pipedrive report (GET /api/x/sales/pipeline).
+// The Pipedrive report (GET /api/pipeline).
 export interface ReportDeal {
   id: number;
   title: string;
@@ -715,7 +715,7 @@ export interface PipelineReport {
 
 // Errors are problem+json: { title, status, detail, code }.
 
-// GET /api/x/sales/progress?segment=dream100&weeks=12
+// GET /api/progress?segment=dream100&weeks=12
 export interface ProgressActivity {
   our_touches: number;
   reactions: number;

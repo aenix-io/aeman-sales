@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aenix-io/aeman-sales/internal/connectors"
+	"github.com/aenix-io/aemarket/internal/connectors"
 )
 
 const (

@@ -5,14 +5,14 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/aenix-io/aeman-sales/internal/api"
-	"github.com/aenix-io/aeman-sales/internal/service"
+	"github.com/aenix-io/aemarket/internal/api"
+	"github.com/aenix-io/aemarket/internal/service"
 )
 
 // pipedriveHook takes Pipedrive's deal webhooks (v2 change, or v1 updated)
 // to learn a handed-over deal's stage. Pipedrive calls the extension
 // directly, not through aeman, so the route is guarded by the webhook's
-// HTTP basic auth (AEMAN_PIPEDRIVE_WEBHOOK_USER and _PASSWORD) and is off
+// HTTP basic auth (AEMARKET_PIPEDRIVE_WEBHOOK_USER and _PASSWORD) and is off
 // without them.
 func (s *Server) pipedriveHook(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.HookPassword == "" {
@@ -22,7 +22,7 @@ func (s *Server) pipedriveHook(w http.ResponseWriter, r *http.Request) {
 	user, pass, ok := r.BasicAuth()
 	if !ok || subtle.ConstantTimeCompare([]byte(user), []byte(s.cfg.HookUser)) != 1 ||
 		subtle.ConstantTimeCompare([]byte(pass), []byte(s.cfg.HookPassword)) != 1 {
-		w.Header().Set("WWW-Authenticate", `Basic realm="aeman-sales"`)
+		w.Header().Set("WWW-Authenticate", `Basic realm="aemarket"`)
 		api.WriteProblem(w, http.StatusUnauthorized, "notAuthenticated", "the webhook's credentials do not match")
 		return
 	}

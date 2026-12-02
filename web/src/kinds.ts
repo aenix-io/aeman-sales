@@ -1,4 +1,4 @@
-// Names on screen for the wire enums of /api/x/sales: touch kinds (and the two
+// Names on screen for the wire enums of /api: touch kinds (and the two
 // groups the quick log shows them in), stages, segments, roles, signal
 // categories. Words only — what a kind does to a stage is the server's.
 

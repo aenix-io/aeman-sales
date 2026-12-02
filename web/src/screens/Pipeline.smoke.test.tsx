@@ -75,7 +75,7 @@ describe("the Pipeline screen", () => {
   it("lists the lost deals with their reasons and links a deal from this module to its company", () => {
     const html = draw();
     expect(html).toContain("Chose a hyperscaler");
-    expect(html).toContain('href="/x/sales/companies/c1"');
+    expect(html).toContain('href="/companies/c1"');
     expect(html).toContain("No open deal is past its close date.");
   });
 });

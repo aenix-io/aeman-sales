@@ -10,19 +10,13 @@ import (
 )
 
 // uiBase is where the UI lives; the SPA is built with this base.
-const uiBase = "/x/sales/"
+const uiBase = "/"
 
-// registerUI serves the built SPA under /x/sales/: a file of the build when
-// the path names one, else index.html, so a deep link (/x/sales/people/…)
-// opens the app at that screen. The bare /x/sales and / go to /x/sales/.
+// registerUI serves the built SPA under /: a file of the build when
+// the path names one, else index.html, so a deep link (/people/…)
+// opens the app at that screen. The bare  and / go to /.
 func (s *Server) registerUI(mux *http.ServeMux) {
-	mux.HandleFunc("GET /x/sales", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, uiBase, http.StatusFound)
-	})
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, uiBase, http.StatusFound)
-	})
-	mux.HandleFunc("GET "+uiBase, s.serveUI)
+	mux.HandleFunc(uiBase, s.serveUI)
 }
 
 func (s *Server) serveUI(w http.ResponseWriter, r *http.Request) {

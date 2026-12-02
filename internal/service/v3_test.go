@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aenix-io/aeman-sales/internal/salestest"
-	"github.com/aenix-io/aeman-sales/internal/service"
-	"github.com/aenix-io/aeman-sales/internal/store"
-	model "github.com/aenix-io/aeman-sales/pkg/sales"
+	"github.com/aenix-io/aemarket/internal/salestest"
+	"github.com/aenix-io/aemarket/internal/service"
+	"github.com/aenix-io/aemarket/internal/store"
+	model "github.com/aenix-io/aemarket/pkg/sales"
 )
 
 var ctx = context.Background()
@@ -29,7 +29,7 @@ func TestEnrichmentCostsProvenanceAndBudget(t *testing.T) {
 		t.Fatal("an unknown company")
 	}
 	c := co(t, f, "Acme", "acme.com")
-	if _, err := f.Svc.EnrichCompany(ctx, "tim", c.ID, "", false); err == nil || !strings.Contains(err.Error(), "AEMAN_APOLLO_KEY") {
+	if _, err := f.Svc.EnrichCompany(ctx, "tim", c.ID, "", false); err == nil || !strings.Contains(err.Error(), "AEMARKET_APOLLO_KEY") {
 		t.Fatalf("without an enricher the refusal says what to set: %v", err)
 	}
 	f.V3(t)
@@ -80,7 +80,7 @@ func TestMailboxSignIn(t *testing.T) {
 		t.Fatal("without the provider and the key no mailbox connects")
 	}
 	f.V3(t)
-	u, err := f.Svc.ConnectMailbox("tim", "tim@aenix.io", "http://127.0.0.1/api/x/sales/mailboxes/callback")
+	u, err := f.Svc.ConnectMailbox("tim", "tim@aenix.io", "http://127.0.0.1/api/mailboxes/callback")
 	if err != nil {
 		t.Fatal(err)
 	}

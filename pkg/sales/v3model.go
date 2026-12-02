@@ -214,7 +214,7 @@ type Draft struct {
 func (d Draft) Open() bool { return d.Status == DraftWaiting || d.Status == DraftApproved }
 
 // Mailbox is one of our Google Workspace mailboxes (mailboxes/<id>.yaml).
-// Token is the refresh token sealed with AEMAN_SALES_SECRET_KEY: it never
+// Token is the refresh token sealed with AEMARKET_SECRET_KEY: it never
 // leaves the server, in JSON or anywhere else.
 type Mailbox struct {
 	ID       string `yaml:"-" json:"id"`

@@ -13,8 +13,8 @@ package connectors
 import (
 	"context"
 
-	"github.com/aenix-io/aeman-sales/internal/pipedrive"
-	model "github.com/aenix-io/aeman-sales/pkg/sales"
+	"github.com/aenix-io/aemarket/internal/pipedrive"
+	model "github.com/aenix-io/aemarket/pkg/sales"
 )
 
 // CRM is where a company goes once it answers commercially: Pipedrive.
@@ -167,7 +167,7 @@ type Registry struct {
 	Enrichers   []Enricher
 	Mail        MailProvider
 	Warmup      Warmup
-	// SecretKey: AEMAN_SALES_SECRET_KEY is set, mailbox tokens can be
+	// SecretKey: AEMARKET_SECRET_KEY is set, mailbox tokens can be
 	// sealed — without it no mailbox can be connected.
 	SecretKey bool
 	// Fake: the dev fakes stand in for every service (a local demo).
@@ -233,9 +233,9 @@ func (r *Registry) Capabilities() Capabilities {
 	}
 	switch {
 	case r.Mail == nil:
-		c.Mail.Why = "no mailbox provider is configured: set AEMAN_GOOGLE_CLIENT_ID and AEMAN_GOOGLE_CLIENT_SECRET"
+		c.Mail.Why = "no mailbox provider is configured: set AEMARKET_GOOGLE_CLIENT_ID and AEMARKET_GOOGLE_CLIENT_SECRET"
 	case !r.SecretKey:
-		c.Mail.Why = "AEMAN_SALES_SECRET_KEY is not set: mailbox tokens cannot be stored"
+		c.Mail.Why = "AEMARKET_SECRET_KEY is not set: mailbox tokens cannot be stored"
 	default:
 		c.Mail.CanConnect = true
 	}

@@ -1,4 +1,4 @@
-module github.com/aenix-io/aeman-sales
+module github.com/aenix-io/aemarket
 
 go 1.27.1
 

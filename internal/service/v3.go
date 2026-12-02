@@ -15,12 +15,12 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/aenix-io/aeman-sales/internal/connectors"
-	"github.com/aenix-io/aeman-sales/internal/connectors/fake"
-	"github.com/aenix-io/aeman-sales/internal/secretbox"
-	"github.com/aenix-io/aeman-sales/internal/sequences"
-	"github.com/aenix-io/aeman-sales/internal/store"
-	model "github.com/aenix-io/aeman-sales/pkg/sales"
+	"github.com/aenix-io/aemarket/internal/connectors"
+	"github.com/aenix-io/aemarket/internal/connectors/fake"
+	"github.com/aenix-io/aemarket/internal/secretbox"
+	"github.com/aenix-io/aemarket/internal/sequences"
+	"github.com/aenix-io/aemarket/internal/store"
+	model "github.com/aenix-io/aemarket/pkg/sales"
 )
 
 // V3 is what the service needs for connectors and sequences; every part
@@ -35,9 +35,9 @@ type V3 struct {
 
 var (
 	errNoEnricher = &Error{Status: http.StatusPreconditionFailed, Code: "enricherNotConfigured",
-		Detail: "no enricher is connected: set AEMAN_APOLLO_KEY or AEMAN_CLAY_KEY on the server"}
+		Detail: "no enricher is connected: set AEMARKET_APOLLO_KEY or AEMARKET_CLAY_KEY on the server"}
 	errNoMail = &Error{Status: http.StatusPreconditionFailed, Code: "mailNotConfigured",
-		Detail: "mailboxes cannot be connected: set AEMAN_GOOGLE_CLIENT_ID, AEMAN_GOOGLE_CLIENT_SECRET and AEMAN_SALES_SECRET_KEY on the server"}
+		Detail: "mailboxes cannot be connected: set AEMARKET_GOOGLE_CLIENT_ID, AEMARKET_GOOGLE_CLIENT_SECRET and AEMARKET_SECRET_KEY on the server"}
 	errNoSequences = &Error{Status: http.StatusPreconditionFailed, Code: "sequencesOff", Detail: "the sequence executor is not running on this server"}
 )
 

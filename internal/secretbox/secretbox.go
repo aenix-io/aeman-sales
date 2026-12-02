@@ -1,6 +1,6 @@
 // Package secretbox seals the secrets the sales module keeps in its data
 // repository — the mailboxes' refresh tokens — with AES-256-GCM under
-// AEMAN_SALES_SECRET_KEY, so the repository never holds them in clear text.
+// AEMARKET_SECRET_KEY, so the repository never holds them in clear text.
 package secretbox
 
 import (
@@ -20,11 +20,11 @@ const prefix = "v1:"
 // minPassphrase is the shortest key that is not 64 hex digits.
 const minPassphrase = 24
 
-// ErrNoKey is a box without a key: AEMAN_SALES_SECRET_KEY is not set.
-var ErrNoKey = errors.New("AEMAN_SALES_SECRET_KEY is not set: mailbox tokens cannot be sealed")
+// ErrNoKey is a box without a key: AEMARKET_SECRET_KEY is not set.
+var ErrNoKey = errors.New("AEMARKET_SECRET_KEY is not set: mailbox tokens cannot be sealed")
 
 // ErrOpen is a sealed value that does not open with this key.
-var ErrOpen = errors.New("a sealed value does not open with AEMAN_SALES_SECRET_KEY (another key, or damaged)")
+var ErrOpen = errors.New("a sealed value does not open with AEMARKET_SECRET_KEY (another key, or damaged)")
 
 // Box seals and opens secrets with one key.
 type Box struct {
@@ -41,7 +41,7 @@ func New(key string) (*Box, error) {
 	raw, err := hex.DecodeString(key)
 	if err != nil || len(raw) != 32 {
 		if len(key) < minPassphrase {
-			return nil, errors.New("AEMAN_SALES_SECRET_KEY is too short: give 64 hex digits (openssl rand -hex 32)")
+			return nil, errors.New("AEMARKET_SECRET_KEY is too short: give 64 hex digits (openssl rand -hex 32)")
 		}
 		sum := sha256.Sum256([]byte(key))
 		raw = sum[:]

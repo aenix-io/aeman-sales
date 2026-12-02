@@ -1,5 +1,5 @@
-// The sales module's shell at /x/sales/: the board's header look with the
-// module's tabs and search, the state from GET /api/x/sales/state (on load, on
+// The sales module's shell at /: the board's header look with the
+// module's tabs and search, the state from GET /api/state (on load, on
 // window focus and every minute, and after every mutation), the in-module
 // routing through history, and the toasts.
 

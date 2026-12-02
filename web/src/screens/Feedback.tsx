@@ -50,7 +50,7 @@ function Comment({ f }: { f: Feedback }) {
         </ul>
       )}
       <div className="sales-fb-actions">
-        <button type="button" className="btn sales-btn-sm" data-fb="feedback.show" onClick={() => navigate(withFb(f.route || "/x/sales/", f.element))}>
+        <button type="button" className="btn sales-btn-sm" data-fb="feedback.show" onClick={() => navigate(withFb(f.route || "/", f.element))}>
           Show on screen
         </button>
         {canWrite && (
@@ -102,7 +102,7 @@ export function FeedbackScreen() {
     .sort((a, b) => b.at.localeCompare(a.at));
   const groups = new Map<string, Feedback[]>();
   for (const f of rows) {
-    const k = screenName(f.route || "/x/sales/");
+    const k = screenName(f.route || "/");
     groups.set(k, [...(groups.get(k) ?? []), f]);
   }
   const count = (s: FeedbackStatus) => state.feedback.filter((f) => f.status === s).length;

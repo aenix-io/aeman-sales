@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aenix-io/aeman-sales/internal/connectors"
+	"github.com/aenix-io/aemarket/internal/connectors"
 )
 
 // DefaultBaseURL is Apollo's API.

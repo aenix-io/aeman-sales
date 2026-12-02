@@ -21,17 +21,17 @@ COPY . .
 COPY --from=web /src/web/dist ./web/dist
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath \
     -ldflags "-s -w -X main.version=${VERSION}" \
-    -o /aeman-sales ./cmd/aeman-sales
+    -o /aemarket ./cmd/aemarket
 # A nonroot-owned /data, so the clone's volume mounted here is writable.
 RUN mkdir -p /data && chown 65532:65532 /data
 
 # 3. Runtime: distroless static (CA certificates and time zones included),
 #    as the nonroot user.
 FROM gcr.io/distroless/static-debian12:nonroot
-COPY --from=build /aeman-sales /aeman-sales
+COPY --from=build /aemarket /aemarket
 COPY --from=build --chown=65532:65532 /data /data
 USER 65532:65532
-ENV AEMAN_SALES_LISTEN=0.0.0.0:8080 AEMAN_SALES_DATA=/data
+ENV AEMARKET_LISTEN=0.0.0.0:8080 AEMARKET_DATA=/data
 EXPOSE 8080
-ENTRYPOINT ["/aeman-sales"]
+ENTRYPOINT ["/aemarket"]
 CMD ["serve"]

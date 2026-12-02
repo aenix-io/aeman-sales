@@ -1,10 +1,10 @@
 image:
-  repository: ghcr.io/aenix-io/aeman-sales
+  repository: ghcr.io/aenix-io/aemarket
   # Defaults to the chart's appVersion (as v<appVersion>).
   tag: ""
   pullPolicy: IfNotPresent
 
-# The extension's name in aeman's AEMAN_EXTENSIONS (the identity's audience).
+# The extension's name in aeman's AEMARKET_EXTENSIONS (the identity's audience).
 name: sales
 
 # The private sales data repository (HTTPS clone URL).
@@ -20,7 +20,7 @@ pipedrive:
   readOnly: false
 
 # aeman's address as visitors reach it: a mailbox's Google sign-in returns
-# to <publicURL>/api/x/sales/mailboxes/callback.
+# to <publicURL>/api/mailboxes/callback.
 publicURL: ""
 
 # How often the sequences run (replies read, drafts made, approved mail sent).
@@ -29,19 +29,19 @@ sequenceInterval: 5m
 # The secrets come from an existing Secret; each key is optional except the
 # extension secret and the git token.
 secret:
-  name: aeman-sales
+  name: aemarket
   keys:
-    extensionSecret: AEMAN_EXTENSION_SECRET
-    gitToken: AEMAN_SALES_GIT_TOKEN
-    pipedriveToken: AEMAN_PIPEDRIVE_TOKEN
-    pipedriveWebhookUser: AEMAN_PIPEDRIVE_WEBHOOK_USER
-    pipedriveWebhookPassword: AEMAN_PIPEDRIVE_WEBHOOK_PASSWORD
-    apolloKey: AEMAN_APOLLO_KEY
-    clayKey: AEMAN_CLAY_KEY
-    mailreachKey: AEMAN_MAILREACH_KEY
-    googleClientID: AEMAN_GOOGLE_CLIENT_ID
-    googleClientSecret: AEMAN_GOOGLE_CLIENT_SECRET
-    salesSecretKey: AEMAN_SALES_SECRET_KEY
+    extensionSecret: AEMARKET_EXTENSION_SECRET
+    gitToken: AEMARKET_GIT_TOKEN
+    pipedriveToken: AEMARKET_PIPEDRIVE_TOKEN
+    pipedriveWebhookUser: AEMARKET_PIPEDRIVE_WEBHOOK_USER
+    pipedriveWebhookPassword: AEMARKET_PIPEDRIVE_WEBHOOK_PASSWORD
+    apolloKey: AEMARKET_APOLLO_KEY
+    clayKey: AEMARKET_CLAY_KEY
+    mailreachKey: AEMARKET_MAILREACH_KEY
+    googleClientID: AEMARKET_GOOGLE_CLIENT_ID
+    googleClientSecret: AEMARKET_GOOGLE_CLIENT_SECRET
+    salesSecretKey: AEMARKET_SECRET_KEY
 
 service:
   type: ClusterIP

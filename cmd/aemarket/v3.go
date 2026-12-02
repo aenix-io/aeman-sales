@@ -3,16 +3,16 @@ package main
 import (
 	"log/slog"
 
-	"github.com/aenix-io/aeman-sales/internal/connectors"
-	"github.com/aenix-io/aeman-sales/internal/connectors/apollo"
-	"github.com/aenix-io/aeman-sales/internal/connectors/clay"
-	"github.com/aenix-io/aeman-sales/internal/connectors/fake"
-	"github.com/aenix-io/aeman-sales/internal/connectors/gmail"
-	"github.com/aenix-io/aeman-sales/internal/connectors/mailreach"
-	"github.com/aenix-io/aeman-sales/internal/secretbox"
-	"github.com/aenix-io/aeman-sales/internal/sequences"
-	"github.com/aenix-io/aeman-sales/internal/service"
-	"github.com/aenix-io/aeman-sales/internal/store"
+	"github.com/aenix-io/aemarket/internal/connectors"
+	"github.com/aenix-io/aemarket/internal/connectors/apollo"
+	"github.com/aenix-io/aemarket/internal/connectors/clay"
+	"github.com/aenix-io/aemarket/internal/connectors/fake"
+	"github.com/aenix-io/aemarket/internal/connectors/gmail"
+	"github.com/aenix-io/aemarket/internal/connectors/mailreach"
+	"github.com/aenix-io/aemarket/internal/secretbox"
+	"github.com/aenix-io/aemarket/internal/sequences"
+	"github.com/aenix-io/aemarket/internal/service"
+	"github.com/aenix-io/aemarket/internal/store"
 )
 
 // devKey seals the fake mailboxes' fake tokens in a local demo: nothing it
