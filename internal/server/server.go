@@ -25,6 +25,13 @@ const maxBody = 16 << 20
 
 // Config is what the server needs besides the service.
 type Config struct {
+	SessionKey, SessionFile                                                string
+	GitHubClientID, GitHubClientSecret                                     string
+	GitHubAuthorizeURL, GitHubTokenURL, GitHubAPIURL                       string
+	OIDCIssuer, OIDCClientID, OIDCClientSecret, OIDCName, OIDCHostedDomain string
+	Admins                                                                 []string
+	AemanURL                                                               string
+
 	DevLogin string
 	// UI is the built frontend (web/dist); nil serves a note instead.
 	UI fs.FS
@@ -47,6 +54,7 @@ type Server struct {
 	cfg     Config
 	svc     *service.Service
 	handler http.Handler
+	auth    *authManager
 }
 
 // New builds the server over the service.
@@ -57,8 +65,9 @@ func New(cfg Config, svc *service.Service) *Server {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	s := &Server{cfg: cfg, svc: svc}
+	s := &Server{cfg: cfg, svc: svc, auth: newAuth(cfg)}
 	mux := http.NewServeMux()
+	s.registerAuth(mux)
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /.well-known/", http.NotFound)
 	h := api.NewHandler(svc, s.visitor)
@@ -70,6 +79,10 @@ func New(cfg Config, svc *service.Service) *Server {
 	s.handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Body != nil {
 			r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/") && r.Method != "GET" && r.Method != "HEAD" && r.Method != "OPTIONS" && cfg.DevLogin == "" && !s.sameOrigin(r) {
+			api.WriteProblem(w, 403, "originRefused", "origin refused")
+			return
 		}
 		mux.ServeHTTP(w, r)
 	})

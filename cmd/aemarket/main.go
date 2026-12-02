@@ -83,7 +83,7 @@ type serveConfig struct {
 	Name      string
 	DevLogin  string
 	GitToken  string
-	Secret    string
+	Auth      server.Config
 	Committer gitstore.Identity
 	// AuthorEmail is a template with {login}: a commit's author address.
 	AuthorEmail       string
@@ -140,7 +140,7 @@ func parseServe(args []string, env func(string) string, stderr io.Writer) (serve
 
 Environment (secrets are read from the environment only):
   AEMARKET_GIT_TOKEN     the server's credential for the data repository
-  AEMARKET_EXTENSION_SECRET    the HMAC key shared with aeman
+  AEMARKET_SESSION_KEY         encrypts sign-in sessions
   AEMARKET_PIPEDRIVE_TOKEN     Pipedrive API token (optional)
   AEMARKET_PIPEDRIVE_DOMAIN    Pipedrive company domain, e.g. acme for acme.pipedrive.com
   AEMARKET_PIPEDRIVE_READONLY  any value but empty, 0, false or no: read Pipedrive, refuse the hand-over
@@ -183,10 +183,23 @@ Flags:
 		return c, server.ErrNotLoopback
 	}
 	c.GitToken = env("AEMARKET_GIT_TOKEN")
-	c.Secret = env("AEMARKET_EXTENSION_SECRET")
-	if c.Secret == "" && c.DevLogin == "" {
-		return c, errors.New("AEMARKET_EXTENSION_SECRET is not set: without it no identity aeman signs can be verified")
+	c.Auth = server.Config{
+		GitHubClientID: env("AEMARKET_GITHUB_CLIENT_ID"), GitHubClientSecret: env("AEMARKET_GITHUB_CLIENT_SECRET"),
+		OIDCIssuer: env("AEMARKET_OIDC_ISSUER"), OIDCClientID: env("AEMARKET_OIDC_CLIENT_ID"), OIDCClientSecret: env("AEMARKET_OIDC_CLIENT_SECRET"),
+		OIDCName: env("AEMARKET_OIDC_NAME"), OIDCHostedDomain: env("AEMARKET_OIDC_HOSTED_DOMAIN"),
+		SessionKey: env("AEMARKET_SESSION_KEY"), SessionFile: filepath.Join(c.DataDir, "sessions.enc"),
+		Admins: strings.Split(env("AEMARKET_ADMINS"), ","), AemanURL: env("AEMARKET_AEMAN_URL"),
 	}
+	if c.DevLogin == "" && (c.Auth.SessionKey == "" || (c.Auth.GitHubClientID == "" && c.Auth.OIDCClientID == "")) {
+		return c, errors.New("configure a sign-in provider and AEMARKET_SESSION_KEY")
+	}
+	if (c.Auth.GitHubClientID == "") != (c.Auth.GitHubClientSecret == "") {
+		return c, errors.New("configure both GitHub client credentials")
+	}
+	if c.Auth.OIDCClientID != "" && (c.Auth.OIDCClientSecret == "" || c.Auth.OIDCIssuer == "") {
+		return c, errors.New("configure OIDC issuer and client credentials")
+	}
+
 	c.PipedriveToken = env("AEMARKET_PIPEDRIVE_TOKEN")
 	c.PipedriveDomain = env("AEMARKET_PIPEDRIVE_DOMAIN")
 	c.PipedriveReadOnly = yes(env("AEMARKET_PIPEDRIVE_READONLY"))
@@ -287,16 +300,9 @@ func serve(c serveConfig) error {
 	if err != nil {
 		return err
 	}
-	srv := server.New(server.Config{
-		DevLogin: c.DevLogin,
-		UI:       ui,
-		Health:   st.Err,
-		Logger:   log,
-
-		PublicURL:    c.PublicURL,
-		HookUser:     c.HookUser,
-		HookPassword: c.HookPassword,
-	}, svc)
+	c.Auth.DevLogin, c.Auth.UI, c.Auth.Health, c.Auth.Logger = c.DevLogin, ui, st.Err, log
+	c.Auth.PublicURL, c.Auth.HookUser, c.Auth.HookPassword = c.PublicURL, c.HookUser, c.HookPassword
+	srv := server.New(c.Auth, svc)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

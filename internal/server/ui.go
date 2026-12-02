@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"path"
 	"strings"
 	"time"
@@ -22,10 +23,12 @@ func (s *Server) registerUI(mux *http.ServeMux) {
 func (s *Server) serveUI(w http.ResponseWriter, r *http.Request) {
 	// A page needs a signed-in visitor like the API does; without one the
 	// app would load only to show an error.
+	if r.Method != "GET" && r.Method != "HEAD" {
+		http.NotFound(w, r)
+		return
+	}
 	if _, err := s.visitor(r); err != nil {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		w.WriteHeader(http.StatusUnauthorized)
-		_, _ = w.Write([]byte("Sign in through aeman to open sales.\n"))
+		http.Redirect(w, r, "/auth/login?return="+url.QueryEscape(r.URL.RequestURI()), 302)
 		return
 	}
 	if s.cfg.UI == nil {

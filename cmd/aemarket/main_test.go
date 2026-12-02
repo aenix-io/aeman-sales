@@ -12,14 +12,14 @@ import (
 func envOf(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 
 func TestServeNeedsARepositoryAndASecret(t *testing.T) {
-	if _, err := parseServe(nil, envOf(map[string]string{"AEMARKET_EXTENSION_SECRET": "s"}), io.Discard); err == nil {
+	if _, err := parseServe(nil, envOf(map[string]string{"AEMARKET_SESSION_KEY": "s", "AEMARKET_GITHUB_CLIENT_ID": "id", "AEMARKET_GITHUB_CLIENT_SECRET": "secret"}), io.Discard); err == nil {
 		t.Fatal("no data repository must not start")
 	}
 	if _, err := parseServe([]string{"--data-repo", "https://github.com/acme/sales"}, envOf(nil), io.Discard); err == nil {
 		t.Fatal("no secret must not start: nothing aeman signs could be verified")
 	}
 	c, err := parseServe(nil, envOf(map[string]string{
-		"AEMARKET_REPO": "https://github.com/acme/sales", "AEMARKET_EXTENSION_SECRET": "s",
+		"AEMARKET_REPO": "https://github.com/acme/sales", "AEMARKET_SESSION_KEY": "s", "AEMARKET_GITHUB_CLIENT_ID": "id", "AEMARKET_GITHUB_CLIENT_SECRET": "secret",
 		"AEMARKET_PIPEDRIVE_TOKEN": "pd", "AEMARKET_PIPEDRIVE_READONLY": "1", "AEMARKET_TZ": "Europe/Prague",
 	}), io.Discard)
 	if err != nil || c.Listen != "127.0.0.1:8790" || c.Name != "sales" || c.PipedriveToken != "pd" || !c.PipedriveReadOnly || c.Location.String() != "Europe/Prague" {
@@ -42,7 +42,7 @@ func TestDevLoginIsLoopbackOnly(t *testing.T) {
 }
 
 func TestNameIsAnExtensionName(t *testing.T) {
-	env := envOf(map[string]string{"AEMARKET_REPO": "r", "AEMARKET_EXTENSION_SECRET": "s"})
+	env := envOf(map[string]string{"AEMARKET_REPO": "r", "AEMARKET_SESSION_KEY": "s", "AEMARKET_GITHUB_CLIENT_ID": "id", "AEMARKET_GITHUB_CLIENT_SECRET": "secret"})
 	for _, bad := range []string{"Sales", "1sales", "sa_les"} {
 		if _, err := parseServe([]string{"--name", bad}, env, io.Discard); err == nil {
 			t.Errorf("%q accepted", bad)
@@ -59,7 +59,7 @@ func TestPipedriveReadOnlyFlag(t *testing.T) {
 }
 
 func TestV3Configuration(t *testing.T) {
-	base := map[string]string{"AEMARKET_EXTENSION_SECRET": "s", "AEMARKET_REPO": "https://github.com/acme/sales"}
+	base := map[string]string{"AEMARKET_SESSION_KEY": "s", "AEMARKET_GITHUB_CLIENT_ID": "id", "AEMARKET_GITHUB_CLIENT_SECRET": "secret", "AEMARKET_REPO": "https://github.com/acme/sales"}
 	with := func(kv ...string) func(string) string {
 		m := map[string]string{}
 		for k, v := range base {
