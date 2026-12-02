@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"strings"
 
@@ -159,16 +160,13 @@ var ErrNotLoopback = errors.New("--dev-login grants read and write without a sig
 
 // IsLoopback reports whether a listen address only takes local connections.
 func IsLoopback(listen string) bool {
-	host := listen
-	if i := strings.LastIndex(listen, ":"); i >= 0 {
-		host = listen[:i]
+	host, _, err := net.SplitHostPort(listen)
+	if err != nil {
+		return false
 	}
-	host = strings.Trim(host, "[]")
-	switch {
-	case host == "localhost", host == "::1":
-		return true
-	case strings.HasPrefix(host, "127."):
+	if host == "localhost" {
 		return true
 	}
-	return false
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

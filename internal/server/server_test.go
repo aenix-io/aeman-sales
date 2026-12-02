@@ -81,7 +81,7 @@ func TestDevLoginGrantsItsLoginEverything(t *testing.T) {
 func TestIsLoopback(t *testing.T) {
 	for addr, want := range map[string]bool{
 		"127.0.0.1:8790": true, "127.0.0.2:1": true, "localhost:8790": true, "[::1]:8790": true,
-		":8790": false, "0.0.0.0:8790": false, "[::]:8790": false, "192.168.1.2:8790": false, "example.com:80": false,
+		":8790": false, "0.0.0.0:8790": false, "[::]:8790": false, "192.168.1.2:8790": false, "example.com:80": false, "127.evil.example:8790": false, "127.999.1.1:8790": false,
 	} {
 		if got := server.IsLoopback(addr); got != want {
 			t.Errorf("%s: %v", addr, got)

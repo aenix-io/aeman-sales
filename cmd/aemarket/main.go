@@ -1,6 +1,4 @@
-// Command aemarket is the sales extension of aeman: account-based
-// outreach over a private git repository, shown inside aeman under
-// / (design/extensions.md in the aeman docs, docs/deploy.md here).
+// Command aemarket serves standalone account-based outreach over a git repository.
 package main
 
 import (
@@ -38,7 +36,7 @@ func main() {
 }
 
 func usage(w io.Writer) {
-	_, _ = fmt.Fprint(w, `aemarket — the sales extension of aeman
+	_, _ = fmt.Fprint(w, `aemarket — standalone account-based outreach
 
 Usage:
   aemarket serve [flags]    serve the UI, the API and MCP
@@ -80,7 +78,6 @@ type serveConfig struct {
 	Listen    string
 	RepoURL   string
 	DataDir   string
-	Name      string
 	DevLogin  string
 	GitToken  string
 	Auth      server.Config
@@ -124,8 +121,7 @@ func parseServe(args []string, env func(string) string, stderr io.Writer) (serve
 	fs.StringVar(&c.Listen, "listen", pick("AEMARKET_LISTEN", "127.0.0.1:8790"), "address to listen on (AEMARKET_LISTEN)")
 	fs.StringVar(&c.RepoURL, "data-repo", pick("AEMARKET_REPO", ""), "the private sales data repository, HTTPS clone URL (AEMARKET_REPO)")
 	fs.StringVar(&c.DataDir, "data", pick("AEMARKET_DATA", "data"), "where the clone lives (AEMARKET_DATA)")
-	fs.StringVar(&c.Name, "name", pick("AEMARKET_NAME", "sales"), "the extension's name in aeman's AEMARKET_EXTENSIONS: the identity's audience")
-	fs.StringVar(&c.DevLogin, "dev-login", "", "skip aeman's identity and grant this login read and write (loopback --listen only; a local demo)")
+	fs.StringVar(&c.DevLogin, "dev-login", "", "skip sign-in and grant this login admin access (loopback --listen only; a local demo)")
 	committer := fs.String("committer", pick("AEMARKET_COMMITTER", "aemarket <aemarket@localhost>"), "the commits' committer, \"Name <email>\" (AEMARKET_COMMITTER)")
 	fs.StringVar(&c.AuthorEmail, "author-email", pick("AEMARKET_AUTHOR_EMAIL", ""), "a commit author's address, {login} replaced (AEMARKET_AUTHOR_EMAIL)")
 	fs.DurationVar(&c.SyncInterval, "sync-interval", time.Minute, "how often to push and fetch")
@@ -169,10 +165,6 @@ Flags:
 	var err error
 	if c.Committer, err = parseCommitter(*committer); err != nil {
 		return c, err
-	}
-	c.Name = strings.TrimSpace(c.Name)
-	if !validName(c.Name) {
-		return c, fmt.Errorf("--name %q: want [a-z][a-z0-9-]*", c.Name)
 	}
 	c.RepoURL = strings.TrimSpace(c.RepoURL)
 	if c.RepoURL == "" {
@@ -226,18 +218,6 @@ Flags:
 		}
 	}
 	return c, nil
-}
-
-func validName(s string) bool {
-	if s == "" || s[0] < 'a' || s[0] > 'z' {
-		return false
-	}
-	for _, r := range s {
-		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' {
-			return false
-		}
-	}
-	return true
 }
 
 // yes reads a yes/no environment value.
