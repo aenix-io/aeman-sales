@@ -69,6 +69,12 @@ signals/<yyyy>/<mm>/<id>.yaml       one market signal or public appearance
 events/<id>.yaml                    one event of ours (webinar, conference, meetup)
 content/<id>.yaml                   one content piece made for particular people or companies
 feedback/<id>.yaml                  one comment of the sales team on the interface
+playbooks/<id>.yaml                 one account-sequence playbook (v3)
+templates/<id>.md                   one email template: YAML front matter (subject, approval) and the body
+sequences/<company-id>.yaml         the state of one company's sequence and its decisions
+drafts/<id>.yaml                    one email a sequence made, waiting, approved, sent or skipped
+mailboxes/<id>.yaml                 one of our mailboxes, its refresh token sealed
+credits/<yyyy>/<mm>/<id>.yaml       one spend of enrichment credits
 ```
 
 Ids are ULIDs. Files are YAML with snake_case keys; unknown keys are kept on
@@ -357,6 +363,185 @@ Every dossier shows the full timeline of our touches and their public
 activity, newest first, with filters, and the two score lines; a company's
 merges its people's activity, each item labelled with the person.
 
+## v3: connectors and account sequences
+
+The third version follows the decisions of 1 December 2026: our own sequence
+engine sends through several of our Google Workspace mailboxes, MailReach warms
+them up (Warmbox has no API), LinkedIn stays manual (its steps become tasks),
+and Apollo and Clay enrich, driven by Claude over MCP.
+
+### Connectors (`internal/connectors`)
+
+One interface per kind and a registry filled from the configuration; every
+connector is optional. The registry reports its capabilities
+(`GET /connectors`, `sales_connectors`, and `connectors` in `GET /state`), so a
+missing connector hides its controls and the tools refuse with the setting
+that is missing.
+
+| Kind | Interface | Implementation |
+| --- | --- | --- |
+| CRM | push org, person, deal and note; list pipelines, stages, deals | Pipedrive (`internal/pipedrive`), plus the deal webhooks below |
+| Enricher | `SearchPeople`, `EnrichPeople`, `EnrichCompany`, `Cost` | Apollo (`/mixed_people/api_search`, free; `/people/bulk_match`, ten a call, a credit each; `/organizations/enrich`), key in `x-api-key`. Clay: a routine is run (`POST /routines/{id}/run`) and its results polled, key in `clay-api-key`, the routines named in the settings |
+| Mailbox | `Send`, `Replies(cursor)`, `Health`; the provider signs a mailbox in (`AuthURL`, `Exchange`) and opens it | Gmail: an internal Workspace OAuth app with `gmail.send` and `gmail.readonly`; replies through `history.list` from the mailbox's history id |
+| Warm-up | `Register`, `Pause`, `Resume`, `Score` | MailReach (`X-Api-Key`; the Workspace is granted to MailReach once in its interface, so no mailbox password passes through the module) |
+| LinkedIn | none | by decision: a sequence's LinkedIn steps are tasks in Actions |
+
+Every client goes through one HTTP helper that redacts its secrets (an API
+key, a client secret, an access or refresh token, also URL-escaped) from every
+error; the tests of each connector run against an `httptest` server and check
+that no secret reaches an error. A mailbox's refresh token is sealed with
+AES-256-GCM under `AEMAN_SALES_SECRET_KEY` (`internal/secretbox`) before it is
+stored, never appears in a response (`token` is not part of the JSON), and a
+failed send keeps its error with the token removed. `--dev-fake-connectors`
+(loopback only) stands fakes in for every service in a local demo.
+
+### Enrichment through Claude
+
+`sales_enrich_company` fills a company's empty fields (head count, revenue,
+industry, country, LinkedIn) by its domain; `sales_find_people` searches for
+people at a company by titles and seniorities and returns candidates, each
+marked when already on record, with the cost of enriching them — nothing is
+written until the chosen ones go through `sales_import`; `sales_enrich_people`
+fills the email, LinkedIn, title and level of people on record. Only empty
+fields are filled, and each filled field records its provenance
+(`provenance: {email: {source: apollo, at: 2026-12-01}}` on the person or the
+company). Each spend is a record under `credits/`; the month's budget is
+`enrichment.monthly_credits` (500 by default). A dry run says the cost and
+calls nothing; a call past the budget is refused with the numbers ("this needs
+3 credits and 1 of the month's 500 are left").
+
+### Mailboxes and warm-up
+
+The Mailboxes screen connects a Google Workspace mailbox: the consent opens in
+a popup, returns to `GET /mailboxes/callback` (a one-time state bound to the
+visitor, valid ten minutes) and the page tells the screen and closes. Each
+mailbox shows its cap today and what it sent, its warm-up state and score
+against the floor, and is paused, resumed or removed; pausing pauses its
+warm-up.
+
+The rules are pure (`pkg/sales/sequence.go`) and tested:
+
+- **Daily cap**: `mail.daily_cap` (40), or the mailbox's own; a new mailbox
+  ramps from `mail.ramp_start` (5) on the day it was connected, plus
+  `mail.ramp_per_day` (3) each day after.
+- **Ready**: not paused, signed in, and its warm-up score at least
+  `mail.warmup_floor` (70) when it has one.
+- **Choice**: the mailbox that wrote to the company before, so the
+  conversation stays in one place — at its cap, the email waits for tomorrow
+  rather than switch mailboxes; else the ready mailbox least used today, by
+  address on a tie.
+
+### Account sequences
+
+A playbook (`playbooks/<id>.yaml`, edited in the UI as YAML that the server
+checks as it is typed) is per company:
+
+```yaml
+name: Dream 100 — warm intro
+applies_to: {segment: dream100}             # tier: 1, manual: true are optional
+roles: [champion, technical, decision_maker] # who we work through, in order
+steps:
+  - id: intro
+    send: email                 # email | linkedin_task | note; or wait: / switch:
+    template: intro             # templates/intro.md
+    when: {stage_at_least: connected}
+  - id: wait1
+    wait: 5d
+  - id: follow
+    send: email
+    template: follow-up
+    unless: {replied: true}
+  - id: switch
+    switch: next_role
+    when: {any: [{no_reply_after: 10d}, {bounced: true}, {person_left: true}]}
+on:
+  replied: {stop: true, log: replied}
+  meeting: {stop: true}
+  signal: {relevance_at_least: 3, restart_at: intro, reason: "news"}
+```
+
+A template (`templates/<id>.md`) is a subject and a body with placeholders
+(`{{first_name}}`, `{{name}}`, `{{title}}`, `{{company}}`, `{{domain}}`,
+`{{sender_name}}`); the line with `{{personal}}` holds the paragraph written
+for the person and is dropped when there is none. A placeholder the record
+cannot fill is listed on the draft as missing. A template is approved by a
+person; changing its text clears the approval.
+
+`Advance` decides, given the playbook, the sequence's state
+(`sequences/<company-id>.yaml`), the company's people, touches, signals and
+drafts and the day; the executor (`internal/sequences`) applies its answer.
+The edges, each in a table test:
+
+- a playbook enrols the companies of its `applies_to` that are not parked and
+  not in Pipedrive, on the next run; a company with nobody to work through is
+  not enrolled until someone is added; a sequence can also be started by hand;
+- the first person is the first in the switch order: by `roles` in order, the
+  most senior first within a role (then by name), then everyone else by
+  seniority; alumni, people who left, people tried before, people who answered
+  no and people whose address bounced are skipped;
+- paused and stopped sequences do not move;
+- a meeting or a commercial answer at the company since the start stops the
+  sequence (the hand-over follows); a reply of anyone there in the current
+  round stops it, unless `on.replied.stop` is false;
+- a running or finished sequence restarts at `on.signal.restart_at` in a new
+  round when a signal of the company at least that relevant is dated after the
+  start and the latest restart; a stopped one is a person's answer and never
+  restarts;
+- `unless` true skips a step; `when` false holds it, and the sequence says
+  what it waits for;
+- an email step makes one draft per round and waits for it: sent moves on
+  (the next step counts from the day the email went), skipped moves on,
+  waiting or approved holds; a person without an email skips the step;
+- a wait moves on once its days have passed;
+- a LinkedIn task holds until a touch of ours with the person is logged on or
+  after the day it began (the task's button logs it);
+- a person who left or whose address bounced skips straight to the next
+  switch; a switch moves to the next person and back to the first step in a
+  new round, and is logged with the person and the reason; nobody left
+  finishes the sequence;
+- past the last step the sequence is finished.
+
+**Nothing is sent without approval.** A draft waits in Actions → "Approve and
+send": the email as it will go, with a slot for the personal paragraph (Claude
+may propose one with `sales_draft_propose`), "Approve and send", "Edit the
+text" and "Skip". An approved draft goes at once when its mailbox's cap allows,
+else on a later run. The one exception: a step marked `auto` whose template is
+approved sends its fills without the queue, as long as nothing is missing,
+nobody edited them and no paragraph was added — and still within the caps.
+Every send is its own commit, with an `email` touch by the approver.
+
+**Replies.** Every run reads each mailbox from its cursor and matches a
+message to our email by its thread, else by its sender. A reply is logged as a
+`replied` touch (the person's stage moves as with any touch) and stops the
+sequence; a negative reply ("not interested", "unsubscribe" …) also excludes
+the person from later switches; a bounce (from the mail system) and an
+out-of-office (an automatic reply) are recorded on the sequence and the draft,
+not as touches, so a person's stage never moves on an automatic message. A
+bounce leads to the switch.
+
+**Switching people** is explicit: the switch step, or by hand with a reason
+(`sales_sequence_switch`, the Sequences screen), which skips the open drafts
+to the previous person. Every decision — start, draft, skip, switch, restart,
+reply, bounce, pause, resume, stop — is in the sequence's history with its
+reason, shown on the Sequences screen and in the side panel.
+
+**Map and Actions.** A company in a sequence carries `sequence` (playbook,
+status, step, person, what it waits for), shown on the map's card and in the
+side panel. Actions gains "Approve and send" and "LinkedIn tasks from
+sequences", right after the hand-over; a person in either is not repeated in
+a later group. The week ahead (`GET /sequences/plan`, `sales_sequence_plan`)
+replays the coming days on a copy, as if nobody answered and each draft were
+approved the day it is made.
+
+### Pipedrive stage changes
+
+Pipedrive's deal webhooks (v2 `change` with `data` and `previous`, or v1
+`updated` with `current`) arrive at `POST /hooks/pipedrive`, outside aeman's
+proxy and guarded by the webhook's basic auth. For a deal handed over from
+here, the company's `pipedrive` link gets `pipeline_id`, `stage_id`, `status`
+and `stage_changed_at`, and the pipeline report is read again; other deals are
+ignored.
+
 ## Progress
 
 A stage is derived from touches, so any past week is re-derivable exactly:
@@ -455,6 +640,14 @@ redirects to `/x/sales/` on aeman's address so the sign-in stays on one origin.
 | | `AEMAN_EXTENSION_SECRET` | the HMAC key shared with aeman; required unless `--dev-login` |
 | | `AEMAN_PIPEDRIVE_TOKEN`, `AEMAN_PIPEDRIVE_DOMAIN`, `AEMAN_PIPEDRIVE_READONLY` | Pipedrive, below |
 | | `AEMAN_TZ` | the IANA time zone "today" is read in |
+| `--sequence-interval` | `AEMAN_SEQUENCE_INTERVAL` | how often the sequences run, default `5m` |
+| `--dev-fake-connectors` | | fakes for every outside service: a local demo (loopback only) |
+| | `AEMAN_APOLLO_KEY`, `AEMAN_CLAY_KEY` | the enrichers |
+| | `AEMAN_GOOGLE_CLIENT_ID`, `AEMAN_GOOGLE_CLIENT_SECRET` | the OAuth client mailboxes sign in with |
+| | `AEMAN_SALES_SECRET_KEY` | seals the mailboxes' tokens (64 hex digits); without it no mailbox connects |
+| | `AEMAN_PUBLIC_URL` | aeman's address, for the sign-in's return address |
+| | `AEMAN_MAILREACH_KEY` | the warm-up |
+| | `AEMAN_PIPEDRIVE_WEBHOOK_USER`, `AEMAN_PIPEDRIVE_WEBHOOK_PASSWORD` | the basic auth of `POST /hooks/pipedrive`; without them the route is off |
 
 ## Code
 
@@ -464,7 +657,8 @@ matcher, the progress and pipeline reports); `internal/store` the clone and its
 sync; `internal/service` the one set of actions; `internal/api` the REST
 surface; `internal/mcptools` the `sales_*` tools; `internal/pipedrive` the
 client; `internal/identity` and `internal/forge` the identity and the access
-question; `internal/server` the routes; `web/` the UI. The server derives every
+question; `internal/connectors` the outside services and their fakes,
+`internal/secretbox` the sealing of tokens, `internal/sequences` the executor; `internal/server` the routes; `web/` the UI. The server derives every
 stage and list; the UI draws them and mirrors no rule, so a sales rule changes
 in Go with its test and nowhere else.
 
@@ -491,6 +685,16 @@ All bodies are JSON. Errors are `application/problem+json` like the board's.
 | `GET /api/x/sales/history` | `?company_id=…` or `?person_id=…` (`&weeks=26`): warmth and interest at the end of each week, with that week's touches and signals |
 | `GET`, `POST /api/x/sales/content`, `PATCH`, `DELETE /api/x/sales/content/{id}` | content pieces made for targets (`?target=<id>` lists those made for one) |
 | `GET /api/x/sales/feedback`, `POST …`, `POST /api/x/sales/feedback/{id}/replies`, `PATCH /api/x/sales/feedback/{id}` | comments on the interface: list (`?status=`), create, reply, set the status (`{"status": "done", "reply": "…"}`) |
+| `GET /api/x/sales/connectors` | what is switched on |
+| `POST /api/x/sales/enrich/companies/{id}`, `POST …/enrich/find`, `POST …/enrich/people` | enrichment: `{"source": "apollo", "dry_run": true}`; find `{"company_id", "titles", "seniorities", "limit"}`; people `{"person_ids": […]}` |
+| `POST /api/x/sales/mailboxes/connect`, `GET …/mailboxes/callback` | a mailbox's sign-in: `{"email": "…"}` answers the consent URL; Google returns to the callback |
+| `PATCH`, `DELETE /api/x/sales/mailboxes/{id}`, `POST …/mailboxes/refresh` | pause, resume, own cap (`{"paused": true, "daily_cap": 20}`), remove; read the warm-up scores and health now |
+| `GET`, `PUT`, `DELETE /api/x/sales/playbooks/{id}`, `POST …/playbooks/check` | a playbook as YAML (`{"yaml": "…"}`); check validates without storing |
+| `PUT`, `DELETE /api/x/sales/templates/{id}`, `POST …/templates/{id}/approve` | a template (`{"subject", "body"}`) and its approval |
+| `POST /api/x/sales/sequences/{company}/start`, `/pause`, `/resume`, `/switch`, `/task-done` | `{"playbook"}`, `{"reason"}`, `{"person_id", "reason"}` |
+| `GET /api/x/sales/sequences/plan`, `POST …/sequences/tick` | the week ahead (`?days=7`); run the sequences now |
+| `GET /api/x/sales/drafts`, `PATCH …/drafts/{id}`, `POST …/drafts/{id}/approve`, `POST …/drafts/{id}/skip` | the drafts (`?status=`), edit (`{"subject", "body", "personal"}`), approve and send, skip |
+| `POST /hooks/pipedrive` | Pipedrive's deal webhooks, basic auth, outside aeman's proxy |
 
 ## MCP
 
@@ -516,7 +720,14 @@ against the caller's rights on the sales repository:
 - `sales_actions` — today's prioritised to-do list (optionally one category);
 - `sales_add_content`, `sales_content` — content pieces made for targets;
 - `sales_feedback_list`, `sales_feedback_reply`, `sales_feedback_close` — the
-  team's comments on the interface.
+  team's comments on the interface;
+- `sales_connectors` — what is switched on;
+- `sales_enrich_company`, `sales_find_people`, `sales_enrich_people` —
+  enrichment within the monthly credit budget (dry runs first);
+- `sales_sequences`, `sales_sequence_plan`, `sales_sequence_switch`,
+  `sales_sequence_pause`, `sales_sequence_resume` — the sequences;
+- `sales_drafts`, `sales_draft_propose` — the drafts waiting for approval, and
+  the personal paragraph Claude writes into one. No tool approves or sends.
 
 `sales_dossier` also returns the scores, the content pieces and the 26-week
 score history.

@@ -58,12 +58,22 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.secret.name }}
                   key: {{ .Values.secret.keys.gitToken }}
-            - name: AEMAN_PIPEDRIVE_TOKEN
+            {{- with .Values.publicURL }}
+            - name: AEMAN_PUBLIC_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.sequenceInterval }}
+            - name: AEMAN_SEQUENCE_INTERVAL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- range $env, $key := dict "AEMAN_PIPEDRIVE_TOKEN" .Values.secret.keys.pipedriveToken "AEMAN_PIPEDRIVE_WEBHOOK_USER" .Values.secret.keys.pipedriveWebhookUser "AEMAN_PIPEDRIVE_WEBHOOK_PASSWORD" .Values.secret.keys.pipedriveWebhookPassword "AEMAN_APOLLO_KEY" .Values.secret.keys.apolloKey "AEMAN_CLAY_KEY" .Values.secret.keys.clayKey "AEMAN_MAILREACH_KEY" .Values.secret.keys.mailreachKey "AEMAN_GOOGLE_CLIENT_ID" .Values.secret.keys.googleClientID "AEMAN_GOOGLE_CLIENT_SECRET" .Values.secret.keys.googleClientSecret "AEMAN_SALES_SECRET_KEY" .Values.secret.keys.salesSecretKey }}
+            - name: {{ $env }}
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.secret.name }}
-                  key: {{ .Values.secret.keys.pipedriveToken }}
+                  name: {{ $.Values.secret.name }}
+                  key: {{ $key }}
                   optional: true
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

@@ -19,6 +19,13 @@ pipedrive:
   # Read Pipedrive for the dashboard, refuse the hand-over.
   readOnly: false
 
+# aeman's address as visitors reach it: a mailbox's Google sign-in returns
+# to <publicURL>/api/x/sales/mailboxes/callback.
+publicURL: ""
+
+# How often the sequences run (replies read, drafts made, approved mail sent).
+sequenceInterval: 5m
+
 # The secrets come from an existing Secret; each key is optional except the
 # extension secret and the git token.
 secret:
@@ -27,6 +34,14 @@ secret:
     extensionSecret: AEMAN_EXTENSION_SECRET
     gitToken: AEMAN_SALES_GIT_TOKEN
     pipedriveToken: AEMAN_PIPEDRIVE_TOKEN
+    pipedriveWebhookUser: AEMAN_PIPEDRIVE_WEBHOOK_USER
+    pipedriveWebhookPassword: AEMAN_PIPEDRIVE_WEBHOOK_PASSWORD
+    apolloKey: AEMAN_APOLLO_KEY
+    clayKey: AEMAN_CLAY_KEY
+    mailreachKey: AEMAN_MAILREACH_KEY
+    googleClientID: AEMAN_GOOGLE_CLIENT_ID
+    googleClientSecret: AEMAN_GOOGLE_CLIENT_SECRET
+    salesSecretKey: AEMAN_SALES_SECRET_KEY
 
 service:
   type: ClusterIP

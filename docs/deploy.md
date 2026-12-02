@@ -89,6 +89,73 @@ aeman signs in with GitHub (or GitLab) with the `repo` scope, so the token it
 forwards can see private repositories; a visitor whose sign-in predates that
 scope signs in again.
 
+## 4. Connectors and sequences
+
+Everything in this section is optional: a connector that is not configured
+hides its controls in the interface, and the MCP tools refuse with the setting
+that is missing. Add the secrets to the same Secret as above; the chart reads
+each key when it is present.
+
+```sh
+kubectl create secret generic aeman-sales \
+  --from-literal=AEMAN_EXTENSION_SECRET=... \
+  --from-literal=AEMAN_SALES_GIT_TOKEN=... \
+  --from-literal=AEMAN_PIPEDRIVE_TOKEN=... \
+  --from-literal=AEMAN_SALES_SECRET_KEY="$(openssl rand -hex 32)" \
+  --from-literal=AEMAN_GOOGLE_CLIENT_ID=... \
+  --from-literal=AEMAN_GOOGLE_CLIENT_SECRET=... \
+  --from-literal=AEMAN_MAILREACH_KEY=... \
+  --from-literal=AEMAN_APOLLO_KEY=... \
+  --from-literal=AEMAN_CLAY_KEY=... \
+  --from-literal=AEMAN_PIPEDRIVE_WEBHOOK_USER=pipedrive \
+  --from-literal=AEMAN_PIPEDRIVE_WEBHOOK_PASSWORD="$(openssl rand -hex 24)" \
+  --dry-run=client -o yaml | kubectl apply -f -
+helm upgrade aeman-sales ./charts/aeman-sales --reuse-values \
+  --set publicURL=https://aeman.example.com
+```
+
+**Mailboxes (Gmail).** In the Google Cloud console of the Workspace, create an
+OAuth client of type *Web application* in a project whose consent screen is
+*Internal* (only the Workspace's own accounts may sign in, and Google does not
+review the app). Enable the Gmail API, add the scopes `gmail.send`,
+`gmail.readonly`, `openid` and `email`, and register the redirect URI
+`https://<aeman>/api/x/sales/mailboxes/callback`. Its client id and secret are
+`AEMAN_GOOGLE_CLIENT_ID` and `AEMAN_GOOGLE_CLIENT_SECRET`; `AEMAN_PUBLIC_URL`
+is aeman's address, so the extension builds the same redirect URI. Without
+`AEMAN_PUBLIC_URL` it reads the address from the forwarded request.
+
+`AEMAN_SALES_SECRET_KEY` seals each mailbox's refresh token (AES-256-GCM)
+before it is written to `mailboxes/<id>.yaml` in the data repository. Give 64
+hex digits and keep the key: a new key cannot open the stored tokens, and each
+mailbox then has to be signed in again. No token appears in clear text in the
+repository, a response or a log.
+
+**Warm-up (MailReach).** Grant MailReach access to the Workspace once in its
+own interface; with `AEMAN_MAILREACH_KEY` set, a newly connected mailbox is
+registered for warm-up, pausing a mailbox pauses its warm-up, and the score is
+read every hour. A mailbox sends only once its score reaches the floor in the
+settings (70 by default).
+
+**Enrichment.** `AEMAN_APOLLO_KEY` is an Apollo API key (a master key, since
+the people search and the bulk match need one); `AEMAN_CLAY_KEY` is a Clay API
+key, and the routines it runs are named in the settings
+(`enrichment.clay_people_routine`, `clay_company_routine`). The monthly credit
+budget is `enrichment.monthly_credits` in the settings.
+
+**Pipedrive webhooks.** Pipedrive calls the extension directly, not through
+aeman, so `POST /hooks/pipedrive` has to be reachable from the internet (an
+ingress path to the extension's service that exposes this one path only). In
+Pipedrive, under *Tools and apps → Webhooks*, create a webhook for the event
+`change.deal` (or `updated.deal` on v1) with the URL
+`https://<public host>/hooks/pipedrive` and HTTP auth with
+`AEMAN_PIPEDRIVE_WEBHOOK_USER` and `AEMAN_PIPEDRIVE_WEBHOOK_PASSWORD`. Without
+the password the route answers 404.
+
+**The sequences** run every five minutes (`AEMAN_SEQUENCE_INTERVAL`): they read
+the replies, make the drafts and send what the owner approved. Nothing goes
+out without approval, except an approved template's unedited fill on a step
+marked `auto`, and never past a mailbox's daily cap.
+
 ## A local demo without aeman
 
 `--dev-login <login>` skips the identity and grants that login read and write.
@@ -105,3 +172,11 @@ open http://127.0.0.1:8790/x/sales/
 
 The "Board" link in the header goes to `/`, which outside aeman is the
 extension's own redirect back to `/x/sales/`.
+
+`--dev-fake-connectors` stands fakes in for Apollo, Clay, Google, MailReach
+and the mailboxes, so the Mailboxes screen, enrichment and the sequences can be
+shown without an account anywhere; no email leaves the machine. It is refused
+unless `--listen` is a loopback address. In this mode
+`POST /api/x/sales/dev/reply` (`{"draft_id": …, "kind": "reply" | "negative"
+| "bounce" | "out_of_office", "text": …}`) drops an answer to a sent draft into
+its mailbox and runs the sequences, to show reply detection.
