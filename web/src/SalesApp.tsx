@@ -30,6 +30,7 @@ import type { SalesState } from "./types";
 import "./base.css";
 import "./sales.css";
 import "./v2.css";
+import "./map.css";
 import "./actions.css";
 import "./feedback.css";
 
