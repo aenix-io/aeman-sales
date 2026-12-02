@@ -9,6 +9,7 @@ package clay
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -72,46 +73,102 @@ func (r row) num(keys ...string) float64 {
 	return 0
 }
 
-// run starts a routine and waits for its rows.
+// run starts a routine on one item and waits for its rows — Clay's
+// documented routines API: POST /routines/{id}/run with items of {id,
+// inputs}, then GET /routines/run/{routine_run_id}/results until it answers
+// 200 with status complete (202 while in progress), reading every page by
+// its cursor. A result that holds a list (a people search) is flattened into
+// its rows; a failed item is an error when no item succeeded.
 func (c *Client) run(ctx context.Context, routine string, inputs []map[string]string) ([]row, error) {
 	if routine == "" {
 		return nil, errors.New("clay: no routine is set for this in the settings (enrichment.clay_people_routine, clay_company_routine)")
 	}
-	var started struct {
-		RunID string `json:"run_id"`
+	items := make([]map[string]any, 0, len(inputs))
+	for i, in := range inputs {
+		items = append(items, map[string]any{"id": fmt.Sprintf("row-%d", i+1), "inputs": in})
 	}
-	id := url.PathEscape(routine)
-	if err := c.call(ctx, http.MethodPost, "/routines/"+id+"/run", map[string]any{"inputs": inputs}, &started); err != nil {
+	var started struct {
+		RunID string `json:"routine_run_id"`
+	}
+	if err := c.call(ctx, http.MethodPost, "/routines/"+url.PathEscape(routine)+"/run", map[string]any{"items": items}, &started); err != nil {
 		return nil, err
 	}
 	if started.RunID == "" {
 		return nil, errors.New("clay: the routine did not start a run")
 	}
+	results := "/routines/run/" + url.PathEscape(started.RunID) + "/results"
 	deadline := time.Now().Add(c.Timeout)
+	var rows []row
+	var failed []string
+	cursor := ""
 	for {
-		var res struct {
-			Status  string `json:"status"`
-			Results []row  `json:"results"`
-			Error   string `json:"error"`
+		var page struct {
+			Status string `json:"status"`
+			Cursor string `json:"cursor"`
+			Data   []struct {
+				Status string         `json:"status"`
+				Result map[string]any `json:"result"`
+				Error  struct {
+					Message string `json:"message"`
+				} `json:"error"`
+			} `json:"data"`
 		}
-		if err := c.call(ctx, http.MethodGet, "/routines/"+id+"/runs/"+url.PathEscape(started.RunID), nil, &res); err != nil {
+		path := results
+		if cursor != "" {
+			path += "?cursor=" + url.QueryEscape(cursor)
+		}
+		if err := c.call(ctx, http.MethodGet, path, nil, &page); err != nil {
 			return nil, err
 		}
-		switch res.Status {
-		case "completed", "succeeded", "done":
-			return res.Results, nil
-		case "failed", "error":
-			return nil, connectors.Errf("clay", "the routine run failed: %s", connectors.Redact(res.Error, c.Key))
+		if page.Status != "complete" {
+			if time.Now().After(deadline) {
+				return nil, errors.New("clay: the routine run did not finish in time")
+			}
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(c.Poll):
+			}
+			continue
 		}
-		if time.Now().After(deadline) {
-			return nil, errors.New("clay: the routine run did not finish in time")
+		for _, d := range page.Data {
+			if d.Status != "complete" {
+				failed = append(failed, connectors.Redact(d.Error.Message, c.Key))
+				continue
+			}
+			rows = append(rows, flatten(d.Result)...)
 		}
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(c.Poll):
+		if page.Cursor == "" {
+			break
+		}
+		cursor = page.Cursor
+	}
+	if len(rows) == 0 && len(failed) > 0 {
+		return nil, connectors.Errf("clay", "the routine run failed: %s", strings.Join(failed, "; "))
+	}
+	return rows, nil
+}
+
+// flatten turns one item's result into rows: a result holding a list of
+// objects (under any key) gives one row per object, otherwise the result is
+// the row.
+func flatten(result map[string]any) []row {
+	for _, v := range result {
+		list, ok := v.([]any)
+		if !ok || len(list) == 0 {
+			continue
+		}
+		var rows []row
+		for _, x := range list {
+			if m, ok := x.(map[string]any); ok {
+				rows = append(rows, row(m))
+			}
+		}
+		if len(rows) > 0 {
+			return rows
 		}
 	}
+	return []row{row(result)}
 }
 
 func (r row) candidate() connectors.Candidate {

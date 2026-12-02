@@ -130,9 +130,11 @@ hex digits and keep the key: a new key cannot open the stored tokens, and each
 mailbox then has to be signed in again. No token appears in clear text in the
 repository, a response or a log.
 
-**Warm-up (MailReach).** Grant MailReach access to the Workspace once in its
-own interface; with `AEMAN_MAILREACH_KEY` set, a newly connected mailbox is
-registered for warm-up, pausing a mailbox pauses its warm-up, and the score is
+**Warm-up (MailReach).** Create an email workspace in MailReach once, with the
+Google service account that may act for the Workspace mailboxes, and note its
+id. With `AEMAN_MAILREACH_KEY` (a project API key) and
+`AEMAN_MAILREACH_WORKSPACE` (that id) set, a newly connected mailbox is
+imported into the workspace for warm-up, pausing a mailbox pauses its warm-up, and the score is
 read every hour. A mailbox sends only once its score reaches the floor in the
 settings (70 by default).
 

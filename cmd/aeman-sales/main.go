@@ -96,6 +96,7 @@ type serveConfig struct {
 	ApolloKey          string
 	ClayKey            string
 	MailReachKey       string
+	MailReachWorkspace string
 	GoogleClientID     string
 	GoogleClientSecret string
 	SecretKey          string
@@ -150,6 +151,7 @@ Environment (secrets are read from the environment only):
   AEMAN_GOOGLE_CLIENT_SECRET
   AEMAN_SALES_SECRET_KEY    seals the mailboxes' tokens in the data repository (64 hex digits)
   AEMAN_MAILREACH_KEY       MailReach API key: mailbox warm-up (optional)
+  AEMAN_MAILREACH_WORKSPACE MailReach email workspace id the mailboxes are imported into
   AEMAN_PUBLIC_URL          aeman's address as visitors reach it, for the mailbox sign-in's return
   AEMAN_PIPEDRIVE_WEBHOOK_USER, AEMAN_PIPEDRIVE_WEBHOOK_PASSWORD
                             the basic auth of Pipedrive's webhooks to POST /hooks/pipedrive
@@ -192,6 +194,7 @@ Flags:
 		return c, errors.New("--dev-fake-connectors stands fakes in for every outside service; it is refused unless --listen is a loopback address")
 	}
 	c.ApolloKey, c.ClayKey, c.MailReachKey = env("AEMAN_APOLLO_KEY"), env("AEMAN_CLAY_KEY"), env("AEMAN_MAILREACH_KEY")
+	c.MailReachWorkspace = env("AEMAN_MAILREACH_WORKSPACE")
 	c.GoogleClientID, c.GoogleClientSecret = env("AEMAN_GOOGLE_CLIENT_ID"), env("AEMAN_GOOGLE_CLIENT_SECRET")
 	c.SecretKey, c.PublicURL = env("AEMAN_SALES_SECRET_KEY"), strings.TrimSpace(env("AEMAN_PUBLIC_URL"))
 	c.HookUser, c.HookPassword = env("AEMAN_PIPEDRIVE_WEBHOOK_USER"), env("AEMAN_PIPEDRIVE_WEBHOOK_PASSWORD")

@@ -43,7 +43,9 @@ func registry(c serveConfig, svc *service.Service, pd service.Pipedrive, hub *fa
 		r.Mail = gmail.New(c.GoogleClientID, c.GoogleClientSecret)
 	}
 	if c.MailReachKey != "" {
-		r.Warmup = mailreach.New(c.MailReachKey)
+		mr := mailreach.New(c.MailReachKey)
+		mr.Workspace = c.MailReachWorkspace
+		r.Warmup = mr
 	}
 	return r
 }

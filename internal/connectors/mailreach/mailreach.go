@@ -7,6 +7,7 @@ package mailreach
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -24,6 +25,9 @@ type Client struct {
 	BaseURL string
 	Key     string
 	HTTP    *http.Client
+	// Workspace is the MailReach email workspace (a Google service account
+	// it holds) that Google Workspace mailboxes are imported into.
+	Workspace string
 }
 
 // New is a client for a key.
@@ -36,18 +40,16 @@ func (c *Client) Name() string { return "mailreach" }
 
 func (c *Client) call(ctx context.Context, method, path string, body, out any) error {
 	return connectors.Call(ctx, c.HTTP, connectors.Request{Service: "mailreach", Method: method, URL: strings.TrimRight(c.BaseURL, "/") + path,
-		Header: http.Header{"X-Api-Key": {c.Key}}, JSON: body, Secrets: []string{c.Key}}, out)
+		Header: http.Header{"X-Api-Key": {"Bearer " + c.Key}}, JSON: body, Secrets: []string{c.Key}}, out)
 }
 
-// account is MailReach's account record; the id comes as a number or a
-// string, the score under one of two names.
+// account is MailReach's account record.
 type account struct {
-	ID         any      `json:"id"`
-	Email      string   `json:"email"`
-	Status     string   `json:"status"`
-	Score      *float64 `json:"score"`
-	Reputation *float64 `json:"reputation_score"`
-	Suspended  bool     `json:"suspended"`
+	ID             any    `json:"id"`
+	Email          string `json:"email"`
+	Score          *int   `json:"score"`
+	Suspended      bool   `json:"suspended"`
+	WarmingEnabled bool   `json:"warming_enabled"`
 }
 
 func (a account) id() string {
@@ -60,44 +62,53 @@ func (a account) id() string {
 	return ""
 }
 
-// Register adds the mailbox to warm-up as a Google Workspace account.
+// Register imports a Google Workspace mailbox into the email workspace and
+// returns its MailReach account id.
 func (c *Client) Register(ctx context.Context, email string) (string, error) {
-	var out account
-	if err := c.call(ctx, http.MethodPost, "/v1/accounts", map[string]any{"email": email, "provider": "google_workspace"}, &out); err != nil {
+	if c.Workspace == "" {
+		return "", errors.New("mailreach: no email workspace is set (AEMAN_MAILREACH_WORKSPACE): create one in MailReach with the Google service account and name its id")
+	}
+	if err := c.call(ctx, http.MethodPost, "/v1/email_workspaces/"+url.PathEscape(c.Workspace)+"/accounts",
+		map[string]any{"accounts": []string{email}}, nil); err != nil {
 		return "", err
 	}
-	if out.id() == "" {
-		return "", connectors.Errf("mailreach", "the answer named no account")
+	var list []account
+	if err := c.call(ctx, http.MethodGet, "/v1/accounts?search="+url.QueryEscape(email), nil, &list); err != nil {
+		return "", err
 	}
-	return out.id(), nil
+	for _, a := range list {
+		if strings.EqualFold(a.Email, email) && a.id() != "" {
+			return a.id(), nil
+		}
+	}
+	return "", connectors.Errf("mailreach", "the mailbox was imported but is not listed yet; try again in a minute")
 }
 
 // Pause suspends the warm-up.
 func (c *Client) Pause(ctx context.Context, id string) error {
-	return c.call(ctx, http.MethodPost, "/v1/accounts/"+url.PathEscape(id)+"/suspend", nil, nil)
+	return c.call(ctx, http.MethodPost, "/v1/accounts/"+url.PathEscape(id)+"/suspend", map[string]any{"suspended": true}, nil)
 }
 
 // Resume starts the warm-up again.
 func (c *Client) Resume(ctx context.Context, id string) error {
-	return c.call(ctx, http.MethodPost, "/v1/accounts/"+url.PathEscape(id)+"/resume", nil, nil)
+	return c.call(ctx, http.MethodPost, "/v1/accounts/"+url.PathEscape(id)+"/suspend", map[string]any{"suspended": false}, nil)
 }
 
-// Score is the account's reputation (0–100) and state.
+// Score is the account's score (0–100) and state.
 func (c *Client) Score(ctx context.Context, id string) (float64, string, error) {
 	var out account
 	if err := c.call(ctx, http.MethodGet, "/v1/accounts/"+url.PathEscape(id), nil, &out); err != nil {
 		return 0, "", err
 	}
-	score := out.Score
-	if score == nil {
-		score = out.Reputation
-	}
-	state := out.Status
-	if out.Suspended {
+	state := "warming"
+	switch {
+	case out.Suspended:
 		state = "suspended"
+	case !out.WarmingEnabled:
+		state = "idle"
 	}
-	if score == nil {
+	if out.Score == nil {
 		return 0, state, nil
 	}
-	return *score, state, nil
+	return float64(*out.Score), state, nil
 }
