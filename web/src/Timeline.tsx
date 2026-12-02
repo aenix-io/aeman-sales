@@ -38,7 +38,7 @@ export function Timeline({
   const filter = (["all", "touches", "signals"].includes(route.query.tl) ? route.query.tl : "all") as TimelineFilter;
   const items = timeline(touches, signals, filter);
   return (
-    <section className="sales-section" aria-label="Timeline">
+    <section className="sales-section" aria-label="Timeline" data-fb="timeline">
       <div className="sales-section-head">
         <h2 className="sales-h2">Timeline</h2>
         <span className="sales-section-tools">
@@ -58,7 +58,7 @@ export function Timeline({
       {items.length === 0 ? (
         <Empty>Nothing on record yet.</Empty>
       ) : (
-        <ol className="sales-timeline">
+        <ol className="sales-timeline" data-fb="timeline.items">
           {items.map((it) => {
             if (it.type === "touch") {
               const t = it.item;

@@ -62,7 +62,7 @@ export function LogButton({
     return null;
   }
   return (
-    <AsyncButton className={className} onClick={() => log({ kind, person_id: personId, company_id: companyId })}>
+    <AsyncButton className={className} fb={`log.${kind}`} onClick={() => log({ kind, person_id: personId, company_id: companyId })}>
       {children}
     </AsyncButton>
   );
@@ -81,6 +81,7 @@ export function QuickLog({ personId, companyId, name }: { personId?: string; com
         ref={trigger}
         type="button"
         className="btn sales-btn-sm sales-ql-btn"
+        data-fb="quicklog"
         aria-haspopup="dialog"
         aria-expanded={open}
         title={name ? `Log a touch with ${name}` : "Log a touch"}
@@ -198,6 +199,7 @@ function QuickLogPopover({
     <div
       ref={ref}
       className="sales-ql"
+      data-fb="quicklog.menu"
       role="dialog"
       aria-label={name ? `Log a touch with ${name}` : "Log a touch"}
       style={{ top: pos.top, left: pos.left }}

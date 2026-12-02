@@ -73,7 +73,7 @@ export function ImportScreen() {
 
   if (!canWrite) {
     return (
-      <div className="sales-page">
+      <div className="sales-page" data-fb="import">
         <Empty>This account can read the sales list but not change it.</Empty>
       </div>
     );
@@ -169,14 +169,14 @@ export function ImportScreen() {
       </div>
 
       {preview && (
-        <section className="sales-section" aria-label="Preview">
+        <section className="sales-section" aria-label="Preview" data-fb="import.preview">
           <h2 className="sales-h2">Preview</h2>
           <Counts result={preview} />
           <ResultTable result={preview} />
         </section>
       )}
       {done && (
-        <section className="sales-section" aria-label="Imported">
+        <section className="sales-section" aria-label="Imported" data-fb="import.result">
           <h2 className="sales-h2">Imported</h2>
           <Counts result={done} />
           <p>

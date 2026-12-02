@@ -29,8 +29,8 @@ export function SignalsScreen() {
   const events = useMemo(() => [...state.events].sort((a, b) => b.date.localeCompare(a.date)), [state.events]);
 
   return (
-    <div className="sales-page">
-      <div className="sales-filters">
+    <div className="sales-page" data-fb="signals">
+      <div className="sales-filters" data-fb="signals.filters">
         <Segmented<PeriodValue>
           label="Period"
           value={period}
@@ -77,7 +77,7 @@ export function SignalsScreen() {
       {rows.length === 0 ? (
         <Empty>{state.signals.length === 0 ? "No signals recorded yet." : "No signals match these filters."}</Empty>
       ) : (
-        <ol className="sales-feed">
+        <ol className="sales-feed" data-fb="signals.feed">
           {rows.map((s) => {
             const co = s.company_id ? companies.get(s.company_id) : undefined;
             const p = s.person_id ? people.get(s.person_id) : undefined;
@@ -110,7 +110,7 @@ export function SignalsScreen() {
         </ol>
       )}
 
-      <section className="sales-section" aria-label="Our events">
+      <section className="sales-section" aria-label="Our events" data-fb="signals.events">
         <div className="sales-section-head">
           <h2 className="sales-h2">Our events</h2>
           {canWrite && (
