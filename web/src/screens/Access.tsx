@@ -214,7 +214,7 @@ export function AccessScreen() {
   }
   if (!state.can_admin) return <p>Admin access required.</p>;
   return (
-    <section className="access-screen">
+    <section className="sales-page access-screen" data-fb="access">
       <div className="sales-page-head">
         <h1>Access</h1>
         <p className="sales-muted">

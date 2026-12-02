@@ -42,8 +42,11 @@ export const TABS: readonly { tab: Tab; label: string }[] = [
   { tab: "feedback", label: "Feedback" },
   { tab: "import", label: "Import" },
   { tab: "settings", label: "Settings" },
- { tab: "access", label: "Access" },
+  { tab: "access", label: "Access" },
 ];
+
+/** The tabs under the header's Admin menu: setup, not daily work. */
+export const ADMIN_TABS: ReadonlySet<Tab> = new Set<Tab>(["mailboxes", "import", "settings", "access"]);
 
 /** today: the old landing, now a section of Actions; its address still works. */
 const LISTS = new Set<string>(["today", "map", "progress", "companies", "people", "signals", "alumni", "pipeline", "feedback", "import", "settings", "sequences", "mailboxes", "access"]);

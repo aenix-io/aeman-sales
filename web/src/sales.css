@@ -2301,3 +2301,34 @@ span.sales-fill-2 {
 .access-role label { display: inline-flex; gap: 4px; align-items: center; }
 .access-confirm { padding: 16px; background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: var(--radius); }
 .access-confirm p { margin-bottom: 12px; }
+
+.sales-admin-menu {
+  position: relative;
+}
+
+.sales-admin-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.sales-admin-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sales-admin-menu > summary::after {
+  content: " ▾";
+}
+
+.sales-admin-list {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  min-width: 150px;
+  margin-top: 4px;
+  padding: 4px;
+  background: var(--bg, #fff);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
+}

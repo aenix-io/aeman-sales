@@ -165,7 +165,7 @@ func (p Policy) Validate(bootstrap []string) error {
 		}
 	}
 	if len(p.Admins) == 0 && len(bootstrap) == 0 {
-		return problem("", "policy would lock out every admin")
+		return problem("", "Keep at least one administrator: give a user the admin role before saving")
 	}
 	for name, r := range p.Roles {
 		for _, v := range r.Verbs {

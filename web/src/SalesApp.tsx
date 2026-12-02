@@ -10,7 +10,7 @@ import { Logo } from "./Logo";
 import { applyAppearance, readAppearance } from "./theme";
 import { isNoAccess, salesApi, SalesError } from "./api";
 import { indexState, SalesProvider, type RunResult, type SalesCtx, type ToastInput } from "./context";
-import { companyHref, panelValue, parseRoute, SALES_BASE, personHref, routeHref, TABS, tabOf, withQuery, type Route } from "./routes";
+import { ADMIN_TABS, companyHref, panelValue, parseRoute, SALES_BASE, personHref, routeHref, TABS, tabOf, withQuery, type Route, type Tab } from "./routes";
 import { CompaniesScreen } from "./screens/Companies";
 import { CompanyDossier } from "./screens/CompanyDossier";
 import { ImportScreen } from "./screens/Import";
@@ -205,6 +205,7 @@ function Search({ state, navigate }: { state: SalesState; navigate: (href: strin
 }
 
 function Toasts({ toasts, dismiss }: { toasts: Toast[]; dismiss: (id: number) => void }) {
+
   return (
     <div className="sales-toasts" aria-live="polite">
       {toasts.map((t) => (
@@ -358,6 +359,28 @@ export function SalesApp() {
   }, [state, route, navigate, setQuery, run, toast, feedbackMode]);
 
   const active = tabOf(route.view);
+  const tabLink = (t: { tab: Tab; label: string }) => {
+    const href = routeHref({ view: t.tab, query: {} });
+    return (
+      <a
+        key={t.tab}
+        href={href}
+        className={t.tab === active ? "sales-tab sales-tab-on" : "sales-tab"}
+        data-fb={`tab.${t.tab}`}
+        aria-current={t.tab === active ? "page" : undefined}
+        onClick={(e) => {
+          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+            return;
+          }
+          e.preventDefault();
+          (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
+          navigate(href);
+        }}
+      >
+        {t.label}
+      </a>
+    );
+  };
   const header = (
     <header className="app-header sales-header" data-fb="header">
       <div className="brand">
@@ -367,27 +390,20 @@ export function SalesApp() {
       </div>
       {load.kind === "ok" && (
         <nav className="sales-tabs" aria-label="aemarket" data-fb="tabs">
-          {TABS.filter((t) => !["access", "settings", "mailboxes"].includes(t.tab) || state?.can_admin).map((t) => {
-            const href = routeHref({ view: t.tab, query: {} });
+          {TABS.filter((t) => !ADMIN_TABS.has(t.tab)).map((t) => tabLink(t))}
+          {(() => {
+            const admin = TABS.filter((t) => ADMIN_TABS.has(t.tab) && (t.tab === "import" ? state?.can_write : state?.can_admin));
+            if (admin.length === 0) {
+              return null;
+            }
+            const on = admin.some((t) => t.tab === active);
             return (
-              <a
-                key={t.tab}
-                href={href}
-                className={t.tab === active ? "sales-tab sales-tab-on" : "sales-tab"}
-                data-fb={`tab.${t.tab}`}
-                aria-current={t.tab === active ? "page" : undefined}
-                onClick={(e) => {
-                  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
-                    return;
-                  }
-                  e.preventDefault();
-                  navigate(href);
-                }}
-              >
-                {t.label}
-              </a>
+              <details className="sales-admin-menu" data-fb="tabs.admin">
+                <summary className={on ? "sales-tab sales-tab-on" : "sales-tab"}>Admin</summary>
+                <div className="sales-admin-list">{admin.map((t) => tabLink(t))}</div>
+              </details>
             );
-          })}
+          })()}
         </nav>
       )}
       <div className="account sales-account">
