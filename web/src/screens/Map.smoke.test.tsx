@@ -22,9 +22,12 @@ describe("the Map screen", () => {
     const html = draw();
     expect(html).toContain("Our relationship →");
     expect(html).toContain("Their public interest →");
-    for (const q of ["Not yet", "Hot, we are not there yet", "Hot and engaged", "Engaged, quiet market"]) {
+    for (const q of ["Hot, we are not there yet", "Hot and engaged", "Engaged, quiet market"]) {
       expect(html).toContain(q);
     }
+    // A guide gives way to a node that sits on it (Gamma Hosting is cold and quiet).
+    expect(html).not.toContain(">Not yet<");
+    expect(draw({ attn: "push" })).toContain(">Not yet<");
     expect(html).toContain(">75</text>");
   });
 

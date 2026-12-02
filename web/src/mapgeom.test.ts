@@ -95,8 +95,8 @@ describe("collide", () => {
       { id: "b", x: 0, y: 0, r: 10 },
     ]);
     for (const c of out) {
-      expect(c.x).toBeGreaterThanOrEqual(0);
-      expect(c.y).toBeGreaterThanOrEqual(0);
+      expect(c.x).toBeGreaterThanOrEqual(c.r);
+      expect(c.y).toBeGreaterThanOrEqual(c.r);
     }
   });
 

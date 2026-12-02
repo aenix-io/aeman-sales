@@ -131,6 +131,9 @@ function Row({ group, item, onDone, onPush }: { group: ActionGroup; item: Action
   );
 }
 
+/** The rows a group shows before "Show all": a short list is read, a long one skimmed. */
+export const GROUP_ROWS = 6;
+
 function Group({
   group,
   done,
@@ -150,6 +153,8 @@ function Group({
 }) {
   const doneKeys = new Set(done.map((d) => d.key));
   const rows = group.items.filter((i) => !doneKeys.has(rowKey(group.kind, i)));
+  const [all, setAll] = useState(false);
+  const shown = all ? rows : rows.slice(0, GROUP_ROWS);
   const empty = rows.length === 0 && done.length === 0;
   const id = `sales-act-${group.kind}`;
   return (
@@ -165,9 +170,16 @@ function Group({
       </h2>
       {open && !empty && (
         <ul id={id} className="sales-act-rows">
-          {rows.map((item) => (
+          {shown.map((item) => (
             <Row key={rowKey(group.kind, item)} group={group} item={item} onDone={onDone} onPush={onPush} />
           ))}
+          {rows.length > shown.length && (
+            <li className="sales-act-more">
+              <button type="button" className="btn sales-btn-sm" onClick={() => setAll(true)} data-fb={`actions.more.${group.kind}`}>
+                Show all {rows.length}
+              </button>
+            </li>
+          )}
           {done.map((d) => (
             <li key={d.key} className="sales-act-done">
               <span>
@@ -215,6 +227,7 @@ export function ActionsScreen() {
   const total = groups.reduce((n, g) => n + g.items.length, 0);
   const batch = state.today.batch.map((id) => companies.get(id)).filter((c): c is Company => !!c);
   const batchShown = cat === ALL ? batch : batch.filter((c) => c.segment === cat);
+  const batchOpen = route.query.batch === "open";
 
   return (
     <div className="sales-page sales-actions-page">
@@ -252,17 +265,27 @@ export function ActionsScreen() {
         />
       ))}
       <section className="sales-section sales-act-batch" aria-label="Today's batch" data-fb="actions.batch">
-        <h2 className="sales-h2">
-          Today's batch <span className="sales-muted">· {batchShown.length} companies</span>
-          {state.today.due_total > batch.length && <span className="sales-muted"> · {state.today.due_total} due in all</span>}
+        <h2 className="sales-act-head">
+          <button type="button" aria-expanded={batchOpen} onClick={() => setQuery({ batch: batchOpen ? "" : "open" })}>
+            <span className="sales-act-caret" aria-hidden="true">
+              {batchOpen ? "▾" : "▸"}
+            </span>
+            Today's batch <span className="sales-count">{batchShown.length}</span>
+            <span className="sales-muted sales-act-none">
+              {" "}
+              · every company due for its weekly pass, with its people
+              {state.today.due_total > batch.length && ` · ${state.today.due_total} due in all`}
+            </span>
+          </button>
         </h2>
-        {batchShown.length === 0 ? (
-          <Empty>No companies of this category are due today.</Empty>
-        ) : (
-          batchShown.map((c) => (
-            <BatchCompany key={c.id} company={c} people={state.people.filter((p) => p.company_id === c.id && !p.alumni)} />
-          ))
-        )}
+        {batchOpen &&
+          (batchShown.length === 0 ? (
+            <Empty>No companies of this category are due today.</Empty>
+          ) : (
+            batchShown.map((c) => (
+              <BatchCompany key={c.id} company={c} people={state.people.filter((p) => p.company_id === c.id && !p.alumni)} />
+            ))
+          ))}
       </section>
       {pushing && <PushForm company={pushing} onClose={() => setPushing(null)} />}
     </div>

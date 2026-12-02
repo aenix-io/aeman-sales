@@ -24,6 +24,10 @@
   fill: var(--bg);
 }
 
+.sales-map-outside {
+  fill: var(--bg-soft);
+}
+
 .sales-map-hot {
   fill: var(--at-coverage);
   fill-opacity: 0.05;
@@ -168,9 +172,11 @@
 
 .sales-map-zoom {
   position: absolute;
-  left: 64px;
-  top: 30px;
+  right: 16px;
+  top: 140px;
+  width: 168px;
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   align-items: center;
 }
@@ -184,16 +190,14 @@
 }
 
 .sales-map-zoom-k {
-  margin-left: 6px;
+  flex-basis: 100%;
   font-size: 12px;
-  background: var(--bg);
-  padding: 1px 4px;
 }
 
 .sales-map-inset {
   position: absolute;
-  right: 30px;
-  bottom: 56px;
+  right: 16px;
+  top: 20px;
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--bg-raised);
@@ -227,4 +231,10 @@
 
 .sales-map-page .sales-map-legend {
   margin-top: 12px;
+}
+
+.sales-map-selected .sales-map-focusring {
+  opacity: 1;
+  stroke: var(--at-coverage);
+  stroke-width: 2.5;
 }

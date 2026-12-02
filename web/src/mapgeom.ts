@@ -6,7 +6,7 @@
 // every number placed here comes from the server.
 
 /** The plane in world units: the size it is drawn at a zoom of 1. */
-export const WORLD = { w: 1000, h: 640 } as const;
+export const WORLD = { w: 1000, h: 560 } as const;
 
 /** Past PEOPLE_ZOOM a company's people appear around it; past NAMES_ZOOM their names. */
 export const PEOPLE_ZOOM = 1.6;
@@ -94,9 +94,11 @@ export function collide(input: readonly Circle[], gap = 2, rounds = 60): Circle[
         moved = true;
       }
     }
+    // Inside the plane, the whole mark: a node at a score of 0 or 100
+    // is drawn just inside the edge rather than cut by it.
     for (const n of nodes) {
-      n.x = clamp(n.x, 0, WORLD.w);
-      n.y = clamp(n.y, 0, WORLD.h);
+      n.x = clamp(n.x, Math.min(n.r, WORLD.w / 2), WORLD.w - Math.min(n.r, WORLD.w / 2));
+      n.y = clamp(n.y, Math.min(n.r, WORLD.h / 2), WORLD.h - Math.min(n.r, WORLD.h / 2));
     }
     if (!moved) {
       break;

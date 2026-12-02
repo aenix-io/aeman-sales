@@ -121,10 +121,12 @@
 
 .sales-scores-plot {
   position: relative;
+  max-width: 560px;
 }
 
 .sales-scores-plot svg {
   display: block;
+  max-width: 560px;
   overflow: visible;
   outline-offset: 2px;
 }

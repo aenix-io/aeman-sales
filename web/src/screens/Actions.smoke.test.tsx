@@ -50,10 +50,19 @@ describe("the Actions screen", () => {
     expect(community).not.toContain("Bob Ito");
   });
 
-  it("keeps today's batch as a section", () => {
+  it("keeps today's batch as a section, folded until opened", () => {
     const html = draw({ cat: "all" });
     expect(html).toContain("Today&#x27;s batch");
-    expect(html).toContain('aria-label="Gamma Hosting"');
+    expect(html).not.toContain('aria-label="Gamma Hosting"');
+    expect(draw({ cat: "all", batch: "open" })).toContain('aria-label="Gamma Hosting"');
+  });
+
+  it("shows six rows of a long group and the rest on request", () => {
+    const s = salesState();
+    const write = s.actions.find((g) => g.kind === "write")!;
+    const many = { ...write, items: Array.from({ length: 9 }, (_, i) => ({ ...write.items[0], person_id: i === 0 ? "p3" : `x${i}` })) };
+    const html = draw({ cat: "all" }, { ...s, actions: s.actions.map((g) => (g.kind === "write" ? many : g)) });
+    expect(html).toContain("Show all 9");
   });
 
   it("gives a reader no buttons that write", () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { salesState } from "./fixture";
+import { WORLD } from "./mapgeom";
 import { buildMapNodes } from "./mapnodes";
 
 describe("buildMapNodes", () => {
@@ -23,7 +24,7 @@ describe("buildMapNodes", () => {
     const s = salesState();
     const acme = buildMapNodes(s, "dream100", {}).nodes.find((n) => n.id === "c1")!;
     expect(acme.ax).toBeCloseTo(450);
-    expect(acme.ay).toBeCloseTo(640 * 0.38);
+    expect(acme.ay).toBeCloseTo(WORLD.h * 0.38);
     expect(buildMapNodes(s, "dream100", { attn: "push" }).nodes.map((n) => n.id)).toEqual(["c4"]);
     expect(buildMapNodes(s, "dream100", { stage: "research" }).nodes.map((n) => n.id)).toEqual(["c3"]);
     expect(buildMapNodes(s, "dream100", { owner: "nobody" }).nodes).toHaveLength(0);

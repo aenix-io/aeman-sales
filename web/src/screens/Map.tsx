@@ -43,15 +43,26 @@ import { byAttention } from "../tables";
 import type { Attention, Person } from "../types";
 import { Toggle } from "./Companies";
 
-const VIEW_H = 600;
 const DEFAULT_W = 1000;
-const PAD = { l: 56, r: 24, t: 24, b: 48 };
+/** The right column holds the zoom buttons and the overview, off the plane. */
+const PAD = { l: 56, r: 200, t: 20, b: 48 };
+
+/** viewHFor: the plane's height for a width — the plane's own proportions, within bounds. */
+export function viewHFor(w: number): number {
+  const plotW = w - PAD.l - PAD.r - 16;
+  return Math.round(Math.max(420, Math.min(680, (plotW * WORLD.h) / WORLD.w + PAD.t + PAD.b + 16)));
+}
+
+/** tickStep: finer ticks as the view zooms in past the fit. */
+export function tickStep(rel: number): number {
+  return rel >= 6 ? 5 : rel >= 2.5 ? 10 : 25;
+}
 const MAX_RING = 24;
 
 const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 function fitFor(w: number): Transform {
-  const t = fitTransform({ x0: 0, y0: 0, x1: WORLD.w, y1: WORLD.h }, w - PAD.l - PAD.r, VIEW_H - PAD.t - PAD.b, 8);
+  const t = fitTransform({ x0: 0, y0: 0, x1: WORLD.w, y1: WORLD.h }, w - PAD.l - PAD.r, viewHFor(w) - PAD.t - PAD.b, 8);
   return { k: t.k, tx: t.tx + PAD.l, ty: t.ty + PAD.t };
 }
 
@@ -181,7 +192,13 @@ export function MapScreen() {
           {nodes.length} {personCentred ? (nodes.length === 1 ? "node" : "nodes") : nodes.length === 1 ? "company" : "companies"} · {wanting} need attention
         </span>
       </div>
-      <MapPlane nodes={nodes} personCentred={personCentred} onOpen={(n) => openPanel(n.kind, n.id)} onOpenPerson={(id) => openPanel("person", id)} />
+      <MapPlane
+        nodes={nodes}
+        personCentred={personCentred}
+        selected={q.panel}
+        onOpen={(n) => openPanel(n.kind, n.id)}
+        onOpenPerson={(id) => openPanel("person", id)}
+      />
       <Legend personCentred={personCentred} />
     </div>
   );
@@ -192,7 +209,9 @@ function MapPlane({
   personCentred,
   onOpen,
   onOpenPerson,
+  selected,
 }: {
+  selected?: string;
   nodes: MapNode[];
   personCentred: boolean;
   onOpen: (n: MapNode) => void;
@@ -202,6 +221,7 @@ function MapPlane({
   const svg = useRef<SVGSVGElement>(null);
   const [width, setWidth] = useState(DEFAULT_W);
   const [t, setT] = useState<Transform>(() => fitFor(DEFAULT_W));
+  const VIEW_H = viewHFor(width);
   const [hover, setHover] = useState<string | null>(null);
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const drag = useRef<{ x: number; y: number; tx: number; ty: number; moved: boolean } | null>(null);
@@ -249,7 +269,7 @@ function MapPlane({
     };
     anim.current = requestAnimationFrame(step);
   };
-  const zoomBy = (factor: number) => animateTo(zoomAt(tRef.current, factor, width / 2, VIEW_H / 2));
+  const zoomBy = (factor: number) => animateTo(zoomAt(tRef.current, factor, (PAD.l + width - PAD.r) / 2, (PAD.t + VIEW_H - PAD.b) / 2));
   const fit = () => animateTo(fitFor(width));
 
   // Wheel, pinch and trackpad zoom around the pointer (a non-passive listener,
@@ -262,7 +282,7 @@ function MapPlane({
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const r = el.getBoundingClientRect();
-      const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0022));
+      const factor = Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * (e.ctrlKey ? 0.01 : 0.0018));
       setT((cur) => zoomAt(cur, factor, e.clientX - r.left, e.clientY - r.top));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
@@ -346,7 +366,7 @@ function MapPlane({
     const p = visiblePoints.find((v) => v.id === key);
     if (p && (p.x < PAD.l || p.x > width - PAD.r || p.y < PAD.t || p.y > VIEW_H - PAD.b)) {
       const w = toWorld(tRef.current, p.x, p.y);
-      animateTo(centreOn(tRef.current, w.x, w.y, width, VIEW_H));
+      animateTo(centreOn(tRef.current, w.x, w.y, PAD.l + width - PAD.r, PAD.t + VIEW_H - PAD.b));
     }
   };
 
@@ -369,7 +389,6 @@ function MapPlane({
       return;
     }
     drag.current = { x: e.clientX, y: e.clientY, tx: t.tx, ty: t.ty, moved: false };
-    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
   };
   const onMove = (e: RPointerEvent<SVGSVGElement>) => {
     const d = drag.current;
@@ -378,8 +397,13 @@ function MapPlane({
     }
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
-    if (Math.abs(dx) + Math.abs(dy) > 3) {
+    if (!d.moved && Math.abs(dx) + Math.abs(dy) > 3) {
+      // Capture only once it is a drag, so a click keeps its own target.
       d.moved = true;
+      (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    }
+    if (!d.moved) {
+      return;
     }
     setT((cur) => ({ k: cur.k, tx: d.tx + dx, ty: d.ty + dy }));
   };
@@ -401,6 +425,9 @@ function MapPlane({
     h: Math.max(0, clipY(Math.max(y0, y1)) - clipY(Math.min(y0, y1))),
   });
   const hot = quad(xAt(0), mid.x, yAt(100), mid.y);
+  const plane = quad(xAt(0), xAt(100), yAt(100), yAt(0));
+  const step = tickStep(t.k / fitFor(width).k);
+  const tickVals = Array.from({ length: 100 / step + 1 }, (_, i) => i * step);
   const quadrants = [
     { key: "notyet", text: "Not yet", x: xAt(0) + 8, y: yAt(0) - 8, anchor: "start" as const },
     { key: "priority", text: "Hot, we are not there yet", x: xAt(0) + 8, y: yAt(100) + 16, anchor: "start" as const },
@@ -417,7 +444,7 @@ function MapPlane({
   const vw1 = toWorld(t, plot.x1, plot.y1);
 
   return (
-    <div className="sales-map-wrap" ref={wrap} data-fb="map.plane">
+    <div className="sales-map-wrap" ref={wrap}>
       <svg
         ref={svg}
         className={`sales-map-svg${drag.current?.moved ? " sales-map-dragging" : ""}`}
@@ -425,6 +452,7 @@ function MapPlane({
         height={VIEW_H}
         viewBox={`0 0 ${width} ${VIEW_H}`}
         role="group"
+        data-fb="map.plane"
         aria-label={`Map: ${nodes.length} ${personCentred ? "nodes" : "companies"}, our relationship across, their public interest up. Arrow keys move between nodes, Enter opens one, plus and minus zoom, 0 fits.`}
         onPointerDown={onDown}
         onPointerMove={onMove}
@@ -436,30 +464,35 @@ function MapPlane({
             <rect x={plot.x0} y={plot.y0} width={plot.x1 - plot.x0} height={plot.y1 - plot.y0} />
           </clipPath>
         </defs>
-        <rect className="sales-map-bg" x={plot.x0} y={plot.y0} width={plot.x1 - plot.x0} height={plot.y1 - plot.y0} />
+        <rect className="sales-map-outside" x={plot.x0} y={plot.y0} width={plot.x1 - plot.x0} height={plot.y1 - plot.y0} />
+        <rect className="sales-map-bg" x={plane.x} y={plane.y} width={plane.w} height={plane.h} />
         <g clipPath="url(#sales-map-clip)" data-fb="map.quadrants">
           <rect className="sales-map-hot" x={hot.x} y={hot.y} width={hot.w} height={hot.h} />
-          {[0, 25, 50, 75, 100].map((v) => (
+          {tickVals.map((v) => (
             <g key={v}>
-              <line className={v === 50 ? "sales-map-mid" : "sales-map-gridline"} x1={xAt(v)} x2={xAt(v)} y1={plot.y0} y2={plot.y1} />
-              <line className={v === 50 ? "sales-map-mid" : "sales-map-gridline"} x1={plot.x0} x2={plot.x1} y1={yAt(v)} y2={yAt(v)} />
+              <line className={v === 50 ? "sales-map-mid" : "sales-map-gridline"} x1={xAt(v)} x2={xAt(v)} y1={clipY(yAt(100))} y2={clipY(yAt(0))} />
+              <line className={v === 50 ? "sales-map-mid" : "sales-map-gridline"} x1={clipX(xAt(0))} x2={clipX(xAt(100))} y1={yAt(v)} y2={yAt(v)} />
             </g>
           ))}
-          {quadrants.map((qd) => (
+          {quadrants.filter((qd) => {
+            const w = qd.text.length * 6.6;
+            const x0 = qd.anchor === "start" ? qd.x : qd.x - w;
+            return !screen.some((s) => s.x + s.n.r > x0 && s.x - s.n.r < x0 + w && s.y + s.n.r > qd.y - 12 && s.y - s.n.r < qd.y + 3);
+          }).map((qd) => (
             <text key={qd.key} className={`sales-map-quad sales-map-quad-${qd.key}`} x={qd.x} y={qd.y} textAnchor={qd.anchor}>
               {qd.text}
             </text>
           ))}
         </g>
         <g className="sales-map-axis" aria-hidden="true" data-fb="map.axes">
-          {[0, 25, 50, 75, 100].map((v) =>
+          {tickVals.map((v) =>
             xAt(v) >= plot.x0 - 1 && xAt(v) <= plot.x1 + 1 ? (
               <text key={`x${v}`} x={xAt(v)} y={plot.y1 + 16} textAnchor="middle">
                 {v}
               </text>
             ) : null,
           )}
-          {[0, 25, 50, 75, 100].map((v) =>
+          {tickVals.map((v) =>
             yAt(v) >= plot.y0 - 1 && yAt(v) <= plot.y1 + 1 ? (
               <text key={`y${v}`} x={plot.x0 - 8} y={yAt(v)} dy="0.32em" textAnchor="end">
                 {v}
@@ -507,7 +540,7 @@ function MapPlane({
                     nodeEls.current.delete(n.key);
                   }
                 }}
-                className={`sales-mapn sales-mapn-${n.kind} ${n.kind === "company" ? "sales-mapco-" : "sales-mapst-"}${n.stage}${focusKey === n.key ? " sales-mapn-focus" : ""}`}
+                className={`sales-mapn sales-mapn-${n.kind} ${n.kind === "company" ? "sales-mapco-" : "sales-mapst-"}${n.stage}${focusKey === n.key ? " sales-mapn-focus" : ""}${selected === n.key ? " sales-map-selected" : ""}`}
                 role="button"
                 tabIndex={0}
                 aria-label={label}
@@ -553,7 +586,7 @@ function MapPlane({
                     nodeEls.current.delete(d.key);
                   }
                 }}
-                className={`sales-mapdot sales-mapst-${d.person.stage}`}
+                className={`sales-mapdot sales-mapst-${d.person.stage}${selected === d.key ? " sales-map-selected" : ""}`}
                 role="button"
                 tabIndex={0}
                 aria-label={`${d.person.name}${d.person.title ? `, ${d.person.title}` : ""}: ${stageLabel(d.person.stage)}; our relationship ${Math.round(d.person.warmth)}, their interest ${Math.round(d.person.interest)}; ${attnWords(d.person.attention, "person")}`}
@@ -580,7 +613,7 @@ function MapPlane({
         </g>
       </svg>
 
-      {hovered && <HoverCard hovered={hovered} width={width} />}
+      {hovered && <HoverCard hovered={hovered} width={width - PAD.r} viewH={VIEW_H} />}
 
       <div className="sales-map-zoom" data-fb="map.zoom">
         <button type="button" className="btn" aria-label="Zoom in (+)" title="Zoom in (+)" onClick={() => zoomBy(1.5)}>
@@ -626,7 +659,7 @@ function MapPlane({
   );
 }
 
-function HoverCard({ hovered, width }: { hovered: { n: MapNode; x: number; y: number } | Dot; width: number }) {
+function HoverCard({ hovered, width, viewH }: { hovered: { n: MapNode; x: number; y: number } | Dot; width: number; viewH: number }) {
   const isDot = "person" in hovered;
   const x = hovered.x;
   const y = hovered.y;
@@ -646,7 +679,7 @@ function HoverCard({ hovered, width }: { hovered: { n: MapNode; x: number; y: nu
     <div
       className="sales-tooltip sales-map-card2"
       role="status"
-      style={{ left, top: below ? y + r + 10 : undefined, bottom: below ? undefined : VIEW_H - y + r + 10 }}
+      style={{ left, top: below ? y + r + 10 : undefined, bottom: below ? undefined : viewH - y + r + 10 }}
     >
       <div className="sales-strong">{name}</div>
       {subtitle && <div className="sales-muted">{subtitle}</div>}
