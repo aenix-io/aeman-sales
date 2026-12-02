@@ -1,0 +1,109 @@
+export type Verb = "view" | "edit" | "admin";
+export interface AccessUser {
+  github?: string;
+  emails?: string[];
+}
+export interface Binding {
+  role: string;
+  users?: string[];
+  groups?: string[];
+}
+export interface Policy {
+  users: Record<string, AccessUser>;
+  admins: string[];
+  bindings: Binding[];
+  roles: Record<string, { verbs: Verb[] }>;
+}
+export interface Principal {
+  principal: string;
+  user: string;
+  view: boolean;
+  edit: boolean;
+  admin: boolean;
+  bootstrap: boolean;
+}
+export interface Review {
+  principals: Principal[];
+  bootstrap_admins: string[];
+}
+export interface PolicyProblem {
+  path: string;
+  detail: string;
+}
+export const emptyPolicy = (): Policy => ({
+  users: {},
+  admins: [],
+  bindings: [],
+  roles: {},
+});
+export function normalizePolicy(p: Policy): Policy {
+  return {
+    users: p.users ?? {},
+    admins: p.admins ?? [],
+    roles: p.roles ?? {},
+    bindings: (p.bindings ?? []).flatMap((b) => [
+      ...(b.users ?? []).map((user) => ({ role: b.role, users: [user] })),
+      ...(b.groups ?? []).map((group) => ({ role: b.role, groups: [group] })),
+    ]),
+  };
+}
+export function userRoles(p: Policy, id: string): string[] {
+  return [
+    ...(p.admins.includes(id) ? ["admin"] : []),
+    ...new Set(
+      p.bindings.filter((b) => b.users?.includes(id)).map((b) => b.role),
+    ),
+  ];
+}
+export function setUserRole(
+  p: Policy,
+  id: string,
+  role: string,
+  custom = false,
+): Policy {
+  const fullAdmin = role === "admin" && !custom;
+  return {
+    ...p,
+    admins: [...p.admins.filter((x) => x !== id), ...(fullAdmin ? [id] : [])],
+    bindings: [
+      ...p.bindings
+        .map((b) => ({ ...b, users: b.users?.filter((x) => x !== id) }))
+        .filter((b) => b.users?.length || b.groups?.length),
+      ...(role && !fullAdmin ? [{ role, users: [id] }] : []),
+    ],
+  };
+}
+export function removeUser(p: Policy, id: string): Policy {
+  const next = setUserRole(p, id, "");
+  const users = { ...next.users };
+  delete users[id];
+  return { ...next, users };
+}
+export function addIdentity(user: AccessUser, identity: string): AccessUser {
+  const value = identity
+    .trim()
+    .replace(/^github:/i, "")
+    .toLowerCase();
+  if (!value) throw new Error("Enter a GitHub login or email.");
+  if (value.includes("@"))
+    return { ...user, emails: [...new Set([...(user.emails ?? []), value])] };
+  if (user.github) throw new Error("Remove the current GitHub login first.");
+  return { ...user, github: value };
+}
+export function rowProblems(
+  problems: PolicyProblem[],
+  p: Policy,
+  path: string,
+): string[] {
+  return problems
+    .filter(
+      (problem) =>
+        problem.path === path ||
+        (path.startsWith("users/") &&
+          problem.path.startsWith("bindings/") &&
+          p.bindings[Number(problem.path.split("/")[1])]?.users?.includes(
+            path.slice(6),
+          )),
+    )
+    .map((x) => x.detail);
+}

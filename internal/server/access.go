@@ -72,8 +72,19 @@ func (s *Server) accessPolicy(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := p.Validate(s.cfg.Admins); err != nil {
-			api.WriteProblem(w, 422, "invalidPolicy", err.Error())
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(422)
+			_ = json.NewEncoder(w).Encode(map[string]any{"type": "about:blank", "title": http.StatusText(http.StatusUnprocessableEntity), "status": 422, "code": "invalidPolicy", "detail": err.Error(), "problems": []error{err}})
 			return
+		}
+		if s.cfg.DevLogin == "" {
+			cookie, _ := r.Cookie(sessionCookie)
+			session, valid := s.refreshSession(r.Context(), cookie.Value)
+			grant := p.Resolve(session.Principal, session.Emails, session.Groups, s.cfg.Admins)
+			if valid && (!grant.Admin || !grant.Edit || !grant.View) && r.Header.Get("X-Confirm-Access-Loss") != "true" {
+				api.WriteProblem(w, 409, "confirmAccessLoss", "This change removes your admin access. Save anyway?")
+				return
+			}
 		}
 		if err := s.svc.SetAccessPolicy(v.Login, p); err != nil {
 			api.WriteProblem(w, 500, "policyFailed", "could not save access policy")
@@ -104,7 +115,56 @@ func (s *Server) accessReview(w http.ResponseWriter, r *http.Request) {
 		}
 		review[id] = p.Resolve(principal, u.Emails, nil, s.cfg.Admins)
 	}
-	writeJSON(w, 200, map[string]any{"users": review, "bindings": p.Bindings, "bootstrap_admins": s.cfg.Admins})
+	bindings := p.Bindings
+	if bindings == nil {
+		bindings = []access.Binding{}
+	}
+	bootstrap := s.cfg.Admins
+	if bootstrap == nil {
+		bootstrap = []string{}
+	}
+	type principalRow struct {
+		Principal string `json:"principal"`
+		access.Grant
+		Bootstrap bool `json:"bootstrap"`
+	}
+	rows := []principalRow{}
+	seen := map[string]bool{}
+	for _, u := range p.Users {
+		principals := []string{}
+		if u.GitHub != "" {
+			principals = append(principals, "github:"+strings.ToLower(u.GitHub))
+		}
+		for _, email := range u.Emails {
+			principals = append(principals, "oidc:"+strings.ToLower(email))
+		}
+		for _, principal := range principals {
+			var emails []string
+			if strings.HasPrefix(principal, "oidc:") {
+				emails = []string{strings.TrimPrefix(principal, "oidc:")}
+			}
+			rows = append(rows, principalRow{principal, p.Resolve(principal, emails, nil, bootstrap), slices.Contains(bootstrap, principal)})
+			seen[principal] = true
+		}
+	}
+	for _, principal := range bootstrap {
+		if !seen[principal] {
+			rows = append(rows, principalRow{principal, p.Resolve(principal, nil, nil, bootstrap), true})
+		}
+	}
+	groups := map[string]bool{}
+	for _, binding := range p.Bindings {
+		for _, group := range binding.Groups {
+			groups[group] = true
+		}
+	}
+	for group := range groups {
+		grant := p.Resolve("", nil, []string{group}, nil)
+		grant.User = "Matched users"
+		rows = append(rows, principalRow{group, grant, false})
+	}
+	slices.SortFunc(rows, func(a, b principalRow) int { return strings.Compare(a.Principal, b.Principal) })
+	writeJSON(w, 200, map[string]any{"users": review, "principals": rows, "bindings": bindings, "bootstrap_admins": bootstrap})
 }
 
 func adminPath(path string) bool {

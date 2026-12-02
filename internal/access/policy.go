@@ -2,7 +2,8 @@
 package access
 
 import (
-	"errors"
+	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 )
@@ -136,7 +137,7 @@ func (p Policy) Validate(bootstrap []string) error {
 	identities := map[string]bool{}
 	for id, u := range p.Users {
 		if id == "" || strings.ContainsAny(id, " /\\\n\r") {
-			return errors.New("invalid user id")
+			return problem("users/"+id, "invalid user id")
 		}
 		ids := []string{}
 		if u.GitHub != "" {
@@ -144,56 +145,88 @@ func (p Policy) Validate(bootstrap []string) error {
 		}
 		for _, email := range u.Emails {
 			if !strings.Contains(email, "@") {
-				return errors.New("invalid email identity")
+				return problem("users/"+id, "invalid email identity")
 			}
 			ids = append(ids, "email:"+strings.ToLower(email))
 		}
 		if len(ids) == 0 {
-			return errors.New("user needs an identity")
+			return problem("users/"+id, "user needs an identity")
 		}
 		for _, identity := range ids {
 			if identities[identity] {
-				return errors.New("duplicate identity")
+				return problem("users/"+id, "duplicate identity")
 			}
 			identities[identity] = true
 		}
 	}
 	for _, id := range p.Admins {
 		if _, ok := p.Users[id]; !ok {
-			return errors.New("unknown admin")
+			return problem("users/"+id, "unknown admin")
 		}
 	}
 	if len(p.Admins) == 0 && len(bootstrap) == 0 {
-		return errors.New("policy would lock out every admin")
+		return problem("", "policy would lock out every admin")
 	}
 	for name, r := range p.Roles {
 		for _, v := range r.Verbs {
 			if v != "view" && v != "edit" && v != "admin" {
-				return errors.New("unknown verb")
+				return problem("roles/"+name, "unknown verb")
 			}
 		}
 		if name == "viewer" && !slices.Equal(r.Verbs, []string{"view"}) {
-			return errors.New("cannot redefine viewer")
+			return problem("roles/"+name, "cannot redefine viewer")
 		}
 		if name == "editor" && !slices.Equal(r.Verbs, []string{"view", "edit"}) {
-			return errors.New("cannot redefine editor")
+			return problem("roles/"+name, "cannot redefine editor")
 		}
 	}
-	for _, b := range p.Bindings {
+	for i, b := range p.Bindings {
 		if _, ok := p.role(b.Role); !ok {
-			return errors.New("unknown role")
+			return problem(fmt.Sprintf("bindings/%d", i), "unknown role")
 		}
 		for _, id := range b.Users {
 			if _, ok := p.Users[id]; !ok {
-				return errors.New("unknown user")
+				return problem(fmt.Sprintf("bindings/%d", i), "unknown user")
 			}
 		}
 		for _, g := range b.Groups {
 			prefix, value, ok := strings.Cut(g, ":")
 			if !ok || value == "" || (prefix != "domain" && prefix != "github-org") {
-				return errors.New("invalid group")
+				return problem(fmt.Sprintf("bindings/%d", i), "invalid group")
 			}
 		}
 	}
 	return nil
+}
+
+// Problem locates a validation error in the policy editor.
+type Problem struct {
+	Path   string `json:"path"`
+	Detail string `json:"detail"`
+}
+
+func (p Problem) Error() string         { return p.Detail }
+func problem(path, detail string) error { return Problem{Path: path, Detail: detail} }
+
+// MarshalJSON keeps empty policy collections usable by clients.
+func (p Policy) MarshalJSON() ([]byte, error) {
+	type plain Policy
+	if p.Users == nil {
+		p.Users = map[string]User{}
+	}
+	if p.Admins == nil {
+		p.Admins = []string{}
+	}
+	if p.Bindings == nil {
+		p.Bindings = []Binding{}
+	}
+	roles := map[string]Role{}
+	for name, role := range p.Roles {
+		if role.Verbs == nil {
+			role.Verbs = []string{}
+		}
+		roles[name] = role
+	}
+	p.Roles = roles
+	return json.Marshal(plain(p))
 }

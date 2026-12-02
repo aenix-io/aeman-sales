@@ -1,6 +1,10 @@
 package access
 
-import "testing"
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
 
 func TestPolicy(t *testing.T) {
 	p := Policy{Users: map[string]User{"tim": {GitHub: "octocat", Emails: []string{"tim@example.com"}}, "anna": {Emails: []string{"anna@example.com"}}}, Admins: []string{"tim"}, Bindings: []Binding{{Role: "editor", Users: []string{"anna"}}, {Role: "viewer", Groups: []string{"domain:team.example"}}}}
@@ -47,5 +51,23 @@ func TestCustomAdminDoesNotImplyEdit(t *testing.T) {
 	g := p.Resolve("github:approver", nil, nil, nil)
 	if !g.Admin || !g.View || g.Edit {
 		t.Fatalf("admin verb must not bypass separate edit requirement: %+v", g)
+	}
+}
+
+func TestEmptyCollectionsMarshal(t *testing.T) {
+	p := Policy{Roles: map[string]Role{"empty": {}}}
+	raw, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "null") || !strings.Contains(string(raw), `"verbs":[]`) {
+		t.Fatal(string(raw))
+	}
+	var roundTrip Policy
+	if err := json.Unmarshal(raw, &roundTrip); err != nil {
+		t.Fatal(err)
+	}
+	if roundTrip.Users == nil || roundTrip.Admins == nil || roundTrip.Bindings == nil || roundTrip.Roles == nil {
+		t.Fatal("empty collections are missing")
 	}
 }
