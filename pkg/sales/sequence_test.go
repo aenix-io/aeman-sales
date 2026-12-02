@@ -187,6 +187,9 @@ func TestAdvanceSteps(t *testing.T) {
 		{"a bounce switches at once",
 			SeqInput{Today: "2026-12-02", State: started("switch", func(s *Sequence) { s.Bounced = []string{"p-ch1"}; s.LastSentAt = "2026-12-01" })},
 			"intro", SeqActive, "intro", ""},
+		{"a bounce during a wait goes straight to the switch",
+			SeqInput{Today: "2026-12-02", State: started("wait1", func(s *Sequence) { s.Bounced = []string{"p-ch1"}; s.LastSentAt = "2026-12-01" })},
+			"intro", SeqActive, "intro", "skipped to switch: the address bounced"},
 		{"a person who left switches at once, and an email to them is skipped",
 			SeqInput{Today: "2026-12-02", State: started("follow"), People: func() []PersonView {
 				p := acmePeople()

@@ -267,6 +267,8 @@ const (
 //     step after a sent email begins the day the email went);
 //   - a LinkedIn task holds until a touch of ours with the person is
 //     logged on or after the day it began;
+//   - a person who left or whose address bounced skips every step up to
+//     the next switch;
 //   - a switch moves to the next person in SwitchOrder and back to the
 //     first step, in a new round; nobody left is done;
 //   - past the last step the sequence is done.
@@ -426,6 +428,21 @@ func (a *advancer) step() bool {
 	cur, found := personView(a.in.People, a.st.PersonID)
 	left := !found || cur.Alumni || cur.CompanyID != a.in.Company.ID
 	ctx := condCtx{st: a.st, cur: cur, left: left, touches: a.in.Touches, today: a.today}
+	// Nothing more can reach a person who left or whose address bounced:
+	// go straight to the next switch.
+	if gone := left || contains(a.st.Bounced, a.st.PersonID); gone && step.Kind() != StepSwitch {
+		for j := i + 1; j < len(a.pb.Steps); j++ {
+			if a.pb.Steps[j].Kind() == StepSwitch {
+				why := "the address bounced"
+				if left {
+					why = nameOf(a.in.People, a.st.PersonID) + " left the company"
+				}
+				a.log("skip", step.ID, a.st.PersonID, "skipped to "+a.pb.Steps[j].ID+": "+why)
+				a.st.Step, a.st.StepSince = a.pb.Steps[j].ID, a.today
+				return true
+			}
+		}
+	}
 	if step.Unless != nil && ctx.holds(*step.Unless) {
 		a.next(i, "skipped: "+describe(*step.Unless))
 		return true
