@@ -11,7 +11,11 @@ import (
 
 	"github.com/go-git/go-git/v5"
 
+	"github.com/aenix-io/aeman-sales/internal/connectors"
+	"github.com/aenix-io/aeman-sales/internal/connectors/fake"
 	"github.com/aenix-io/aeman-sales/internal/pipedrive"
+	"github.com/aenix-io/aeman-sales/internal/secretbox"
+	"github.com/aenix-io/aeman-sales/internal/sequences"
 	"github.com/aenix-io/aeman-sales/internal/service"
 	"github.com/aenix-io/aeman-sales/internal/store"
 	model "github.com/aenix-io/aeman-sales/pkg/sales"
@@ -136,4 +140,21 @@ func (p *FakePD) CreateDeal(_ context.Context, d pipedrive.NewDeal) (int64, erro
 func (p *FakePD) AddNote(_ context.Context, _, _ int64, html string) error {
 	p.SentNotes = append(p.SentNotes, html)
 	return nil
+}
+
+// V3 switches on the fake connectors, a secret box and the executor over
+// the fixture's clock; the fake mail world is returned.
+func (f *Fixture) V3(t testing.TB) *fake.Hub {
+	t.Helper()
+	hub := fake.NewHub()
+	box, err := secretbox.New("the fixture's secret key, long enough")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := &connectors.Registry{CRM: f.PD, Enrichers: []connectors.Enricher{fake.Enricher{}, fake.Enricher{Source: "clay"}},
+		Mail: fake.Mail{Hub: hub}, Warmup: fake.Warmup{Hub: hub}, SecretKey: true, Fake: true}
+	exec := sequences.New(f.Store, reg, box)
+	exec.Now, exec.Location = f.Svc.Now, time.UTC
+	f.Svc.V3 = service.V3{Reg: reg, Box: box, Exec: exec, FakeHub: hub}
+	return hub
 }

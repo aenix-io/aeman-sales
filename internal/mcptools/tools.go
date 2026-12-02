@@ -41,6 +41,7 @@ func AddTools(s *mcp.Server, svc *service.Service, who Who) {
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_feedback_reply", Description: "Reply to a comment on the interface (keeps its status)."}, t.feedbackReply)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_feedback_close", Description: "Close a comment on the interface as done (the change is made) or wontfix, with a reply naming the change or the reason."}, t.feedbackClose)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_push_to_pipedrive", Description: "Hand a company over to Pipedrive: organisation, the chosen people and a deal with the history as a note. Refused until a person there has answered commercially (booked a meeting or asked for a proposal). Confirm with the user before calling."}, t.push)
+	addV3(s, t)
 }
 
 type tools struct {

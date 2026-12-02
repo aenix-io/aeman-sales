@@ -74,6 +74,13 @@ type Config struct {
 	Logger *slog.Logger
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
+	// PublicURL is aeman's address as visitors reach it: the mailbox
+	// sign-in returns there. Empty reads it from each request.
+	PublicURL string
+	// HookUser and HookPassword guard POST /hooks/pipedrive (Pipedrive's
+	// webhook HTTP basic auth); without a password the route is off.
+	HookUser     string
+	HookPassword string
 }
 
 // Server serves the extension.
@@ -118,7 +125,10 @@ func New(cfg Config, svc *service.Service) *Server {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /.well-known/aeman-extension", s.wellKnown)
-	api.NewHandler(svc, s.visitor).Register(mux)
+	h := api.NewHandler(svc, s.visitor)
+	h.PublicURL = cfg.PublicURL
+	h.Register(mux)
+	mux.HandleFunc("POST /hooks/pipedrive", s.pipedriveHook)
 	mux.Handle("/mcp", s.mcpHandler())
 	s.registerUI(mux)
 	s.handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

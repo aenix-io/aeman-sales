@@ -15,9 +15,11 @@ import { kindLabel, segmentLabel } from "../kinds";
 import { UNDO_MS } from "../QuickLog";
 import type { ActionGroup, ActionItem, ActionKind, Company } from "../types";
 import { BatchCompany } from "./Today";
+import { DraftRow } from "../DraftRow";
 
 /** What the do-button of a group says it records. */
 const DO_LABEL: Partial<Record<ActionKind, string>> = {
+  linkedin_task: "Done",
   write: "Offer sent",
   connect: "Request sent",
   invite_guest: "Invited to the podcast",
@@ -63,14 +65,19 @@ function Row({ group, item, onDone, onPush }: { group: ActionGroup; item: Action
   const company = item.company_id ? companies.get(item.company_id) : undefined;
   const name = person?.name ?? company?.name ?? "—";
   const where = person ? (company?.name ?? person.employer ?? segmentLabel(item.category)) : segmentLabel(item.category);
-  const label = item.touch ? `Log: ${DO_LABEL[group.kind] ?? kindLabel(item.touch)}` : "";
+  const label = item.touch ? (group.kind === "linkedin_task" ? `Done: ${kindLabel(item.touch)}` : `Log: ${DO_LABEL[group.kind] ?? kindLabel(item.touch)}`) : "";
+  if (group.kind === "approve" && item.draft_id) {
+    return <DraftRow item={item} name={name} where={where} onDone={(what) => onDone({ key: rowKey(group.kind, item), name, what })} />;
+  }
 
   const doIt = async () => {
     if (!item.touch) {
       return;
     }
     const res = await run(() =>
-      salesApi.logTouch({ kind: item.touch!, person_id: item.person_id, company_id: item.person_id ? undefined : item.company_id, content_id: item.content_id }),
+      group.kind === "linkedin_task" && item.sequence
+        ? salesApi.sequence(item.sequence, "task-done").then((t) => t as { id?: string })
+        : salesApi.logTouch({ kind: item.touch!, person_id: item.person_id, company_id: item.person_id ? undefined : item.company_id, content_id: item.content_id }),
     );
     if (res.ok) {
       onDone({ key: rowKey(group.kind, item), name, what: kindLabel(item.touch), touchId: res.value?.id });

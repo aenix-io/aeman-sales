@@ -23,6 +23,8 @@ import { SignalsScreen } from "./screens/Signals";
 import { TodayScreen } from "./screens/Today";
 import { ActionsScreen } from "./screens/Actions";
 import { FeedbackScreen } from "./screens/Feedback";
+import { MailboxesScreen } from "./screens/Mailboxes";
+import { SequencesScreen } from "./screens/Sequences";
 import { FeedbackHighlight, FeedbackLayer } from "./feedback";
 import { SidePanel } from "./SidePanel";
 import { searchSales } from "./tables";
@@ -33,6 +35,7 @@ import "./v2.css";
 import "./map.css";
 import "./actions.css";
 import "./feedback.css";
+import "./v3.css";
 
 const POLL_MS = 60_000;
 
@@ -85,6 +88,10 @@ function Screen({ route }: { route: Route }) {
       return <SettingsScreen />;
     case "feedback":
       return <FeedbackScreen />;
+    case "sequences":
+      return <SequencesScreen />;
+    case "mailboxes":
+      return <MailboxesScreen />;
     case "today":
       return <TodayScreen />;
     default:

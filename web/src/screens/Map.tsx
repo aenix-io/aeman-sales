@@ -11,6 +11,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 
 import { AttentionRing, StageChip } from "../components";
 import { CategoryBar, useCategory } from "../category";
+import { sequenceStatusLabel } from "../sequence";
 import { useSales } from "../context";
 import {
   COMPANY_ATTENTION,
@@ -671,8 +672,9 @@ function HoverCard({ hovered, width, viewH }: { hovered: { n: MapNode; x: number
   const interest = isDot ? hovered.person.interest : hovered.n.interest;
   const attention = isDot ? hovered.person.attention : hovered.n.attention;
   const subtitle = isDot ? hovered.person.title : hovered.n.subtitle;
-  const { people } = useSales();
+  const { people, companies } = useSales();
   const person = kind === "person" ? people.get(isDot ? hovered.person.id : hovered.n.id) : undefined;
+  const seq = kind === "company" && !isDot ? companies.get(hovered.n.id)?.sequence : undefined;
   const left = Math.max(8, Math.min(width - 250, x + r + 12));
   const below = y < 170;
   return (
@@ -706,6 +708,15 @@ function HoverCard({ hovered, width, viewH }: { hovered: { n: MapNode; x: number
         </div>
       ) : null}
       {person && <div className="sales-muted">Next: {person.next_step}</div>}
+      {seq && (
+        <div className="sales-map-tip-seq" data-fb="map.card.sequence">
+          <span className="sales-seq-status" data-status={seq.status}>
+            {sequenceStatusLabel(seq.status)}
+          </span>{" "}
+          {seq.step_label ?? seq.playbook}
+          {seq.waiting && <div className="sales-muted">{seq.waiting}</div>}
+        </div>
+      )}
     </div>
   );
 }

@@ -37,7 +37,7 @@ func TestActionGroupsInOrder(t *testing.T) {
 			t.Fatalf("every group has a title and a list: %+v", g)
 		}
 	}
-	want := []string{ActionPush, ActionWrite, ActionConnect, ActionInvite, ActionShare, ActionPing, ActionEngage, ActionNews, ActionUpdate}
+	want := []string{ActionPush, ActionApprove, ActionTask, ActionWrite, ActionConnect, ActionInvite, ActionShare, ActionPing, ActionEngage, ActionNews, ActionUpdate}
 	if !reflect.DeepEqual(kinds, want) {
 		t.Fatalf("groups %v", kinds)
 	}

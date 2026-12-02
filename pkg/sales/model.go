@@ -90,6 +90,12 @@ type PipedriveLink struct {
 	DealID   int64  `yaml:"deal_id,omitempty" json:"deal_id,omitempty"`
 	PushedAt string `yaml:"pushed_at,omitempty" json:"pushed_at,omitempty"`
 	PushedBy string `yaml:"pushed_by,omitempty" json:"pushed_by,omitempty"`
+	// What Pipedrive's webhooks said of the deal since: its pipeline,
+	// stage and status, and when the stage last changed.
+	PipelineID     int64  `yaml:"pipeline_id,omitempty" json:"pipeline_id,omitempty"`
+	StageID        int64  `yaml:"stage_id,omitempty" json:"stage_id,omitempty"`
+	Status         string `yaml:"status,omitempty" json:"status,omitempty"`
+	StageChangedAt string `yaml:"stage_changed_at,omitempty" json:"stage_changed_at,omitempty"`
 }
 
 // Company is one target account.
@@ -119,6 +125,8 @@ type Company struct {
 	Pipedrive       *PipedriveLink `yaml:"pipedrive,omitempty" json:"pipedrive,omitempty"`
 	CreatedAt       string         `yaml:"created_at,omitempty" json:"created_at,omitempty"`
 	CreatedBy       string         `yaml:"created_by,omitempty" json:"created_by,omitempty"`
+	// Provenance names the enrichment each enriched field came from.
+	Provenance map[string]Provenance `yaml:"provenance,omitempty" json:"provenance,omitempty"`
 	// Extra keeps the keys this version does not know, so a rewrite by an
 	// older server never drops a newer writer's fields.
 	Extra map[string]any `yaml:",inline" json:"-"`
@@ -146,18 +154,20 @@ type Person struct {
 	// set by hand; empty is inferred from the title on read.
 	Seniority Seniority `yaml:"seniority,omitempty" json:"seniority,omitempty"`
 	// Segment is the person's own category; empty is their company's.
-	Segment   Segment        `yaml:"segment,omitempty" json:"segment,omitempty"`
-	LinkedIn  string         `yaml:"linkedin,omitempty" json:"linkedin,omitempty"`
-	Email     string         `yaml:"email,omitempty" json:"email,omitempty"`
-	Location  string         `yaml:"location,omitempty" json:"location,omitempty"`
-	ApolloID  string         `yaml:"apollo_id,omitempty" json:"apollo_id,omitempty"`
-	Owner     string         `yaml:"owner,omitempty" json:"owner,omitempty"`
-	Notes     string         `yaml:"notes,omitempty" json:"notes,omitempty"`
-	Alumni    bool           `yaml:"alumni,omitempty" json:"alumni,omitempty"`
-	History   []Employment   `yaml:"history,omitempty" json:"history,omitempty"`
-	CreatedAt string         `yaml:"created_at,omitempty" json:"created_at,omitempty"`
-	CreatedBy string         `yaml:"created_by,omitempty" json:"created_by,omitempty"`
-	Extra     map[string]any `yaml:",inline" json:"-"`
+	Segment   Segment      `yaml:"segment,omitempty" json:"segment,omitempty"`
+	LinkedIn  string       `yaml:"linkedin,omitempty" json:"linkedin,omitempty"`
+	Email     string       `yaml:"email,omitempty" json:"email,omitempty"`
+	Location  string       `yaml:"location,omitempty" json:"location,omitempty"`
+	ApolloID  string       `yaml:"apollo_id,omitempty" json:"apollo_id,omitempty"`
+	Owner     string       `yaml:"owner,omitempty" json:"owner,omitempty"`
+	Notes     string       `yaml:"notes,omitempty" json:"notes,omitempty"`
+	Alumni    bool         `yaml:"alumni,omitempty" json:"alumni,omitempty"`
+	History   []Employment `yaml:"history,omitempty" json:"history,omitempty"`
+	CreatedAt string       `yaml:"created_at,omitempty" json:"created_at,omitempty"`
+	CreatedBy string       `yaml:"created_by,omitempty" json:"created_by,omitempty"`
+	// Provenance names the enrichment each enriched field came from.
+	Provenance map[string]Provenance `yaml:"provenance,omitempty" json:"provenance,omitempty"`
+	Extra      map[string]any        `yaml:",inline" json:"-"`
 }
 
 // TouchKind is what one interaction was.
@@ -405,8 +415,12 @@ type Settings struct {
 	WeeklyTargets WeeklyTargets `yaml:"weekly_targets" json:"weekly_targets"`
 	// PeoplePerCompany is how many people of a company the method works
 	// on; coverage is measured against it.
-	PeoplePerCompany int            `yaml:"people_per_company" json:"people_per_company"`
-	Extra            map[string]any `yaml:",inline" json:"-"`
+	PeoplePerCompany int `yaml:"people_per_company" json:"people_per_company"`
+	// Mail are the sending rules of the sequences; Enrichment the credit
+	// budget and the Clay routines.
+	Mail       MailSettings       `yaml:"mail" json:"mail"`
+	Enrichment EnrichmentSettings `yaml:"enrichment" json:"enrichment"`
+	Extra      map[string]any     `yaml:",inline" json:"-"`
 }
 
 // WeeklyTargets are a week's goals for the outreach.
@@ -445,6 +459,8 @@ func DefaultSettings() Settings {
 		Pipedrive:             PipedriveSettings{DealTitleSuffix: "Cozystack", Targets: DefaultPipedriveTargets()},
 		WeeklyTargets:         WeeklyTargets{Touches: 60, Connections: 5, GuestInvites: 2, Offers: 3, Meetings: 1},
 		PeoplePerCompany:      4,
+		Mail:                  MailDefaults(),
+		Enrichment:            EnrichmentSettings{MonthlyCredits: 500},
 	}
 }
 
@@ -487,6 +503,21 @@ func (s Settings) Normalized() Settings {
 	if s.PeoplePerCompany <= 0 {
 		s.PeoplePerCompany = d.PeoplePerCompany
 	}
+	if s.Mail.DailyCap <= 0 {
+		s.Mail.DailyCap = d.Mail.DailyCap
+	}
+	if s.Mail.RampStart < 0 {
+		s.Mail.RampStart = 0
+	}
+	if s.Mail.RampPerDay < 0 {
+		s.Mail.RampPerDay = 0
+	}
+	if s.Mail.WarmupFloor < 0 || s.Mail.WarmupFloor > 100 {
+		s.Mail.WarmupFloor = d.Mail.WarmupFloor
+	}
+	if s.Enrichment.MonthlyCredits < 0 {
+		s.Enrichment.MonthlyCredits = 0
+	}
 	return s
 }
 
@@ -500,6 +531,13 @@ type Dataset struct {
 	Events    []Event
 	Content   []Content
 	Feedback  []Feedback
+	// v3: the sequences and what they need.
+	Playbooks []Playbook
+	Templates []Template
+	Sequences []Sequence
+	Drafts    []Draft
+	Mailboxes []Mailbox
+	Credits   []Credit
 }
 
 // ContentKind is what a content piece is.

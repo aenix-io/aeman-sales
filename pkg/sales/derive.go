@@ -152,6 +152,8 @@ type CompanyView struct {
 	// SuggestPiece: warm, loud, and no content piece made for it or its
 	// people yet.
 	SuggestPiece bool `json:"suggest_piece"`
+	// Sequence is the company's account sequence, when it is in one.
+	Sequence *SequenceBrief `json:"sequence,omitempty"`
 }
 
 // Offer is a person with reasons to write to them now.
@@ -186,6 +188,14 @@ type View struct {
 	Today     Today         `json:"today"`
 	// Actions is today's prioritised to-do list, grouped by kind.
 	Actions []ActionGroup `json:"actions"`
+	// v3: the sequences, their playbooks and templates, the drafts, the
+	// mailboxes and the month's enrichment credits.
+	Playbooks []Playbook     `json:"playbooks"`
+	Templates []Template     `json:"templates"`
+	Sequences []SequenceView `json:"sequences"`
+	Drafts    []Draft        `json:"drafts"`
+	Mailboxes []MailboxView  `json:"mailboxes"`
+	Credits   CreditsView    `json:"credits"`
 	// Segments are the categories in display order and how each is drawn.
 	Segments []SegmentInfo `json:"segments"`
 }
@@ -327,6 +337,7 @@ func Derive(d Dataset, today string) View {
 		Feedback:  orEmpty(d.Feedback),
 		Today:     deriveToday(views, people, st, now),
 	}
+	deriveV3(&v, d, st, today, now)
 	v.Actions = BuildActions(v, now)
 	v.Segments = SegmentInfos()
 	return v

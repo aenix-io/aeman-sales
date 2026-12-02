@@ -24,6 +24,14 @@ import type {
   SignalInput,
   Touch,
   TouchInput,
+  Draft,
+  DraftInput,
+  MailboxView,
+  Playbook,
+  PlaybookCheck,
+  PlanItem,
+  SendResult,
+  Template,
 } from "./types";
 
 export class SalesError extends Error {
@@ -133,6 +141,30 @@ export const salesApi = {
   replyFeedback: (id: string, text: string) => request<Feedback>("POST", `/api/x/sales/feedback/${enc(id)}/replies`, { text }),
   setFeedbackStatus: (id: string, status: Feedback["status"], reply = "") =>
     request<Feedback>("PATCH", `/api/x/sales/feedback/${enc(id)}`, { status, reply }),
+  // ---- v3 ----
+  enrichCompany: (id: string, source: string, dryRun = false) =>
+    request<{ credits: number; filled: string[]; dry_run: boolean }>("POST", `/api/x/sales/enrich/companies/${enc(id)}`, { source, dry_run: dryRun }),
+  connectMailbox: (email: string) => request<{ url: string }>("POST", "/api/x/sales/mailboxes/connect", { email }),
+  updateMailbox: (id: string, body: { paused?: boolean; daily_cap?: number; name?: string }) =>
+    request<MailboxView>("PATCH", `/api/x/sales/mailboxes/${enc(id)}`, body),
+  removeMailbox: (id: string) => request<unknown>("DELETE", `/api/x/sales/mailboxes/${enc(id)}`),
+  refreshMailboxes: () => request<unknown>("POST", "/api/x/sales/mailboxes/refresh"),
+  playbook: (id: string) => request<PlaybookCheck>("GET", `/api/x/sales/playbooks/${enc(id)}`),
+  checkPlaybook: (id: string, yaml: string) => request<PlaybookCheck>("POST", "/api/x/sales/playbooks/check", { id, yaml }),
+  savePlaybook: (id: string, yaml: string) => request<Playbook>("PUT", `/api/x/sales/playbooks/${enc(id)}`, { yaml }),
+  deletePlaybook: (id: string) => request<unknown>("DELETE", `/api/x/sales/playbooks/${enc(id)}`),
+  saveTemplate: (id: string, body: { subject: string; body: string }) => request<Template>("PUT", `/api/x/sales/templates/${enc(id)}`, body),
+  approveTemplate: (id: string) => request<Template>("POST", `/api/x/sales/templates/${enc(id)}/approve`),
+  deleteTemplate: (id: string) => request<unknown>("DELETE", `/api/x/sales/templates/${enc(id)}`),
+  sequence: (company: string, action: "start" | "pause" | "resume" | "switch" | "task-done", body: { playbook?: string; person_id?: string; reason?: string } = {}) =>
+    request<unknown>("POST", `/api/x/sales/sequences/${enc(company)}/${action}`, body),
+  tick: () => request<unknown>("POST", "/api/x/sales/sequences/tick"),
+  plan: (days = 7) => request<PlanItem[]>("GET", `/api/x/sales/sequences/plan?days=${days}`).then((p) => list(p)),
+  editDraft: (id: string, body: DraftInput) => request<Draft>("PATCH", `/api/x/sales/drafts/${enc(id)}`, body),
+  approveDraft: (id: string, body: DraftInput = {}) => request<SendResult>("POST", `/api/x/sales/drafts/${enc(id)}/approve`, body),
+  skipDraft: (id: string) => request<Draft>("POST", `/api/x/sales/drafts/${enc(id)}/skip`),
+  devReply: (draftId: string, kind: string, text: string) =>
+    request<unknown>("POST", "/api/x/sales/dev/reply", { draft_id: draftId, kind, text }),
   pipeline: (refresh = false) =>
     request<PipelineReport>("GET", refresh ? "/api/x/sales/pipeline?refresh=1" : "/api/x/sales/pipeline"),
 };
@@ -165,6 +197,8 @@ export function normalizeState(s: SalesState): SalesState {
       pipedrive: settings.pipedrive ?? {},
       weekly_targets: { ...NO_TARGETS, ...(settings.weekly_targets ?? {}) },
       people_per_company: settings.people_per_company || 4,
+      mail: settings.mail ?? { daily_cap: 40, ramp_start: 5, ramp_per_day: 3, warmup_floor: 70 },
+      enrichment: settings.enrichment ?? { monthly_credits: 0 },
     },
     companies: list(s.companies).map((c) => ({
       ...c,
@@ -196,6 +230,19 @@ export function normalizeState(s: SalesState): SalesState {
     feedback: list(s.feedback).map((f) => ({ ...f, replies: list(f.replies) })),
     actions: list(s.actions).map((g) => ({ ...g, items: list(g.items).map((i) => ({ ...i, reasons: list(i.reasons) })) })),
     segments: list(s.segments),
+    playbooks: list(s.playbooks).map((p) => ({ ...p, roles: list(p.roles), steps: list(p.steps), on: p.on ?? {}, applies_to: p.applies_to ?? {} })),
+    templates: list(s.templates),
+    sequences: list(s.sequences).map((q) => ({ ...q, history: list(q.history), round: q.round ?? 0 })),
+    drafts: list(s.drafts),
+    mailboxes: list(s.mailboxes),
+    credits: s.credits ?? { budget: 0, spent: 0, left: 0 },
+    connectors: s.connectors ?? {
+      crm: { configured: false, webhooks: false },
+      enrichers: [],
+      mail: { configured: false, can_connect: false },
+      warmup: { configured: false },
+      linkedin: "manual",
+    },
     today: {
       ...today,
       batch: list(today.batch),

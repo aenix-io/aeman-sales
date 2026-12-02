@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/aenix-io/aeman-sales/internal/connectors"
 	"github.com/aenix-io/aeman-sales/internal/service"
 	model "github.com/aenix-io/aeman-sales/pkg/sales"
 )
@@ -27,6 +28,9 @@ const Prefix = "/api/x/sales"
 type Handler struct {
 	svc  *service.Service
 	auth Authorizer
+	// PublicURL is aeman's address as visitors reach it, for the mailbox
+	// sign-in's return address; empty reads it from the request.
+	PublicURL string
 }
 
 // NewHandler builds the REST surface over the service.
@@ -72,6 +76,8 @@ type StateResponse struct {
 	Me        string        `json:"me"`
 	CanWrite  bool          `json:"can_write"`
 	Pipedrive PipedriveInfo `json:"pipedrive"`
+	// Connectors says which outside services are switched on.
+	Connectors connectors.Capabilities `json:"connectors"`
 }
 
 // PipedriveInfo says whether Pipedrive is connected and where.
@@ -89,6 +95,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	h.registerRecords(mux)
 	h.registerAdmin(mux)
 	h.registerV2(mux)
+	h.registerV3(mux)
 	mux.HandleFunc(Prefix+"/", func(w http.ResponseWriter, r *http.Request) {
 		WriteProblem(w, http.StatusNotFound, "unknownRoute", "no such route: "+r.Method+" "+r.URL.Path)
 	})
@@ -122,7 +129,8 @@ func (h *Handler) registerReads(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET "+Prefix+"/state", read(func(w http.ResponseWriter, _ *http.Request, v Visitor) {
 		ok, url := h.svc.PipedriveInfo()
-		writeJSON(w, http.StatusOK, StateResponse{View: h.svc.View(), Me: v.Login, CanWrite: v.CanWrite, Pipedrive: PipedriveInfo{Configured: ok, URL: url, ReadOnly: h.svc.PipedriveReadOnly}})
+		writeJSON(w, http.StatusOK, StateResponse{View: h.svc.View(), Me: v.Login, CanWrite: v.CanWrite, Pipedrive: PipedriveInfo{Configured: ok, URL: url, ReadOnly: h.svc.PipedriveReadOnly},
+			Connectors: h.svc.Connectors()})
 	}))
 	mux.HandleFunc("GET "+Prefix+"/progress", read(func(w http.ResponseWriter, r *http.Request, _ Visitor) {
 		weeks, _ := strconv.Atoi(r.URL.Query().Get("weeks"))

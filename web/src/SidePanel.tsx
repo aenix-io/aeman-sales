@@ -13,6 +13,7 @@ import { attentionLabel, categoryLabel, kindLabel, segmentLabel, seniorityLabel 
 import { LogButton, QuickLog } from "./QuickLog";
 import { companyHref, parsePanel, personHref } from "./routes";
 import { ScoreLines, useHistory } from "./ScoreLines";
+import { CompanySequence, EnrichButtons } from "./SequenceParts";
 import { byAttention, timeline } from "./tables";
 import type { Company, Person } from "./types";
 
@@ -144,7 +145,11 @@ function CompanyBody({ company }: { company: Company }) {
         <LogButton kind="comment_company_post" companyId={company.id} className="btn">
           Log company touch
         </LogButton>
+        <EnrichButtons company={company} />
       </div>
+      <Section title="Sequence" fb="panel.sequence">
+        <CompanySequence company={company} />
+      </Section>
       <Section title="Score lines" fb="panel.lines">
         <ScoreLines points={hist} compact />
       </Section>
