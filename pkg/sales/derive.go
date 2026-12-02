@@ -186,6 +186,26 @@ type View struct {
 	Today     Today         `json:"today"`
 	// Actions is today's prioritised to-do list, grouped by kind.
 	Actions []ActionGroup `json:"actions"`
+	// Segments are the categories in display order and how each is drawn.
+	Segments []SegmentInfo `json:"segments"`
+}
+
+// SegmentInfo is a category and its rules: whether its people stand on
+// their own (drawn as nodes of their own) and whether its companies may be
+// handed to Pipedrive.
+type SegmentInfo struct {
+	ID            Segment `json:"id"`
+	PersonCentred bool    `json:"person_centred"`
+	Deals         bool    `json:"deals"`
+}
+
+// SegmentInfos lists every segment with its rules, in display order.
+func SegmentInfos() []SegmentInfo {
+	out := make([]SegmentInfo, 0, len(Segments))
+	for _, s := range Segments {
+		out = append(out, SegmentInfo{ID: s, PersonCentred: s.PersonCentred(), Deals: s.Deals()})
+	}
+	return out
 }
 
 // Day parses the day part of a date or timestamp ("2026-12-01",
@@ -308,6 +328,7 @@ func Derive(d Dataset, today string) View {
 		Today:     deriveToday(views, people, st, now),
 	}
 	v.Actions = BuildActions(v, now)
+	v.Segments = SegmentInfos()
 	return v
 }
 

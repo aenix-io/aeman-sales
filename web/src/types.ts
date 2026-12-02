@@ -2,7 +2,8 @@
 // every field below `// derived`; the client draws them and decides nothing.
 // The Go side is pkg/sales (model.go, derive.go, report.go).
 
-export type Segment = "dream100" | "integrator" | "foundation" | "industry" | "science" | "other";
+export type Segment = "dream100" | "integrator" | "industry" | "science" | "foundation" | "community" | "other";
+export type Seniority = "c_suite" | "vp" | "head" | "director" | "manager" | "senior" | "entry";
 export type Role = "champion" | "decision_maker" | "technical" | "influencer" | "user" | "other";
 export type TouchKind =
   | "comment_post"
@@ -26,7 +27,10 @@ export type TouchKind =
   | "podcast_recorded"
   | "media_invite"
   | "media_accepted"
-  | "media_published";
+  | "media_published"
+  // content made for a target
+  | "content_shared"
+  | "content_engaged";
 export type SignalCategory =
   | "news"
   | "funding"
@@ -73,8 +77,8 @@ export interface LastTouch {
 
 // What wants doing, most urgent first (pkg/sales/derive.go, Attention*).
 // A person: push | write | connect | invite_guest | quiet.
-// A company: push | news | research | quiet.
-export type Attention = "push" | "write" | "connect" | "invite_guest" | "quiet" | "news" | "research";
+// A company: push | news | coverage | research | quiet.
+export type Attention = "push" | "write" | "connect" | "invite_guest" | "quiet" | "news" | "coverage" | "research";
 
 export interface Company {
   id: string;
@@ -92,6 +96,10 @@ export interface Company {
   research_note?: string;
   people_checked_at?: string;
   pipedrive?: PipedriveLink;
+  employees?: number;
+  revenue_usd?: number;
+  industry?: string;
+  country?: string;
   created_at?: string;
   created_by?: string;
   // derived
@@ -106,6 +114,12 @@ export interface Company {
   can_push: boolean;
   push_blocker?: string;
   attention: Attention[];
+  warmth: number; // 0–100, the map's x
+  interest: number; // 0–100, the map's y
+  size: number; // 0–100, the bubble's area
+  covered: number; // people at warming or beyond
+  coverage_target: number;
+  suggest_piece: boolean;
 }
 
 export interface Employment {
@@ -130,6 +144,8 @@ export interface Person {
   notes?: string;
   alumni?: boolean;
   history?: Employment[];
+  seniority?: Seniority; // own; empty is inferred (see level)
+  segment?: Segment; // own; empty is the company's (see category)
   created_at?: string;
   created_by?: string;
   // derived
@@ -145,6 +161,14 @@ export interface Person {
   guest_invited: boolean;
   connected_at?: string;
   attention: Attention[];
+  last_public_at?: string;
+  category: Segment; // effective: own, else the company's
+  level?: Seniority;
+  level_inferred?: boolean;
+  warmth: number;
+  interest: number;
+  size: number;
+  suggest_piece: boolean;
 }
 
 export interface Touch {
@@ -156,12 +180,13 @@ export interface Touch {
   by?: string;
   url?: string;
   note?: string;
+  content_id?: string;
 }
 
 export interface Signal {
   id: string;
   at: string;
-  company_id: string;
+  company_id?: string;
   person_id?: string;
   person_name?: string;
   category: SignalCategory;
@@ -199,8 +224,96 @@ export interface Settings {
   research_rules: string;
   currency: string;
   fx?: Record<string, number>;
-  pipedrive: { pipeline_id?: number; stage_id?: number; deal_title_suffix?: string };
+  pipedrive: {
+    pipeline_id?: number;
+    stage_id?: number;
+    deal_title_suffix?: string;
+    targets?: Record<string, { pipeline_id?: number; stage_id?: number }>;
+  };
   weekly_targets: { touches: number; connections: number; guest_invites: number; offers: number; meetings: number };
+  people_per_company: number;
+}
+
+export type ContentKind = "article" | "post" | "episode" | "webinar" | "video";
+export interface ContentPiece {
+  id: string;
+  title: string;
+  kind: ContentKind;
+  url?: string;
+  published_at?: string;
+  channel?: string; // habr | blog | linkedin | youtube | podcast
+  person_ids?: string[];
+  company_ids?: string[];
+  notes?: string;
+  created_at?: string;
+  created_by?: string;
+}
+export interface ContentInput {
+  title?: string;
+  kind?: ContentKind;
+  url?: string;
+  published_at?: string;
+  channel?: string;
+  person_ids?: string[];
+  company_ids?: string[];
+  notes?: string;
+}
+
+export type FeedbackStatus = "open" | "done" | "wontfix";
+export interface Feedback {
+  id: string;
+  element: string; // the data-fb id
+  route: string;
+  label?: string;
+  text: string;
+  author: string;
+  at: string;
+  status: FeedbackStatus;
+  replies: { by: string; at: string; text: string }[];
+}
+export interface FeedbackInput {
+  element: string;
+  route: string;
+  label?: string;
+  text: string;
+}
+
+export type ActionKind = "push" | "write" | "connect" | "invite_guest" | "share" | "ping" | "engage" | "news" | "update";
+export interface ActionItem {
+  person_id?: string;
+  company_id?: string;
+  category: Segment;
+  owner?: string;
+  reasons: string[];
+  touch?: TouchKind; // what the do-button logs; none: the row opens
+  content_id?: string;
+  url?: string;
+  signal?: { id: string; at: string; title: string };
+  warmth: number;
+  interest: number;
+  quiet_days?: number | null;
+  research?: boolean;
+  people?: boolean;
+}
+export interface ActionGroup {
+  kind: ActionKind;
+  title: string;
+  items: ActionItem[];
+}
+export interface SegmentInfo {
+  id: Segment;
+  person_centred: boolean;
+  deals: boolean;
+}
+
+/** One week of a dossier's score lines (GET /api/x/sales/history). */
+export interface ScorePoint {
+  week_start: string;
+  week_end: string;
+  warmth: number;
+  interest: number;
+  touches: string[];
+  signals: string[];
 }
 
 export interface Today {
@@ -220,6 +333,10 @@ export interface SalesState {
   touches: Touch[];
   signals: Signal[];
   events: SalesEvent[];
+  content: ContentPiece[];
+  feedback: Feedback[];
+  actions: ActionGroup[];
+  segments: SegmentInfo[];
   today: Today;
   me: string; // the visitor's login
   can_write: boolean;
@@ -237,6 +354,10 @@ export interface CompanyInput {
   tags?: string[];
   notes?: string;
   parked?: boolean;
+  employees?: number;
+  revenue_usd?: number;
+  industry?: string;
+  country?: string;
 }
 export interface PersonInput {
   name?: string;
@@ -249,6 +370,8 @@ export interface PersonInput {
   location?: string;
   owner?: string;
   notes?: string;
+  seniority?: Seniority | "";
+  segment?: Segment | "";
 }
 export interface TouchInput {
   kind: TouchKind;
@@ -257,9 +380,10 @@ export interface TouchInput {
   at?: string; // default: today
   url?: string;
   note?: string;
+  content_id?: string;
 }
 export interface SignalInput {
-  company_id: string;
+  company_id?: string;
   person_id?: string;
   person_name?: string;
   category: SignalCategory;

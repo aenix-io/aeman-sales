@@ -232,3 +232,20 @@ func TestEffectiveSegmentInProgress(t *testing.T) {
 		t.Fatalf("dream100 keeps only its own: %+v", p.Now)
 	}
 }
+
+func TestSegmentInfos(t *testing.T) {
+	v := Derive(Dataset{Settings: DefaultSettings()}, day)
+	var centred, noDeals []Segment
+	for _, s := range v.Segments {
+		if s.PersonCentred {
+			centred = append(centred, s.ID)
+		}
+		if !s.Deals {
+			noDeals = append(noDeals, s.ID)
+		}
+	}
+	if len(v.Segments) != 7 || !reflect.DeepEqual(centred, []Segment{SegmentIndustry, SegmentScience, SegmentFoundation, SegmentCommunity}) ||
+		!reflect.DeepEqual(noDeals, []Segment{SegmentFoundation, SegmentCommunity}) {
+		t.Fatalf("segments %+v", v.Segments)
+	}
+}

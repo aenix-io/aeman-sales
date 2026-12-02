@@ -29,6 +29,11 @@ export interface SalesCtx {
    *  mutation's answer, or to {ok: false} after toasting its error. */
   run: <T>(fn: () => Promise<T>) => Promise<RunResult<T>>;
   toast: (t: ToastInput) => void;
+  /** feedbackMode: the sales team is commenting on the interface (Shift+F). */
+  feedbackMode: boolean;
+  setFeedbackMode: (on: boolean) => void;
+  /** openPanel: the side panel of a company or a person, over any screen (?panel=). */
+  openPanel: (kind: "company" | "person", id: string) => void;
 }
 
 const Ctx = createContext<SalesCtx | null>(null);

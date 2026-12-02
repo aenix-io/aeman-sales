@@ -79,7 +79,7 @@ export function SignalsScreen() {
       ) : (
         <ol className="sales-feed">
           {rows.map((s) => {
-            const co = companies.get(s.company_id);
+            const co = s.company_id ? companies.get(s.company_id) : undefined;
             const p = s.person_id ? people.get(s.person_id) : undefined;
             return (
               <li key={s.id} className="sales-feed-item">

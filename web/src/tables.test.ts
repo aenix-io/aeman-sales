@@ -30,6 +30,12 @@ function company(over: Partial<Company> & { id: string; name: string }): Company
     due: false,
     can_push: false,
     attention: [],
+    warmth: 0,
+    interest: 0,
+    size: 50,
+    covered: 0,
+    coverage_target: 4,
+    suggest_piece: false,
     ...over,
   };
 }
@@ -46,6 +52,11 @@ function person(over: Partial<Person> & { id: string; name: string }): Person {
     next_step: "",
     guest_invited: false,
     attention: [],
+    category: "dream100",
+    warmth: 0,
+    interest: 0,
+    size: 25,
+    suggest_piece: false,
     ...over,
   };
 }

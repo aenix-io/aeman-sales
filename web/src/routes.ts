@@ -2,6 +2,7 @@
 // query string. Pure; SalesApp pushes and pops these through history.
 
 export type View =
+  | "actions"
   | "today"
   | "map"
   | "progress"
@@ -13,9 +14,10 @@ export type View =
   | "alumni"
   | "pipeline"
   | "import"
+  | "feedback"
   | "settings";
 
-export type Tab = Exclude<View, "company" | "person">;
+export type Tab = Exclude<View, "company" | "person" | "today">;
 
 export interface Route {
   view: View;
@@ -24,7 +26,7 @@ export interface Route {
 }
 
 export const TABS: readonly { tab: Tab; label: string }[] = [
-  { tab: "today", label: "Today" },
+  { tab: "actions", label: "Actions" },
   { tab: "map", label: "Map" },
   { tab: "progress", label: "Progress" },
   { tab: "companies", label: "Companies" },
@@ -32,11 +34,13 @@ export const TABS: readonly { tab: Tab; label: string }[] = [
   { tab: "signals", label: "Signals" },
   { tab: "alumni", label: "Alumni" },
   { tab: "pipeline", label: "Pipeline" },
+  { tab: "feedback", label: "Feedback" },
   { tab: "import", label: "Import" },
   { tab: "settings", label: "Settings" },
 ];
 
-const LISTS = new Set<string>(["map", "progress", "companies", "people", "signals", "alumni", "pipeline", "import", "settings"]);
+/** today: the old landing, now a section of Actions; its address still works. */
+const LISTS = new Set<string>(["today", "map", "progress", "companies", "people", "signals", "alumni", "pipeline", "feedback", "import", "settings"]);
 
 /** SALES_BASE: where the module lives — aeman mounts an extension at
  *  /x/<name>/ and the build's base is /x/sales/. */
@@ -66,13 +70,13 @@ export function parseRoute(pathname: string, search: string): Route {
     }
     return { view: parts[0] === "companies" ? "company" : "person", id, query };
   }
-  return { view: "today", query: parts.length === 0 ? query : {} };
+  return { view: "actions", query: parts.length === 0 ? query : {} };
 }
 
 export function routeHref(route: Route): string {
   let path = SALES_BASE;
   switch (route.view) {
-    case "today":
+    case "actions":
       path += "/";
       break;
     case "company":
@@ -114,6 +118,9 @@ export function tabOf(view: View): Tab {
   if (view === "person") {
     return "people";
   }
+  if (view === "today") {
+    return "actions";
+  }
   return view;
 }
 
@@ -131,4 +138,18 @@ export function dealUrl(base: string | undefined, dealId: number | undefined): s
     return undefined;
   }
   return `${base.replace(/\/+$/, "")}/deal/${dealId}`;
+}
+
+/** The side panel's address: ?panel=c:<id> for a company, p:<id> for a person. */
+export type PanelRef = { kind: "company" | "person"; id: string };
+
+export function parsePanel(v: string | undefined): PanelRef | undefined {
+  if (!v || v.length < 3 || v[1] !== ":" || (v[0] !== "c" && v[0] !== "p")) {
+    return undefined;
+  }
+  return { kind: v[0] === "c" ? "company" : "person", id: v.slice(2) };
+}
+
+export function panelValue(kind: "company" | "person", id: string): string {
+  return `${kind === "company" ? "c" : "p"}:${id}`;
 }

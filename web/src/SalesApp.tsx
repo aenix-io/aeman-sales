@@ -9,7 +9,7 @@ import { Logo } from "./Logo";
 import { applyAppearance, readAppearance } from "./theme";
 import { isNoAccess, salesApi, SalesError } from "./api";
 import { indexState, SalesProvider, type RunResult, type SalesCtx, type ToastInput } from "./context";
-import { companyHref, parseRoute, SALES_BASE, personHref, routeHref, TABS, tabOf, withQuery, type Route } from "./routes";
+import { companyHref, panelValue, parseRoute, SALES_BASE, personHref, routeHref, TABS, tabOf, withQuery, type Route } from "./routes";
 import { CompaniesScreen } from "./screens/Companies";
 import { CompanyDossier } from "./screens/CompanyDossier";
 import { ImportScreen } from "./screens/Import";
@@ -21,10 +21,15 @@ import { PipelineScreen } from "./screens/Pipeline";
 import { SettingsScreen } from "./screens/Settings";
 import { SignalsScreen } from "./screens/Signals";
 import { TodayScreen } from "./screens/Today";
+import { ActionsScreen } from "./screens/Actions";
+import { FeedbackScreen } from "./screens/Feedback";
+import { FeedbackLayer } from "./feedback";
+import { SidePanel } from "./SidePanel";
 import { searchSales } from "./tables";
 import type { SalesState } from "./types";
 import "./base.css";
 import "./sales.css";
+import "./v2.css";
 
 const POLL_MS = 60_000;
 
@@ -75,8 +80,12 @@ function Screen({ route }: { route: Route }) {
       return <ImportScreen />;
     case "settings":
       return <SettingsScreen />;
-    default:
+    case "feedback":
+      return <FeedbackScreen />;
+    case "today":
       return <TodayScreen />;
+    default:
+      return <ActionsScreen />;
   }
 }
 
@@ -219,6 +228,18 @@ export function SalesApp() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const seq = useRef(0);
   const toastSeq = useRef(0);
+  const [feedbackMode, setFeedbackMode] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.shiftKey && (e.key === "F" || e.key === "f") && !e.metaKey && !e.ctrlKey && !e.altKey && !typing(document.activeElement)) {
+        e.preventDefault();
+        setFeedbackMode((on) => !on);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     document.title = "Sales · aeman";
@@ -317,12 +338,15 @@ export function SalesApp() {
       setQuery,
       run,
       toast,
+      feedbackMode,
+      setFeedbackMode,
+      openPanel: (kind: "company" | "person", id: string) => setQuery({ panel: panelValue(kind, id) }),
     };
-  }, [state, route, navigate, setQuery, run, toast]);
+  }, [state, route, navigate, setQuery, run, toast, feedbackMode]);
 
   const active = tabOf(route.view);
   const header = (
-    <header className="app-header sales-header">
+    <header className="app-header sales-header" data-fb="header">
       <div className="brand">
         <a href={`${SALES_BASE}/`} className="sales-brand" onClick={(e) => { e.preventDefault(); navigate(`${SALES_BASE}/`); }}>
           <Logo className="brand-logo" />
@@ -330,7 +354,7 @@ export function SalesApp() {
         </a>
       </div>
       {load.kind === "ok" && (
-        <nav className="sales-tabs" aria-label="Sales">
+        <nav className="sales-tabs" aria-label="Sales" data-fb="tabs">
           {TABS.map((t) => {
             const href = routeHref({ view: t.tab, query: {} });
             return (
@@ -338,6 +362,7 @@ export function SalesApp() {
                 key={t.tab}
                 href={href}
                 className={t.tab === active ? "sales-tab sales-tab-on" : "sales-tab"}
+                data-fb={`tab.${t.tab}`}
                 aria-current={t.tab === active ? "page" : undefined}
                 onClick={(e) => {
                   if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
@@ -355,6 +380,17 @@ export function SalesApp() {
       )}
       <div className="account sales-account">
         {state && load.kind === "ok" && <Search state={state} navigate={navigate} />}
+        {state && load.kind === "ok" && state.can_write && (
+          <button
+            type="button"
+            className={`btn sales-fb-toggle${feedbackMode ? " sales-fb-toggle-on" : ""}`}
+            aria-pressed={feedbackMode}
+            title="Comment on any part of the interface (Shift+F)"
+            onClick={() => setFeedbackMode(!feedbackMode)}
+          >
+            {feedbackMode ? "Leave feedback mode" : "Feedback"}
+          </button>
+        )}
         <a href="/" className="btn">
           Board
         </a>
@@ -363,9 +399,9 @@ export function SalesApp() {
   );
 
   return (
-    <div className="sales-app">
+    <div className={`sales-app${feedbackMode ? " sales-app-fb" : ""}`}>
       {header}
-      <main className="sales-main">
+      <main className="sales-main" data-fb={`screen.${route.view}`}>
         {load.kind === "loading" && !state && <p className="sales-center-note sales-muted">Loading…</p>}
         {load.kind === "noaccess" && (
           <div className="sales-center-note">
@@ -386,6 +422,8 @@ export function SalesApp() {
         {ctx && load.kind === "ok" && (
           <SalesProvider value={ctx}>
             <Screen route={route} />
+            {route.query.panel && <SidePanel value={route.query.panel} />}
+            {feedbackMode && <FeedbackLayer />}
           </SalesProvider>
         )}
       </main>
