@@ -103,3 +103,19 @@ func TestPlanWeek(t *testing.T) {
 		t.Fatalf("an open task is listed once, the day it opens:\n%s", text)
 	}
 }
+
+func TestPlanWeekApprovesTheWaitingDraftsToday(t *testing.T) {
+	d := v3Dataset()
+	d.Sequences = []Sequence{{CompanyID: "c1", Playbook: "warm", PersonID: "p1", Step: "intro", StepSince: day, Status: SeqActive, StartedAt: day, RoundSince: day}}
+	d.Drafts = []Draft{{ID: "d1", CompanyID: "c1", PersonID: "p1", Step: "intro", Status: DraftWaiting, Subject: "Acme and Cozystack"}}
+	var text []string
+	for _, p := range PlanWeek(d, day, 7) {
+		if p.CompanyID == "c1" {
+			text = append(text, p.Date+" "+p.Kind+" "+p.Text)
+		}
+	}
+	got := strings.Join(text, "\n")
+	if !strings.Contains(got, day+" email Acme and Cozystack → Ann Berg") || !strings.Contains(got, "2026-12-04 task") {
+		t.Fatalf("a waiting draft counts as sent today and the steps after it follow:\n%s", got)
+	}
+}

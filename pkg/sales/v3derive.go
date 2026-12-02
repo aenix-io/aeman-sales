@@ -192,7 +192,8 @@ type PlanItem struct {
 }
 
 // PlanWeek is what the sequences will do in the coming days if nobody
-// answers and every draft is approved the day it is made: Advance run day
+// answers and every draft is approved the day it is made (the waiting ones
+// today): Advance run day
 // by day over a copy. Sequences not started yet start on the first day.
 func PlanWeek(d Dataset, today string, days int) []PlanItem {
 	now, ok := Day(today)
@@ -209,8 +210,16 @@ func PlanWeek(d Dataset, today string, days int) []PlanItem {
 	for _, s := range d.Sequences {
 		states[s.CompanyID] = s
 	}
+	// The drafts waiting now are approved today, like the ones to come.
 	drafts := append([]Draft(nil), d.Drafts...)
 	out := []PlanItem{}
+	for i := range drafts {
+		if drafts[i].Open() {
+			drafts[i].Status, drafts[i].SentAt = DraftSent, today
+			out = append(out, PlanItem{Date: today, CompanyID: drafts[i].CompanyID, PersonID: drafts[i].PersonID, Kind: "email",
+				Text: drafts[i].Subject + " → " + nameOf(people, drafts[i].PersonID)})
+		}
+	}
 	for i := range days {
 		day := now.AddDate(0, 0, i).Format("2006-01-02")
 		for _, c := range d.Companies {

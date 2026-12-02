@@ -90,6 +90,9 @@ export function MailboxesScreen() {
     // Opened before the request so the browser lets the popup through.
     const win = window.open("", "aeman-sales-mailbox", "width=520,height=680");
     const r = await run(() => salesApi.connectMailbox(email.trim()));
+    if (r.ok) {
+      setEmail("");
+    }
     if (r.ok && win) {
       win.location.href = r.value.url;
     } else if (r.ok) {

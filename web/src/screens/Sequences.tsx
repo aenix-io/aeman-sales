@@ -161,7 +161,7 @@ export function PlaybookPreview({ pb }: { pb: Playbook }) {
   return (
     <div className="sales-pb-preview" data-fb="playbooks.preview">
       <p className="sales-muted">
-        {pb.applies_to.manual ? "Started by hand only" : `Enrols ${pb.applies_to.segment ? segmentLabel(pb.applies_to.segment) : "every"} company${pb.applies_to.tier ? ` of tier ${pb.applies_to.tier}` : ""}`}
+        {pb.applies_to.manual ? "Started by hand only" : `Enrols every ${pb.applies_to.segment ? `${segmentLabel(pb.applies_to.segment)} ` : ""}company${pb.applies_to.tier ? ` of tier ${pb.applies_to.tier}` : ""} on its own`}
         {pb.roles.length > 0 && <> · works through {pb.roles.map((r) => r.replace("_", " ")).join(", then ")}, then the rest by seniority</>}
       </p>
       <ol className="sales-pb-steps">
