@@ -6,19 +6,26 @@ import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { salesApi } from "./api";
 import { AsyncButton, Dialog, ExternalLink, Field, StageChip } from "./components";
 import { useSales } from "./context";
-import { dealUrl } from "./routes";
+import { companyHref, dealUrl, personHref } from "./routes";
 import {
   APPEARANCE_FORMATS,
+  CHANNEL_OPTIONS,
+  CONTENT_KIND_OPTIONS,
   ROLES,
   SEGMENTS,
+  SENIORITIES,
   SIGNAL_CATEGORIES,
   categoryLabel,
   roleLabel,
   segmentLabel,
+  seniorityLabel,
 } from "./kinds";
 import type {
   Company,
   CompanyInput,
+  ContentInput,
+  ContentKind,
+  Seniority,
   EventInput,
   Person,
   PersonInput,
@@ -99,6 +106,10 @@ export function CompanyForm({ company, onClose }: { company?: Company; onClose: 
     tier: company?.tier ?? 2,
     owner: company?.owner ?? state.me,
     notes: company?.notes ?? "",
+    employees: company?.employees ?? 0,
+    revenue_usd: company?.revenue_usd ?? 0,
+    industry: company?.industry ?? "",
+    country: company?.country ?? "",
   });
   const set = (patch: Partial<CompanyInput>) => setV((o) => ({ ...o, ...patch }));
   const ownerList = owners(state.companies, state.me);
@@ -109,7 +120,7 @@ export function CompanyForm({ company, onClose }: { company?: Company; onClose: 
     const res = await run(() => salesApi.createCompany(v));
     const id = res.ok ? (res.value as { id?: string } | undefined)?.id : undefined;
     if (id) {
-      navigate(`/sales/companies/${encodeURIComponent(id)}`);
+      navigate(companyHref(id));
     }
     return res.ok;
   };
@@ -142,6 +153,18 @@ export function CompanyForm({ company, onClose }: { company?: Company; onClose: 
           ))}
         </select>
       </Field>
+      <Field label="Employees">
+        <input type="number" min={0} value={v.employees || ""} onChange={(e) => set({ employees: Number(e.target.value) || 0 })} />
+      </Field>
+      <Field label="Annual revenue, USD">
+        <input type="number" min={0} value={v.revenue_usd || ""} onChange={(e) => set({ revenue_usd: Number(e.target.value) || 0 })} />
+      </Field>
+      <Field label="Industry">
+        <input value={v.industry} onChange={(e) => set({ industry: e.target.value })} />
+      </Field>
+      <Field label="Country">
+        <input value={v.country} onChange={(e) => set({ country: e.target.value })} />
+      </Field>
       <Field label="Owner">
         <input list="sales-owners" value={v.owner} onChange={(e) => set({ owner: e.target.value })} />
         <datalist id="sales-owners">
@@ -170,6 +193,8 @@ export function PersonForm({ person, companyId, onClose }: { person?: Person; co
     location: person?.location ?? "",
     owner: person?.owner ?? state.me,
     notes: person?.notes ?? "",
+    segment: person?.segment ?? "",
+    seniority: person?.seniority ?? "",
   });
   const set = (patch: Partial<PersonInput>) => setV((o) => ({ ...o, ...patch }));
   const companies = useMemo(() => [...state.companies].sort((a, b) => a.name.localeCompare(b.name)), [state.companies]);
@@ -181,7 +206,7 @@ export function PersonForm({ person, companyId, onClose }: { person?: Person; co
     const res = await run(() => salesApi.createPerson(body));
     const id = res.ok ? (res.value as { id?: string } | undefined)?.id : undefined;
     if (id && !companyId) {
-      navigate(`/sales/people/${encodeURIComponent(id)}`);
+      navigate(personHref(id));
     }
     return res.ok;
   };
@@ -214,6 +239,26 @@ export function PersonForm({ person, companyId, onClose }: { person?: Person; co
           {ROLES.map((r) => (
             <option key={r} value={r}>
               {roleLabel(r)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Category">
+        <select value={v.segment} onChange={(e) => set({ segment: e.target.value as Segment | "" })}>
+          <option value="">The company's</option>
+          {SEGMENTS.map((s) => (
+            <option key={s} value={s}>
+              {segmentLabel(s)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Seniority">
+        <select value={v.seniority} onChange={(e) => set({ seniority: e.target.value as Seniority | "" })}>
+          <option value="">Infer from the title</option>
+          {SENIORITIES.map((s) => (
+            <option key={s} value={s}>
+              {seniorityLabel(s)}
             </option>
           ))}
         </select>
@@ -537,5 +582,65 @@ export function PushForm({ company, onClose }: { company: Company; onClose: () =
         ))}
       </ul>
     </Dialog>
+  );
+}
+
+/** A content piece made for particular people or companies. */
+export function ContentForm({
+  personIds = [],
+  companyIds = [],
+  onClose,
+}: {
+  personIds?: string[];
+  companyIds?: string[];
+  onClose: () => void;
+}) {
+  const { run, people, companies } = useSales();
+  const [v, setV] = useState<ContentInput>({
+    title: "",
+    kind: "article",
+    channel: "habr",
+    url: "",
+    published_at: "",
+    person_ids: personIds,
+    company_ids: companyIds,
+  });
+  const set = (patch: Partial<ContentInput>) => setV((o) => ({ ...o, ...patch }));
+  const targets = [
+    ...(v.person_ids ?? []).map((id) => people.get(id)?.name ?? id),
+    ...(v.company_ids ?? []).map((id) => companies.get(id)?.name ?? id),
+  ];
+  const submit = async () => (await run(() => salesApi.createContent(v))).ok;
+  return (
+    <FormDialog title="Add a piece made for them" submitLabel="Add" onClose={onClose} onSubmit={submit}>
+      <Field label="Title" wide>
+        <input data-autofocus required value={v.title} onChange={(e) => set({ title: e.target.value })} />
+      </Field>
+      <Field label="Kind">
+        <select value={v.kind} onChange={(e) => set({ kind: e.target.value as ContentKind })}>
+          {CONTENT_KIND_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Channel">
+        <select value={v.channel} onChange={(e) => set({ channel: e.target.value })}>
+          {CHANNEL_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Address" wide>
+        <input value={v.url} placeholder="https://…" onChange={(e) => set({ url: e.target.value })} />
+      </Field>
+      <Field label="Published on (empty while a draft)">
+        <input type="date" value={v.published_at} onChange={(e) => set({ published_at: e.target.value })} />
+      </Field>
+      <p className="sales-muted sales-field-wide">Made for: {targets.join(", ") || "nobody yet"}</p>
+    </FormDialog>
   );
 }

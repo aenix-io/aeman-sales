@@ -6,7 +6,8 @@ import { useMemo, useState } from "react";
 import { AttentionMark, Chip, DataTable, Empty, Quiet, RelDate, StageChip, useSort, type Column } from "../components";
 import { Link, useSales } from "../context";
 import { CompanyForm } from "../forms";
-import { attentionLabel, COMPANY_ATTENTION, COMPANY_STAGES, PERSON_ATTENTION, SEGMENTS, kindLabel, segmentLabel, stageLabel } from "../kinds";
+import { CategoryBar, useCategory } from "../category";
+import { attentionLabel, COMPANY_ATTENTION, COMPANY_STAGES, PERSON_ATTENTION, kindLabel, segmentLabel, stageLabel } from "../kinds";
 import { companyHref, routeHref } from "../routes";
 import { companySortValue, filterCompanies } from "../tables";
 import type { Company } from "../types";
@@ -37,8 +38,9 @@ export function AttentionFilter({ value, of, onChange }: { value: string; of: "p
 }
 
 export function CompaniesScreen() {
-  const { state, route, setQuery, navigate, canWrite } = useSales();
+  const { state, route, setQuery, canWrite, openPanel } = useSales();
   const q = route.query;
+  const [cat, setCat] = useCategory(false);
   const sort = useSort("name");
   const [adding, setAdding] = useState(false);
   const stale = state.settings.stale_days;
@@ -46,7 +48,8 @@ export function CompaniesScreen() {
     () => [...new Set(state.companies.map((c) => c.owner).filter((o): o is string => !!o))].sort(),
     [state.companies],
   );
-  const rows = filterCompanies(state.companies, q, stale);
+  const rows = filterCompanies(state.companies, { ...q, segment: cat }, stale);
+  const counts = Object.fromEntries(state.segments.map((x) => [x.id, state.companies.filter((c) => c.segment === x.id).length]));
 
   const columns: Column<Company>[] = [
     {
@@ -65,7 +68,6 @@ export function CompaniesScreen() {
       sort: (c) => companySortValue(c, "attention"),
       render: (c) => <AttentionMark attention={c.attention} of="company" />,
     },
-    { key: "segment", label: "Segment", sort: (c) => companySortValue(c, "segment"), render: (c) => segmentLabel(c.segment) },
     { key: "stage", label: "Stage", sort: (c) => companySortValue(c, "stage"), render: (c) => <StageChip stage={c.stage} of="company" /> },
     {
       key: "people",
@@ -75,6 +77,31 @@ export function CompaniesScreen() {
       render: (c) => (
         <span title={`${c.engaged_count} engaged of ${c.people_count}`}>
           {c.engaged_count}/{c.people_count}
+        </span>
+      ),
+    },
+    {
+      key: "warmth",
+      label: "Warmth",
+      numeric: true,
+      sort: (c) => companySortValue(c, "warmth"),
+      render: (c) => <span title="Our relationship, 0–100">{Math.round(c.warmth)}</span>,
+    },
+    {
+      key: "interest",
+      label: "Interest",
+      numeric: true,
+      sort: (c) => companySortValue(c, "interest"),
+      render: (c) => <span title="Their public interest, 0–100">{Math.round(c.interest)}</span>,
+    },
+    {
+      key: "coverage",
+      label: "Coverage",
+      numeric: true,
+      sort: (c) => companySortValue(c, "coverage"),
+      render: (c) => (
+        <span title={`${c.covered} of ${c.coverage_target} people engaged`} className={c.attention.includes("coverage") ? "sales-quiet-stale" : undefined}>
+          {c.covered}/{c.coverage_target}
         </span>
       ),
     },
@@ -119,18 +146,11 @@ export function CompaniesScreen() {
     },
   ];
 
-  const filtered = Object.keys(q).some((k) => k !== "sort" && k !== "dir");
+  const filtered = Object.keys(q).some((k) => k !== "sort" && k !== "dir" && k !== "cat" && k !== "panel");
   return (
     <div className="sales-page">
-      <div className="sales-filters">
-        <select aria-label="Segment" value={q.segment ?? ""} onChange={(e) => setQuery({ segment: e.target.value })}>
-          <option value="">All segments</option>
-          {SEGMENTS.map((s) => (
-            <option key={s} value={s}>
-              {segmentLabel(s)}
-            </option>
-          ))}
-        </select>
+      <CategoryBar value={cat} onChange={setCat} counts={counts} />
+      <div className="sales-filters" data-fb="companies.filters">
         <select aria-label="Stage" value={q.stage ?? ""} onChange={(e) => setQuery({ stage: e.target.value })}>
           <option value="">All stages</option>
           {COMPANY_STAGES.map((s) => (
@@ -184,9 +204,9 @@ export function CompaniesScreen() {
           columns={columns}
           rowKey={(c) => c.id}
           sort={sort}
-          onRowClick={(c) => navigate(companyHref(c.id))}
+          onRowClick={(c) => openPanel("company", c.id)}
           rowClass={(c) => (c.parked ? "sales-row-dim" : undefined)}
-          empty={filtered ? <Empty>No companies match these filters.</Empty> : undefined}
+          empty={<Empty>{filtered ? "No companies match these filters." : `No companies in ${segmentLabel(cat)}.`}</Empty>}
         />
       )}
       {adding && <CompanyForm onClose={() => setAdding(false)} />}

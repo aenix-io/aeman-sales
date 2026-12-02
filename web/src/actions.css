@@ -1,0 +1,160 @@
+/* ============================================================================
+   Actions: the day's to-do list, grouped.
+   ============================================================================ */
+.sales-act-group {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin-bottom: 10px;
+  background: var(--bg);
+}
+
+.sales-act-head {
+  margin: 0;
+  font-size: 15px;
+}
+
+.sales-act-head button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  background: none;
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--fg);
+  cursor: pointer;
+  text-align: left;
+}
+
+.sales-act-head button:disabled {
+  cursor: default;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.sales-act-caret {
+  width: 12px;
+  color: var(--muted);
+}
+
+.sales-act-none {
+  font-weight: 400;
+}
+
+.sales-act-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.sales-act-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.1fr) minmax(0, 2fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.sales-act-row:first-child {
+  border-top: none;
+}
+
+.sales-act-row:focus-visible {
+  outline: 2px solid var(--at-coverage);
+  outline-offset: -2px;
+}
+
+.sales-act-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sales-act-who .sales-muted {
+  font-size: 12px;
+}
+
+.sales-act-reasons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+}
+
+.sales-act-buttons {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.sales-act-done {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  background: var(--bg-soft);
+}
+
+.sales-act-batch {
+  margin-top: 22px;
+}
+
+.sales-target-seg {
+  min-width: 90px;
+  align-self: center;
+}
+
+@media (max-width: 760px) {
+  .sales-act-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sales-act-buttons {
+    justify-content: flex-start;
+  }
+}
+
+/* dossier parts: scores and the pieces made for them */
+.sales-score-now {
+  font-size: 18px;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.sales-scores-grid2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.sales-pieces {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sales-pieces li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .sales-scores-grid2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

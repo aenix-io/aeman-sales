@@ -7,7 +7,8 @@ import { Chip, Empty, ExternalLink, Quiet, RelDate, linkedinUrl } from "../compo
 import { Link, useSales } from "../context";
 import { absoluteDate } from "../format";
 import { MoveForm, PersonForm } from "../forms";
-import { PERSON_STAGES, roleLabel, stageLabel } from "../kinds";
+import { ContentSection, ScoresSection } from "../DossierParts";
+import { PERSON_STAGES, roleLabel, segmentLabel, seniorityLabel, stageLabel } from "../kinds";
 import { QuickLog } from "../QuickLog";
 import { companyHref, routeHref } from "../routes";
 import { Timeline } from "../Timeline";
@@ -53,11 +54,18 @@ export function PersonDossier({ id }: { id: string }) {
 
   return (
     <div className="sales-page">
-      <header className="sales-dossier-head">
+      <header className="sales-dossier-head" data-fb="person.head">
         <div className="sales-dossier-title">
           <h1>{person.name}</h1>
           {person.alumni && <Chip>Alumni</Chip>}
           {person.role && <Chip>{roleLabel(person.role)}</Chip>}
+          <Chip title={person.segment ? "Their own category" : "Their company's category"}>{segmentLabel(person.category)}</Chip>
+          {person.level && (
+            <Chip title={person.level_inferred ? "Inferred from the title" : "Seniority"}>
+              {seniorityLabel(person.level)}
+              {person.level_inferred ? " (from title)" : ""}
+            </Chip>
+          )}
         </div>
         <div className="sales-dossier-meta">
           {person.title && <span>{person.title}</span>}
@@ -87,7 +95,7 @@ export function PersonDossier({ id }: { id: string }) {
             ))}
           </div>
         )}
-        <div className="sales-dossier-actions">
+        <div className="sales-dossier-actions" data-fb="person.actions">
           <QuickLog personId={person.id} companyId={person.company_id} name={person.name} />
           {canWrite && (
             <>
@@ -155,6 +163,13 @@ export function PersonDossier({ id }: { id: string }) {
           </div>
         </div>
       )}
+
+      <ScoresSection target={{ person_id: person.id }} warmth={person.warmth} interest={person.interest} />
+
+      <ContentSection
+        personId={person.id}
+        suggest={person.suggest_piece ? `Warm and loud, and nothing is written for ${person.name} yet: a piece made for them would land now.` : undefined}
+      />
 
       <Timeline touches={touches} signals={signals} showPerson={false} showCompany />
 

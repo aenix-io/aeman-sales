@@ -23,13 +23,15 @@ import { SignalsScreen } from "./screens/Signals";
 import { TodayScreen } from "./screens/Today";
 import { ActionsScreen } from "./screens/Actions";
 import { FeedbackScreen } from "./screens/Feedback";
-import { FeedbackLayer } from "./feedback";
+import { FeedbackHighlight, FeedbackLayer } from "./feedback";
 import { SidePanel } from "./SidePanel";
 import { searchSales } from "./tables";
 import type { SalesState } from "./types";
 import "./base.css";
 import "./sales.css";
 import "./v2.css";
+import "./actions.css";
+import "./feedback.css";
 
 const POLL_MS = 60_000;
 
@@ -424,6 +426,7 @@ export function SalesApp() {
             <Screen route={route} />
             {route.query.panel && <SidePanel value={route.query.panel} />}
             {feedbackMode && <FeedbackLayer />}
+            {route.query.fb && <FeedbackHighlight />}
           </SalesProvider>
         )}
       </main>
