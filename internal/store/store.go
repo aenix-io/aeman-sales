@@ -39,7 +39,45 @@ const (
 	eventsDir    = "events"
 	contentDir   = "content"
 	feedbackDir  = "feedback"
+	playbooksDir = "playbooks"
+	templatesDir = "templates"
+	sequencesDir = "sequences"
+	draftsDir    = "drafts"
+	mailboxesDir = "mailboxes"
+	creditsDir   = "credits"
 )
+
+func playbookPath(id string) string { return playbooksDir + "/" + id + ".yaml" }
+func templatePath(id string) string { return templatesDir + "/" + id + ".md" }
+func sequencePath(id string) string { return sequencesDir + "/" + id + ".yaml" }
+func draftPath(id string) string    { return draftsDir + "/" + id + ".yaml" }
+func mailboxPath(id string) string  { return mailboxesDir + "/" + id + ".yaml" }
+
+// encodeTemplate writes a template as Markdown with YAML front matter.
+func encodeTemplate(t model.Template) ([]byte, error) {
+	front, err := yaml.Marshal(t)
+	if err != nil {
+		return nil, err
+	}
+	body := strings.TrimLeft(t.Body, "\n")
+	if body != "" && !strings.HasSuffix(body, "\n") {
+		body += "\n"
+	}
+	return []byte("---\n" + string(front) + "---\n" + body), nil
+}
+
+// decodeTemplate reads one.
+func decodeTemplate(raw []byte) (model.Template, error) {
+	var t model.Template
+	front, body := model.ParseTemplate(string(raw))
+	if front != "" {
+		if err := yaml.Unmarshal([]byte(front), &t); err != nil {
+			return t, err
+		}
+	}
+	t.Body = body
+	return t, nil
+}
 
 func companyPath(id string) string  { return companiesDir + "/" + id + ".yaml" }
 func personPath(id string) string   { return peopleDir + "/" + id + ".yaml" }
@@ -167,7 +205,8 @@ func load(repo *gitstore.Repo) (model.Dataset, map[string]string, error) {
 		return d, paths, err
 	}
 	err = tree.Files().ForEach(func(f *object.File) error {
-		if !strings.HasSuffix(f.Name, ".yaml") {
+		isTemplate := strings.HasPrefix(f.Name, templatesDir+"/") && strings.HasSuffix(f.Name, ".md")
+		if !strings.HasSuffix(f.Name, ".yaml") && !isTemplate {
 			return nil
 		}
 		rd, err := f.Reader()
@@ -179,7 +218,7 @@ func load(repo *gitstore.Repo) (model.Dataset, map[string]string, error) {
 		if err != nil {
 			return err
 		}
-		id := strings.TrimSuffix(path.Base(f.Name), ".yaml")
+		id := strings.TrimSuffix(strings.TrimSuffix(path.Base(f.Name), ".yaml"), ".md")
 		top := strings.SplitN(f.Name, "/", 2)[0]
 		var derr error
 		switch {
@@ -231,6 +270,8 @@ func load(repo *gitstore.Repo) (model.Dataset, map[string]string, error) {
 				x.ID = id
 				d.Feedback = append(d.Feedback, x)
 			}
+		default:
+			derr = loadV3(&d, paths, f.Name, top, id, raw, isTemplate)
 		}
 		if derr != nil {
 			slog.Warn("sales: skipping a file that does not decode", "path", f.Name, "err", derr)
@@ -249,6 +290,7 @@ func load(repo *gitstore.Repo) (model.Dataset, map[string]string, error) {
 	sort.Slice(d.Events, func(i, j int) bool { return d.Events[i].Date < d.Events[j].Date })
 	sort.Slice(d.Content, func(i, j int) bool { return d.Content[i].ID < d.Content[j].ID })
 	sort.Slice(d.Feedback, func(i, j int) bool { return d.Feedback[i].ID < d.Feedback[j].ID })
+	sortV3(&d)
 	return d, paths, nil
 }
 
@@ -264,6 +306,12 @@ func (s *Store) Data() model.Dataset {
 	d.Events = append([]model.Event(nil), d.Events...)
 	d.Content = append([]model.Content(nil), d.Content...)
 	d.Feedback = append([]model.Feedback(nil), d.Feedback...)
+	d.Playbooks = append([]model.Playbook(nil), d.Playbooks...)
+	d.Templates = append([]model.Template(nil), d.Templates...)
+	d.Sequences = append([]model.Sequence(nil), d.Sequences...)
+	d.Drafts = append([]model.Draft(nil), d.Drafts...)
+	d.Mailboxes = append([]model.Mailbox(nil), d.Mailboxes...)
+	d.Credits = append([]model.Credit(nil), d.Credits...)
 	return d
 }
 
@@ -284,11 +332,24 @@ type Change struct {
 	DeleteSignals   []string
 	DeleteEvents    []string
 	DeleteContent   []string
+	// v3
+	Playbooks       []model.Playbook
+	Templates       []model.Template
+	Sequences       []model.Sequence
+	Drafts          []model.Draft
+	Mailboxes       []model.Mailbox
+	Credits         []model.Credit
+	DeletePlaybooks []string
+	DeleteTemplates []string
+	DeleteSequences []string
+	DeleteDrafts    []string
+	DeleteMailboxes []string
 }
 
 func (c Change) empty() bool {
 	return c.Settings == nil && len(c.Companies)+len(c.People)+len(c.Touches)+len(c.Signals)+len(c.Events)+len(c.Content)+len(c.Feedback)+
-		len(c.DeleteCompanies)+len(c.DeletePeople)+len(c.DeleteTouches)+len(c.DeleteSignals)+len(c.DeleteEvents)+len(c.DeleteContent) == 0
+		len(c.DeleteCompanies)+len(c.DeletePeople)+len(c.DeleteTouches)+len(c.DeleteSignals)+len(c.DeleteEvents)+len(c.DeleteContent) == 0 &&
+		c.emptyV3()
 }
 
 // Apply writes a change as one commit by actor and applies it to the cache.
@@ -378,6 +439,11 @@ func (s *Store) Apply(actor, summary string, c Change) error {
 	for _, id := range c.DeleteContent {
 		del(contentPath(id))
 	}
+	v3, err := s.writesV3(c, newPaths)
+	if err != nil {
+		return err
+	}
+	writes = append(writes, v3...)
 	if _, err := s.repo.Commit(gitstore.Action{Name: "sales", Actor: actor, Summary: "sales: " + summary}, writes); err != nil {
 		return fmt.Errorf("sales: commit: %w", err)
 	}
@@ -402,6 +468,7 @@ func (s *Store) applyLocked(c Change, newPaths map[string]string) {
 	d.Events = upsert(d.Events, c.Events, func(x model.Event) string { return x.ID }, c.DeleteEvents)
 	d.Content = upsert(d.Content, c.Content, func(x model.Content) string { return x.ID }, c.DeleteContent)
 	d.Feedback = upsert(d.Feedback, c.Feedback, func(x model.Feedback) string { return x.ID }, nil)
+	applyV3(d, c)
 	for id, p := range newPaths {
 		s.paths[id] = p
 	}
