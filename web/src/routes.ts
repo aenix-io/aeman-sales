@@ -17,7 +17,8 @@ export type View =
   | "feedback"
   | "sequences"
   | "mailboxes"
-  | "settings";
+  | "settings"
+ | "access";
 
 export type Tab = Exclude<View, "company" | "person" | "today">;
 
@@ -41,10 +42,11 @@ export const TABS: readonly { tab: Tab; label: string }[] = [
   { tab: "feedback", label: "Feedback" },
   { tab: "import", label: "Import" },
   { tab: "settings", label: "Settings" },
+ { tab: "access", label: "Access" },
 ];
 
 /** today: the old landing, now a section of Actions; its address still works. */
-const LISTS = new Set<string>(["today", "map", "progress", "companies", "people", "signals", "alumni", "pipeline", "feedback", "import", "settings", "sequences", "mailboxes"]);
+const LISTS = new Set<string>(["today", "map", "progress", "companies", "people", "signals", "alumni", "pipeline", "feedback", "import", "settings", "sequences", "mailboxes", "access"]);
 
 /** SALES_BASE: where the module lives — aeman mounts an extension at
  *  /x/<name>/ and the build's base is /. */

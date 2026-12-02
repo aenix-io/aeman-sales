@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
+import { AccessScreen } from "./screens/Access";
 import { Logo } from "./Logo";
 import { applyAppearance, readAppearance } from "./theme";
 import { isNoAccess, salesApi, SalesError } from "./api";
@@ -84,7 +85,9 @@ function Screen({ route }: { route: Route }) {
       return <PipelineScreen />;
     case "import":
       return <ImportScreen />;
-    case "settings":
+    case "access":
+ return <AccessScreen />;
+ case "settings":
       return <SettingsScreen />;
     case "feedback":
       return <FeedbackScreen />;
@@ -365,7 +368,7 @@ export function SalesApp() {
       </div>
       {load.kind === "ok" && (
         <nav className="sales-tabs" aria-label="Sales" data-fb="tabs">
-          {TABS.map((t) => {
+          {TABS.filter((t) => !["access", "settings", "mailboxes"].includes(t.tab) || state?.can_admin).map((t) => {
             const href = routeHref({ view: t.tab, query: {} });
             return (
               <a
@@ -401,9 +404,8 @@ export function SalesApp() {
             {feedbackMode ? "Leave feedback mode" : "Feedback"}
           </button>
         )}
-        <a href="/" className="btn">
-          Board
-        </a>
+        {state?.aeman_url && <a href={state.aeman_url} className="btn">aeman</a>}
+        <form method="post" action="/auth/logout"><button className="btn" type="submit">Sign out</button></form>
       </div>
     </header>
   );

@@ -68,10 +68,12 @@ func New(cfg Config, svc *service.Service) *Server {
 	s := &Server{cfg: cfg, svc: svc, auth: newAuth(cfg)}
 	mux := http.NewServeMux()
 	s.registerAuth(mux)
+	s.registerAccess(mux)
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /.well-known/", http.NotFound)
 	h := api.NewHandler(svc, s.visitor)
 	h.PublicURL = cfg.PublicURL
+	h.AemanURL = cfg.AemanURL
 	h.Register(mux)
 	mux.HandleFunc("POST /hooks/pipedrive", s.pipedriveHook)
 	mux.Handle("/mcp", s.mcpHandler())
@@ -83,6 +85,11 @@ func New(cfg Config, svc *service.Service) *Server {
 		if strings.HasPrefix(r.URL.Path, "/api/") && r.Method != "GET" && r.Method != "HEAD" && r.Method != "OPTIONS" && cfg.DevLogin == "" && !s.sameOrigin(r) {
 			api.WriteProblem(w, 403, "originRefused", "origin refused")
 			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/") && adminPath(r.URL.Path) {
+			if _, ok := s.admin(w, r); !ok {
+				return
+			}
 		}
 		mux.ServeHTTP(w, r)
 	})
@@ -108,13 +115,6 @@ func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
-}
-
-func (s *Server) visitor(_ *http.Request) (service.Visitor, error) {
-	if s.cfg.DevLogin != "" {
-		return service.Visitor{Login: s.cfg.DevLogin, CanRead: true, CanWrite: true}, nil
-	}
-	return service.Visitor{}, errors.New("sign-in required")
 }
 
 // mcpHandler serves the sales tools, stateless (every request stands on

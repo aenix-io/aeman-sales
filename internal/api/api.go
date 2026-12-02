@@ -31,6 +31,7 @@ type Handler struct {
 	// PublicURL is aeman's address as visitors reach it, for the mailbox
 	// sign-in's return address; empty reads it from the request.
 	PublicURL string
+	AemanURL  string
 }
 
 // NewHandler builds the REST surface over the service.
@@ -74,6 +75,8 @@ func writeErr(w http.ResponseWriter, err error) {
 type StateResponse struct {
 	model.View
 	Me        string        `json:"me"`
+	CanAdmin  bool          `json:"can_admin"`
+	AemanURL  string        `json:"aeman_url,omitempty"`
 	CanWrite  bool          `json:"can_write"`
 	Pipedrive PipedriveInfo `json:"pipedrive"`
 	// Connectors says which outside services are switched on.
@@ -129,7 +132,7 @@ func (h *Handler) registerReads(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET "+Prefix+"/state", read(func(w http.ResponseWriter, _ *http.Request, v Visitor) {
 		ok, url := h.svc.PipedriveInfo()
-		writeJSON(w, http.StatusOK, StateResponse{View: h.svc.View(), Me: v.Login, CanWrite: v.CanWrite, Pipedrive: PipedriveInfo{Configured: ok, URL: url, ReadOnly: h.svc.PipedriveReadOnly},
+		writeJSON(w, http.StatusOK, StateResponse{View: h.svc.View(), Me: v.Login, CanAdmin: v.CanAdmin, AemanURL: h.AemanURL, CanWrite: v.CanWrite, Pipedrive: PipedriveInfo{Configured: ok, URL: url, ReadOnly: h.svc.PipedriveReadOnly},
 			Connectors: h.svc.Connectors()})
 	}))
 	mux.HandleFunc("GET "+Prefix+"/progress", read(func(w http.ResponseWriter, r *http.Request, _ Visitor) {

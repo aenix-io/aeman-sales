@@ -1,0 +1,43 @@
+package access
+
+import "testing"
+
+func TestPolicy(t *testing.T) {
+	p := Policy{Users: map[string]User{"tim": {GitHub: "octocat", Emails: []string{"tim@example.com"}}, "anna": {Emails: []string{"anna@example.com"}}}, Admins: []string{"tim"}, Bindings: []Binding{{Role: "editor", Users: []string{"anna"}}, {Role: "viewer", Groups: []string{"domain:team.example"}}}}
+	for _, tc := range []struct {
+		principal                string
+		emails                   []string
+		user                     string
+		admit, view, edit, admin bool
+	}{
+		{"github:octocat", nil, "tim", true, true, true, true},
+		{"oidc:tim@example.com", []string{"tim@example.com"}, "tim", true, true, true, true},
+		{"oidc:anna@example.com", []string{"anna@example.com"}, "anna", true, true, true, false},
+		{"oidc:guest@team.example", []string{"guest@team.example"}, "oidc:guest", true, true, false, false},
+		{"github:stranger", nil, "", false, false, false, false},
+	} {
+		g := p.Resolve(tc.principal, tc.emails, nil, nil)
+		if g.User != tc.user || g.Admitted != tc.admit || g.View != tc.view || g.Edit != tc.edit || g.Admin != tc.admin {
+			t.Errorf("%s: %+v", tc.principal, g)
+		}
+	}
+	g := (Policy{}).Resolve("github:first", nil, nil, []string{"github:first"})
+	if !g.Admin || g.User != "first" {
+		t.Fatal(g)
+	}
+}
+func TestValidation(t *testing.T) {
+	for name, p := range map[string]Policy{
+		"unknown role":       {Bindings: []Binding{{Role: "missing"}}},
+		"duplicate identity": {Users: map[string]User{"a": {GitHub: "same"}, "b": {GitHub: "same"}}},
+		"lockout":            {},
+		"unknown admin":      {Admins: []string{"missing"}},
+	} {
+		if err := p.Validate(nil); err == nil {
+			t.Errorf("accepted %s", name)
+		}
+	}
+	if err := (Policy{}).Validate([]string{"github:root"}); err != nil {
+		t.Fatal(err)
+	}
+}

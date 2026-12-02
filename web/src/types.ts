@@ -368,6 +368,8 @@ export interface SalesState {
   today: Today;
   me: string; // the visitor's login
   can_write: boolean;
+ can_admin?: boolean;
+ aeman_url?: string;
   pipedrive: { configured: boolean; url?: string; read_only?: boolean }; // url: https://<domain>.pipedrive.com; read_only: the hand-over is refused on this server
   // v3
   playbooks: Playbook[];

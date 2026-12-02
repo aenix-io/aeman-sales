@@ -298,6 +298,9 @@ func (s *Server) githubIdentity(ctx context.Context, session persistedSession) (
 		return session, err
 	}
 	session.Principal = "github:" + strings.ToLower(user.Login)
+	if err := s.githubGroups(ctx, &session); err != nil {
+		return session, err
+	}
 	for _, e := range emails {
 		if e.Verified {
 			session.Emails = append(session.Emails, strings.ToLower(e.Email))
@@ -305,7 +308,7 @@ func (s *Server) githubIdentity(ctx context.Context, session persistedSession) (
 	}
 	return session, nil
 }
-func (s *Server) admitted(_ persistedSession) bool { return false }
+
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	if !s.sameOrigin(r) {
 		api.WriteProblem(w, 403, "originRefused", "origin refused")
@@ -319,4 +322,67 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	}
 	s.auth.cookie(w, sessionCookie, "", -1)
 	http.Redirect(w, r, "/auth/login", 303)
+}
+
+// refreshSession serializes GitHub's single-use refresh token exchange.
+func (s *Server) refreshSession(ctx context.Context, id string) (persistedSession, bool) {
+	a := s.auth
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	session, ok := a.sessions[id]
+	if !ok || time.Since(session.Created) >= sessionTTL {
+		return persistedSession{}, false
+	}
+	if !strings.HasPrefix(session.Principal, "github:") || session.TokenExpiry.IsZero() || time.Until(session.TokenExpiry) > time.Minute {
+		return session, true
+	}
+	if session.Refresh == "" {
+		delete(a.sessions, id)
+		_ = a.saveLocked()
+		return persistedSession{}, false
+	}
+	cfg, _, err := s.provider(ctx, "github")
+	if err != nil {
+		return persistedSession{}, false
+	}
+	old := &oauth2.Token{AccessToken: session.Token, RefreshToken: session.Refresh, Expiry: time.Now().Add(-time.Second)}
+	token, err := cfg.TokenSource(ctx, old).Token()
+	if err != nil {
+		delete(a.sessions, id)
+		_ = a.saveLocked()
+		return persistedSession{}, false
+	}
+	session.Token, session.Refresh, session.TokenExpiry = token.AccessToken, token.RefreshToken, token.Expiry
+	a.sessions[id] = session
+	if err = a.saveLocked(); err != nil {
+		return persistedSession{}, false
+	}
+	return session, true
+}
+
+func (s *Server) githubGroups(ctx context.Context, session *persistedSession) error {
+	if s.svc == nil {
+		return nil
+	}
+	policy, err := s.svc.AccessPolicy()
+	if err != nil {
+		return errors.New("access unavailable")
+	}
+	checked := map[string]bool{}
+	for _, binding := range policy.Bindings {
+		for _, group := range binding.Groups {
+			if !strings.HasPrefix(group, "github-org:") || checked[group] {
+				continue
+			}
+			checked[group] = true
+			org := strings.TrimPrefix(group, "github-org:")
+			var membership struct {
+				State string `json:"state"`
+			}
+			if s.githubJSON(ctx, session.Token, "/user/memberships/orgs/"+url.PathEscape(org), &membership) == nil && membership.State == "active" {
+				session.Groups = append(session.Groups, group)
+			}
+		}
+	}
+	return nil
 }
