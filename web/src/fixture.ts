@@ -52,6 +52,121 @@ function person(over: Partial<Person> & { id: string; name: string }): Person {
   };
 }
 
+/** The v3 part of the state: one playbook, two templates, two sequences, a
+ *  waiting draft, two mailboxes and the month's credits. */
+export const V3_STATE: Pick<SalesState, "playbooks" | "templates" | "sequences" | "drafts" | "mailboxes" | "credits" | "connectors"> = {
+  playbooks: [
+    {
+      id: "warm-intro",
+      name: "Dream 100 — warm intro",
+      applies_to: { segment: "dream100" },
+      roles: ["champion", "technical", "decision_maker"],
+      steps: [
+        { id: "intro", send: "email", to: "current", template: "intro", when: { stage_at_least: "connected" } },
+        { id: "wait1", wait: "5d" },
+        { id: "follow", send: "email", template: "follow-up", unless: { replied: true } },
+        { id: "switch", switch: "next_role", when: { any: [{ no_reply_after: "10d" }, { bounced: true }, { person_left: true }] } },
+      ],
+      on: { replied: { stop: true, log: "replied" }, meeting: { stop: true }, signal: { relevance_at_least: 3, restart_at: "intro", reason: "news" } },
+    },
+  ],
+  templates: [
+    { id: "intro", subject: "{{company}} and Cozystack", body: "Hi {{first_name}},\n\n{{personal}}\n\nBest, {{sender_name}}\n", approved_by: "tym83", approved_at: "2026-11-30" },
+    { id: "follow-up", subject: "Re: {{company}} and Cozystack", body: "Hi {{first_name}}, a short follow-up.\n" },
+  ],
+  sequences: [
+    {
+      company_id: "c1",
+      playbook: "warm-intro",
+      person_id: "p2",
+      step: "intro",
+      step_since: "2026-12-01",
+      status: "active",
+      started_at: "2026-12-01",
+      round: 0,
+      history: [
+        { at: "2026-12-01", kind: "start", step: "intro", person_id: "p2", reason: "started with Arno Diaz (technical)" },
+        { at: "2026-12-01", kind: "draft", step: "intro", person_id: "p2", draft_id: "dr1", reason: "a draft to Arno Diaz from intro" },
+      ],
+      playbook_name: "Dream 100 — warm intro",
+      person_name: "Arno Diaz",
+      step_kind: "email",
+      step_label: "Email: intro",
+      waiting: "a draft to Arno Diaz waits for approval",
+      draft_id: "dr1",
+    },
+    {
+      company_id: "c2",
+      playbook: "warm-intro",
+      person_id: "p3",
+      step: "li",
+      status: "paused",
+      status_reason: "holidays",
+      round: 1,
+      history: [],
+      playbook_name: "Dream 100 — warm intro",
+      person_name: "Bob Ito",
+      step_kind: "linkedin_task",
+      step_label: "LinkedIn: Comment on their latest post",
+      waiting: "holidays",
+    },
+  ],
+  drafts: [
+    {
+      id: "dr1",
+      company_id: "c1",
+      person_id: "p2",
+      playbook: "warm-intro",
+      step: "intro",
+      round: 0,
+      template: "intro",
+      to: "arno@acme.example",
+      subject: "Acme Cloud and Cozystack",
+      body: "Hi Arno,\n\n{{personal}}\n\nBest, Timur\n",
+      status: "waiting",
+      created_at: "2026-12-01T09:00:00Z",
+    },
+  ],
+  mailboxes: [
+    {
+      id: "m1",
+      email: "timur@aenix.io",
+      provider: "gmail",
+      paused: false,
+      connected_at: "2026-11-20T10:00:00Z",
+      warmup_id: "mr-1",
+      warmup_state: "warming",
+      warmup_score: 86,
+      cap_today: 38,
+      sent_today: 3,
+      ready: true,
+      connected: true,
+    },
+    {
+      id: "m2",
+      email: "andrei@aenix.io",
+      provider: "gmail",
+      paused: true,
+      connected_at: "2026-12-01T10:00:00Z",
+      warmup_state: "suspended",
+      warmup_score: 52,
+      cap_today: 5,
+      sent_today: 0,
+      ready: false,
+      not_ready: "andrei@aenix.io is paused",
+      connected: true,
+    },
+  ],
+  credits: { budget: 500, spent: 120, left: 380 },
+  connectors: {
+    crm: { configured: true, name: "pipedrive", webhooks: true },
+    enrichers: ["apollo", "clay"],
+    mail: { configured: true, provider: "gmail", can_connect: true },
+    warmup: { configured: true, name: "mailreach" },
+    linkedin: "manual",
+  },
+};
+
 export function salesState(over: Partial<SalesState> = {}): SalesState {
   return {
     settings: {
@@ -68,6 +183,8 @@ export function salesState(over: Partial<SalesState> = {}): SalesState {
       pipedrive: { deal_title_suffix: "Cozystack" },
       weekly_targets: { touches: 40, connections: 5, guest_invites: 2, offers: 3, meetings: 1 },
       people_per_company: 4,
+      mail: { daily_cap: 40, ramp_start: 5, ramp_per_day: 3, warmup_floor: 70, sender_name: "Timur" },
+      enrichment: { monthly_credits: 500 },
     },
     companies: [
       company({
@@ -197,6 +314,16 @@ export function salesState(over: Partial<SalesState> = {}): SalesState {
     ],
     actions: [
       { kind: "push", title: "Hand over", items: [{ company_id: "c4", category: "dream100", reasons: ["A commercial answer from Delta Person 8"], warmth: 92, interest: 80 }] },
+      {
+        kind: "approve",
+        title: "Approve and send",
+        items: [{ person_id: "p2", company_id: "c1", category: "dream100", reasons: ["“Acme Cloud and Cozystack” to arno@acme.example"], draft_id: "dr1", sequence: "c1", warmth: 10, interest: 5 }],
+      },
+      {
+        kind: "linkedin_task",
+        title: "LinkedIn tasks from sequences",
+        items: [{ person_id: "p3", company_id: "c2", category: "integrator", reasons: ["Comment on their latest post", "Integrators — demo first"], touch: "comment_post", sequence: "c2", warmth: 48, interest: 30 }],
+      },
       { kind: "write", title: "Write", items: [{ person_id: "p3", company_id: "c2", category: "integrator", reasons: ["Talk at KubeCon: “Running VMs on Kubernetes”"], touch: "offer", warmth: 48, interest: 30 }] },
       { kind: "connect", title: "Connect", items: [{ person_id: "p1", company_id: "c1", category: "dream100", reasons: ["3 public touches of ours, 1 reaction of theirs"], touch: "connect_sent", warmth: 40, interest: 39.3 }] },
       { kind: "invite_guest", title: "Invite as a guest", items: [] },
@@ -227,6 +354,7 @@ export function salesState(over: Partial<SalesState> = {}): SalesState {
     me: "tym83",
     can_write: true,
     pipedrive: { configured: true, url: "https://acme.pipedrive.com" },
+    ...V3_STATE,
     ...over,
   };
 }

@@ -66,6 +66,17 @@ export interface PipedriveLink {
   deal_id?: number;
   pushed_at?: string;
   pushed_by?: string;
+  // what Pipedrive's webhooks said of the deal since
+  pipeline_id?: number;
+  stage_id?: number;
+  status?: string;
+  stage_changed_at?: string;
+}
+
+/** Where an enriched field came from. */
+export interface Provenance {
+  source: string; // apollo | clay
+  at: string;
 }
 
 export interface LastTouch {
@@ -120,6 +131,8 @@ export interface Company {
   covered: number; // people at warming or beyond
   coverage_target: number;
   suggest_piece: boolean;
+  provenance?: Record<string, Provenance>;
+  sequence?: SequenceBrief; // the company's account sequence
 }
 
 export interface Employment {
@@ -232,6 +245,8 @@ export interface Settings {
   };
   weekly_targets: { touches: number; connections: number; guest_invites: number; offers: number; meetings: number };
   people_per_company: number;
+  mail: { daily_cap: number; ramp_start: number; ramp_per_day: number; warmup_floor: number; sender_name?: string };
+  enrichment: { monthly_credits: number; clay_people_routine?: string; clay_company_routine?: string };
 }
 
 export type ContentKind = "article" | "post" | "episode" | "webinar" | "video";
@@ -278,7 +293,18 @@ export interface FeedbackInput {
   text: string;
 }
 
-export type ActionKind = "push" | "write" | "connect" | "invite_guest" | "share" | "ping" | "engage" | "news" | "update";
+export type ActionKind =
+  | "push"
+  | "approve"
+  | "linkedin_task"
+  | "write"
+  | "connect"
+  | "invite_guest"
+  | "share"
+  | "ping"
+  | "engage"
+  | "news"
+  | "update";
 export interface ActionItem {
   person_id?: string;
   company_id?: string;
@@ -294,6 +320,8 @@ export interface ActionItem {
   quiet_days?: number | null;
   research?: boolean;
   people?: boolean;
+  draft_id?: string; // an approve row's draft
+  sequence?: string; // a task row's company
 }
 export interface ActionGroup {
   kind: ActionKind;
@@ -341,6 +369,195 @@ export interface SalesState {
   me: string; // the visitor's login
   can_write: boolean;
   pipedrive: { configured: boolean; url?: string; read_only?: boolean }; // url: https://<domain>.pipedrive.com; read_only: the hand-over is refused on this server
+  // v3
+  playbooks: Playbook[];
+  templates: Template[];
+  sequences: SequenceView[];
+  drafts: Draft[];
+  mailboxes: MailboxView[];
+  credits: { budget: number; spent: number; left: number };
+  connectors: Connectors;
+}
+
+// ---- v3: connectors, mailboxes, sequences (pkg/sales/v3model.go, v3derive.go) ----
+
+export interface Connectors {
+  crm: { configured: boolean; name?: string; read_only?: boolean; webhooks: boolean };
+  enrichers: string[];
+  mail: { configured: boolean; provider?: string; can_connect: boolean; why?: string };
+  warmup: { configured: boolean; name?: string };
+  linkedin: string; // always "manual"
+  fake?: boolean;
+}
+
+export interface MailboxView {
+  id: string;
+  email: string;
+  name?: string;
+  provider: string;
+  daily_cap?: number; // its own; 0 is the settings'
+  paused: boolean;
+  connected_at: string;
+  connected_by?: string;
+  warmup_id?: string;
+  warmup_state?: string;
+  warmup_score?: number;
+  warmup_at?: string;
+  health_error?: string;
+  health_at?: string;
+  // derived
+  cap_today: number;
+  sent_today: number;
+  ready: boolean;
+  not_ready?: string;
+  connected: boolean;
+}
+
+export interface Condition {
+  stage_at_least?: PersonStage;
+  replied?: boolean;
+  no_reply_after?: string;
+  bounced?: boolean;
+  person_left?: boolean;
+  any?: Condition[];
+  all?: Condition[];
+}
+
+export interface Step {
+  id: string;
+  send?: "email" | "linkedin_task" | "note";
+  to?: string;
+  template?: string;
+  wait?: string;
+  switch?: string;
+  when?: Condition;
+  unless?: Condition;
+  auto?: boolean;
+  task?: string;
+  touch?: TouchKind;
+  note?: string;
+}
+
+export interface Reaction {
+  stop?: boolean;
+  log?: string;
+  relevance_at_least?: number;
+  restart_at?: string;
+  reason?: string;
+}
+
+export interface Playbook {
+  id: string;
+  name: string;
+  applies_to: { segment?: Segment; tier?: number; manual?: boolean };
+  roles: Role[];
+  steps: Step[];
+  on: { replied?: Reaction; meeting?: Reaction; signal?: Reaction };
+}
+
+export interface PlaybookCheck {
+  playbook?: Playbook;
+  problem?: string;
+  yaml: string;
+}
+
+export interface Template {
+  id: string;
+  subject: string;
+  body: string;
+  approved_by?: string;
+  approved_at?: string;
+}
+
+export type SequenceStatus = "active" | "paused" | "stopped" | "done";
+
+export interface SeqEvent {
+  at: string;
+  kind: string;
+  step?: string;
+  person_id?: string;
+  draft_id?: string;
+  reason?: string;
+  by?: string;
+}
+
+export interface SequenceView {
+  company_id: string;
+  playbook: string;
+  person_id?: string;
+  step?: string;
+  step_since?: string;
+  status: SequenceStatus;
+  status_reason?: string;
+  started_at?: string;
+  round: number;
+  history: SeqEvent[];
+  // derived
+  playbook_name: string;
+  person_name?: string;
+  step_kind?: string;
+  step_label?: string;
+  waiting?: string;
+  task?: string;
+  task_touch?: TouchKind;
+  draft_id?: string;
+}
+
+export interface SequenceBrief {
+  playbook: string;
+  status: SequenceStatus;
+  step_label?: string;
+  person_id?: string;
+  waiting?: string;
+}
+
+export type DraftStatus = "waiting" | "approved" | "sent" | "skipped" | "failed";
+
+export interface Draft {
+  id: string;
+  company_id: string;
+  person_id: string;
+  playbook: string;
+  step: string;
+  round: number;
+  template: string;
+  to: string;
+  subject: string;
+  body: string;
+  personal?: string;
+  missing?: string[];
+  auto?: boolean;
+  edited?: boolean;
+  status: DraftStatus;
+  mailbox_id?: string;
+  thread_id?: string;
+  created_at: string;
+  decided_by?: string;
+  decided_at?: string;
+  sent_at?: string;
+  reply?: string;
+  reply_at?: string;
+  error?: string;
+}
+
+export interface DraftInput {
+  subject?: string;
+  body?: string;
+  personal?: string;
+}
+
+export interface SendResult {
+  draft: Draft;
+  sent: boolean;
+  waiting?: string;
+}
+
+export interface PlanItem {
+  date: string;
+  company_id: string;
+  person_id?: string;
+  kind: string; // start | email | task | switch | skip | done | restart | note
+  text: string;
 }
 
 // Request bodies.

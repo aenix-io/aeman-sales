@@ -45,6 +45,14 @@ export function SettingsScreen() {
     t_offers: String(s.weekly_targets?.offers ?? 0),
     t_meetings: String(s.weekly_targets?.meetings ?? 0),
     people_per_company: String(s.people_per_company ?? 4),
+    m_daily_cap: String(s.mail.daily_cap),
+    m_ramp_start: String(s.mail.ramp_start),
+    m_ramp_per_day: String(s.mail.ramp_per_day),
+    m_warmup_floor: String(s.mail.warmup_floor),
+    m_sender_name: s.mail.sender_name ?? "",
+    e_monthly_credits: String(s.enrichment.monthly_credits),
+    e_clay_people: s.enrichment.clay_people_routine ?? "",
+    e_clay_company: s.enrichment.clay_company_routine ?? "",
   });
   // The pipeline and stage a pushed deal of each category lands in; empty
   // falls back to the general pipeline and stage above.
@@ -93,6 +101,18 @@ export function SettingsScreen() {
         targets: targetTable,
       },
       research_rules: v.research_rules,
+      mail: {
+        daily_cap: num(v.m_daily_cap),
+        ramp_start: num(v.m_ramp_start),
+        ramp_per_day: num(v.m_ramp_per_day),
+        warmup_floor: num(v.m_warmup_floor),
+        sender_name: v.m_sender_name.trim(),
+      },
+      enrichment: {
+        monthly_credits: num(v.e_monthly_credits),
+        clay_people_routine: v.e_clay_people.trim(),
+        clay_company_routine: v.e_clay_company.trim(),
+      },
       weekly_targets: {
         touches: num(v.t_touches),
         connections: num(v.t_connections),
@@ -216,6 +236,27 @@ export function SettingsScreen() {
         </div>
         <Field label="Deal title suffix" wide>
           <input value={v.deal_title_suffix} readOnly={ro} onChange={(e) => set({ deal_title_suffix: e.target.value })} />
+        </Field>
+
+        <h2 className="sales-h2 sales-field-wide" data-fb="settings.mail">Sequence email</h2>
+        {numField("Emails a day per warmed mailbox", "m_daily_cap", 1)}
+        {numField("A new mailbox's first day", "m_ramp_start")}
+        {numField("More each day after", "m_ramp_per_day")}
+        {numField("Warm-up score needed to send (0–100)", "m_warmup_floor")}
+        <Field label="Sender name ({{sender_name}})">
+          <input value={v.m_sender_name} readOnly={ro} onChange={(e) => set({ m_sender_name: e.target.value })} />
+        </Field>
+
+        <h2 className="sales-h2 sales-field-wide" data-fb="settings.enrichment">Enrichment</h2>
+        {numField("Credits a month (Apollo, Clay)", "e_monthly_credits")}
+        <p className="sales-muted sales-field-wide">
+          Spent this month: {state.credits.spent} of {state.credits.budget}.
+        </p>
+        <Field label="Clay routine: people">
+          <input value={v.e_clay_people} readOnly={ro} onChange={(e) => set({ e_clay_people: e.target.value })} />
+        </Field>
+        <Field label="Clay routine: companies">
+          <input value={v.e_clay_company} readOnly={ro} onChange={(e) => set({ e_clay_company: e.target.value })} />
         </Field>
 
         <h2 className="sales-h2 sales-field-wide">Research rules</h2>

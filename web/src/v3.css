@@ -1,0 +1,379 @@
+/* ============================================================================
+   v3: sequences, playbooks, templates, drafts and mailboxes.
+   ============================================================================ */
+
+.sales-seq-status {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  color: var(--fg);
+  background: var(--bg-soft);
+}
+.sales-seq-status[data-status="active"] {
+  border-color: var(--st-connected);
+  color: var(--st-connected);
+}
+.sales-seq-status[data-status="paused"] {
+  border-color: var(--st-ready);
+  color: var(--muted);
+}
+.sales-seq-status[data-status="stopped"] {
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.sales-seq-table td,
+.sales-seq-table th {
+  vertical-align: top;
+}
+.sales-seq-waiting {
+  color: var(--muted);
+  max-width: 320px;
+}
+.sales-seq-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.sales-seq-history-row td {
+  background: var(--bg-soft);
+}
+.sales-seq-history {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--line);
+}
+.sales-seq-history li {
+  margin: 0 0 8px;
+  position: relative;
+}
+.sales-seq-history li::before {
+  content: "";
+  position: absolute;
+  left: -17px;
+  top: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.sales-seq-history li[data-kind="switch"]::before,
+.sales-seq-history li[data-kind="restart"]::before {
+  background: var(--accent);
+}
+.sales-seq-history li[data-kind="reply"]::before,
+.sales-seq-history li[data-kind="stopped"]::before {
+  background: var(--st-commercial);
+}
+.sales-seq-history li[data-kind="bounce"]::before {
+  background: var(--st-cold);
+}
+.sales-seq-at {
+  color: var(--muted);
+  font-size: 12px;
+  margin-right: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.sales-seq-reason {
+  color: var(--fg);
+  font-size: 13px;
+}
+.sales-seq-panel p {
+  margin: 4px 0;
+}
+.sales-seq-start {
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+}
+.sales-map-tip-seq {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-soft);
+}
+
+/* the playbooks and templates: a list on the left, the editor on the right */
+.sales-split {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.sales-split-list ul {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+.sales-split-list li button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  padding: 8px 10px;
+  font: inherit;
+  color: var(--fg);
+  cursor: pointer;
+}
+.sales-split-list li button:hover {
+  background: var(--bg-soft);
+}
+.sales-split-list .sales-split-on {
+  border-color: var(--line);
+  background: var(--bg-raised);
+}
+.sales-split-list > .btn {
+  margin: 0 6px 6px 0;
+}
+
+.sales-pb-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.sales-pb-yaml {
+  width: 100%;
+  min-height: 420px;
+  font-size: 13px;
+  line-height: 1.5;
+  tab-size: 2;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-soft);
+  color: var(--fg);
+}
+.sales-pb-problem {
+  color: var(--danger);
+  margin: 6px 0;
+}
+.sales-pb-ok {
+  color: var(--sales-good);
+  margin: 6px 0;
+}
+.sales-pb-preview {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  background: var(--bg);
+}
+.sales-pb-steps {
+  margin: 10px 0;
+  padding-left: 22px;
+}
+.sales-pb-steps li {
+  margin-bottom: 10px;
+}
+.sales-pb-steps li::marker {
+  color: var(--muted);
+}
+.sales-pb-id {
+  display: inline-block;
+  min-width: 64px;
+  margin-right: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sales-pb-steps li[data-kind="email"] .sales-pb-id {
+  color: var(--accent);
+}
+.sales-pb-steps li[data-kind="switch"] .sales-pb-id {
+  color: var(--st-pitched);
+}
+.sales-pb-on {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+
+.sales-tpl-editor textarea {
+  font-family: inherit;
+}
+.sales-tpl-approved {
+  color: var(--sales-good);
+  font-weight: 600;
+}
+
+.sales-plan-day ul {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.sales-plan-day li {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.sales-plan-kind {
+  display: inline-block;
+  min-width: 100px;
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+/* an email waiting for approval in Actions */
+.sales-draft {
+  grid-template-columns: minmax(180px, 1fr) minmax(0, 2.4fr) auto;
+  align-items: start;
+}
+.sales-draft-seq {
+  display: block;
+  font-size: 12px;
+}
+.sales-draft-mail {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  background: var(--bg-soft);
+}
+.sales-draft-head {
+  font-size: 13px;
+}
+.sales-draft-subject {
+  margin: 4px 0 6px;
+}
+input.sales-draft-subject,
+textarea.sales-draft-body {
+  width: 100%;
+  font: inherit;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+}
+.sales-draft-body p {
+  white-space: pre-wrap;
+  margin: 0 0 6px;
+}
+.sales-draft-personal {
+  width: 100%;
+  font: inherit;
+  padding: 6px 8px;
+  margin: 2px 0 8px;
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+}
+.sales-draft-missing {
+  color: var(--danger);
+  margin: 4px 0 0;
+}
+.sales-draft .sales-act-buttons {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* mailboxes */
+.sales-mb-connect {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+.sales-mb-connect input {
+  min-width: 260px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+}
+.sales-mb-table td,
+.sales-mb-table th {
+  vertical-align: top;
+}
+.sales-mb-table tr[data-paused] th,
+.sales-mb-table tr[data-paused] td {
+  opacity: 0.75;
+}
+.sales-mb-bar,
+.sales-mb-meter {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line-soft);
+  margin: 4px 0;
+  width: 160px;
+}
+.sales-mb-bar span,
+.sales-mb-meter span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.sales-mb-meter .sales-mb-meter-ok {
+  background: var(--sales-good);
+}
+.sales-mb-meter .sales-mb-meter-low {
+  background: var(--st-ready);
+}
+.sales-mb-meter i {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 12px;
+  background: var(--fg);
+}
+.sales-mb-own {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+}
+.sales-mb-own input {
+  width: 80px;
+  padding: 2px 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+}
+.sales-mb-ready {
+  color: var(--sales-good);
+  font-weight: 600;
+}
+.sales-mb-held {
+  color: var(--muted);
+}
+.sales-mb-error {
+  color: var(--danger);
+  font-size: 12px;
+}
+.sales-mb-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+.sales-mb-actions .btn {
+  margin-left: 6px;
+}
+.sales-mb-rule {
+  margin: 12px 0;
+  max-width: 760px;
+}
+.sales-note {
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--bg-soft);
+  margin: 8px 0;
+}
+
+@media (max-width: 900px) {
+  .sales-split,
+  .sales-pb-editor,
+  .sales-draft {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
