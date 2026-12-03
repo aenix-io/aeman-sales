@@ -133,6 +133,15 @@ func Open(ctx context.Context, dir string, remote gitstore.Remote, opts gitstore
 	storer := filesystem.NewStorage(osfs.New(dir), cache.NewObjectLRUDefault())
 	repo := gitstore.Open(storer, opts)
 	if repo.Head().IsZero() {
+		// Nothing committed here: whatever is on disk is a clone that failed
+		// half-way, and cloning over it is refused. Start from an empty dir.
+		if err := os.RemoveAll(dir); err != nil {
+			return nil, fmt.Errorf("sales: reset %s: %w", dir, err)
+		}
+		if err := os.MkdirAll(dir, 0o750); err != nil {
+			return nil, fmt.Errorf("sales: %w", err)
+		}
+		storer = filesystem.NewStorage(osfs.New(dir), cache.NewObjectLRUDefault())
 		cloned, err := gitstore.Clone(ctx, storer, remote, opts, 0)
 		switch {
 		case err == nil:
