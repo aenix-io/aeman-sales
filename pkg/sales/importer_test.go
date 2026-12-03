@@ -195,3 +195,71 @@ func TestImportFillsSizesAndSeniority(t *testing.T) {
 		t.Fatalf("created: %+v %+v", created.People, created.Companies)
 	}
 }
+
+const mapPeople = "Full Name,Title,Seniority,Company,Website,Company Linkedin Url,Person Linkedin Url,Email,City,Country,Apollo Contact Id,Segment,Tier,Tags,Role,Notes,Source\n" +
+	"Anna Berg,Head of Cloud,head,Acme,acme.com,,https://www.linkedin.com/in/annaberg/,anna@acme.com,Berlin,Germany,c1,integrator,1,region:eu; KCSP,decision_maker,Runs the practice,https://cncf.io/kcsp\n" +
+	"Cleo Dunn,Ambassador,,Independent,,,https://www.linkedin.com/in/cleo/,,Toronto,Canada,c2,community,T2,region:ca;cncf-ambassador,,Hosts Cloud Native Toronto,https://cncf.io/people/ambassadors\n" +
+	"Dan Eck,Consultant,,Independent,,,https://www.linkedin.com/in/dan/,,,,c3,industry,3,consultant,,,apollo\n"
+
+func TestImportReadsRowSegmentTierTagsRoleNotes(t *testing.T) {
+	format, cs, ps, err := ParseCSV(mapPeople)
+	if err != nil || format != "people" || len(ps) != 3 {
+		t.Fatalf("parse: %v %s %d", err, format, len(ps))
+	}
+	if ps[1].Tier != 2 || strings.Join(ps[0].Tags, "|") != "region:eu|kcsp" || ps[0].Role != "decision_maker" {
+		t.Fatalf("row fields: %+v", ps)
+	}
+	plan := PlanImport(Dataset{}, format, cs, ps, ImportOptions{Segment: SegmentDream100, Tier: 3, NewID: ids()})
+	if plan.Created != (ImportCounts{Companies: 1, People: 3}) {
+		t.Fatalf("one company for the integrator only, three people: %+v rows %+v", plan.Created, plan.Rows)
+	}
+	co := plan.Companies[0]
+	if co.Name != "Acme" || co.Segment != SegmentIntegrator || co.Tier != 3 {
+		t.Fatalf("the row's segment makes the company; the company tier is the import's: %+v", co)
+	}
+	anna, cleo, dan := plan.People[0], plan.People[1], plan.People[2]
+	if anna.CompanyID != co.ID || anna.Segment != "" || anna.Tier != 1 || anna.Role != RoleDecisionMaker || anna.Notes != "Runs the practice" || anna.Source != "https://cncf.io/kcsp" {
+		t.Fatalf("anna: %+v", anna)
+	}
+	if cleo.CompanyID != "" || cleo.Employer != "Independent" || cleo.Segment != SegmentCommunity || cleo.Tier != 2 {
+		t.Fatalf("a community person keeps no account of their employer: %+v", cleo)
+	}
+	if dan.Segment != SegmentIndustry || dan.CompanyID != "" {
+		t.Fatalf("dan: %+v", dan)
+	}
+
+	// A second pass adds tags and fills blanks, never overwrites.
+	d := Dataset{Companies: plan.Companies, People: plan.People}
+	again := PlanImport(d, "people", nil, []PersonRecord{{Name: "Anna Berg", LinkedIn: "linkedin.com/in/annaberg", Tags: []string{"region:eu", "vexpert"},
+		Role: "champion", Notes: "other", Tier: 3, Segment: "integrator", Company: CompanyRecord{Name: "Acme"}}}, ImportOptions{Segment: SegmentDream100, NewID: ids()})
+	if len(again.People) != 1 {
+		t.Fatalf("rows %+v", again.Rows)
+	}
+	p := again.People[0]
+	if strings.Join(p.Tags, "|") != "region:eu|kcsp|vexpert" || p.Role != RoleDecisionMaker || p.Notes != "Runs the practice" || p.Tier != 1 {
+		t.Fatalf("merge: %+v", p)
+	}
+	if again.Rows[0].Action != "update" || strings.Join(again.Rows[0].Changes, ",") != "tags" {
+		t.Fatalf("row %+v", again.Rows[0])
+	}
+}
+
+func TestImportPersonCentredLinksATrackedEmployer(t *testing.T) {
+	d := Dataset{Companies: []Company{{ID: "cn", Name: "CNCF", Domain: "cncf.io", Segment: SegmentFoundation}}}
+	plan := PlanImport(d, "people", nil, []PersonRecord{
+		{Name: "Eve", Segment: "foundation", Company: CompanyRecord{Name: "CNCF", Domain: "cncf.io"}},
+		{Name: "Fay", Segment: "community", Company: CompanyRecord{Name: "CNCF"}},
+	}, ImportOptions{Segment: SegmentDream100, NewID: ids()})
+	if plan.Created.Companies != 0 || plan.People[0].CompanyID != "cn" || plan.People[0].Segment != "" {
+		t.Fatalf("eve: %+v", plan.People)
+	}
+	if plan.People[1].CompanyID != "cn" || plan.People[1].Segment != SegmentCommunity {
+		t.Fatalf("fay keeps her own segment: %+v", plan.People[1])
+	}
+}
+
+func TestSplitTags(t *testing.T) {
+	if got := strings.Join(SplitTags(" A; b ,a|| c "), "|"); got != "a|b|c" {
+		t.Fatal(got)
+	}
+}
