@@ -42,3 +42,13 @@ func TestALeftoverUnbornCloneDoesNotBlockTheNextStart(t *testing.T) {
 		t.Fatal("the remote's settings were not read")
 	}
 }
+
+// A local bare repository works without the git programs on PATH: the image
+// has none.
+func TestALocalRepositoryNeedsNoGitProgram(t *testing.T) {
+	t.Setenv("PATH", "")
+	f := salestest.New(t)
+	if salestest.OpenAt(t, f.Remote).Data().Settings.StaleDays != 14 {
+		t.Fatal("the second clone did not read the pushed settings")
+	}
+}
