@@ -30,6 +30,13 @@ type CompanyRecord struct {
 	RevenueUSD int64  `json:"revenue_usd,omitempty"`
 	Industry   string `json:"industry,omitempty"`
 	Country    string `json:"country,omitempty"`
+	// Segment and Tier override the import's for this row; Tags are added
+	// to the record's; Notes and Source fill empty fields.
+	Segment string   `json:"segment,omitempty" jsonschema:"overrides the import's segment for this row"`
+	Tier    int      `json:"tier,omitempty" jsonschema:"overrides the import's tier for this row"`
+	Tags    []string `json:"tags,omitempty"`
+	Notes   string   `json:"notes,omitempty"`
+	Source  string   `json:"source,omitempty" jsonschema:"where the record was found: a URL or apollo"`
 }
 
 // PersonRecord is one person to import, with the company they work at.
@@ -44,6 +51,15 @@ type PersonRecord struct {
 	// director, manager, senior, entry, intern).
 	Seniority string        `json:"seniority,omitempty"`
 	Company   CompanyRecord `json:"company"`
+	// Segment is the person's own (industry, science, foundation and
+	// community people are kept without creating their employer as a
+	// company); Tier, Tags, Role, Notes and Source as for a company.
+	Segment string   `json:"segment,omitempty" jsonschema:"the person's own segment; overrides the import's"`
+	Tier    int      `json:"tier,omitempty"`
+	Tags    []string `json:"tags,omitempty"`
+	Role    string   `json:"role,omitempty" jsonschema:"champion, decision_maker, technical, influencer, user or other"`
+	Notes   string   `json:"notes,omitempty"`
+	Source  string   `json:"source,omitempty"`
 }
 
 // ImportRow says what an import does with one record.
@@ -142,6 +158,10 @@ func ParseCSV(data string) (format string, companies []CompanyRecord, people []P
 			Country:    get(row, countryKeys...),
 		}
 	}
+	tier := func(row []string) int {
+		n, _ := strconv.Atoi(strings.TrimPrefix(strings.ToLower(get(row, "tier")), "t"))
+		return n
+	}
 	switch {
 	case has("firstname", "lastname", "fullname", "personlinkedinurl", "title", "jobtitle", "apollocontactid"):
 		format = "people"
@@ -165,12 +185,21 @@ func ParseCSV(data string) (format string, companies []CompanyRecord, people []P
 				ApolloID:  get(row, "apollocontactid", "contactid"),
 				Seniority: get(row, "seniority"),
 				Company:   companyOf(row, []string{"companycountry"}, "company", "companyname", "organization", "organizationname", "account", "accountname"),
+				Segment:   strings.ToLower(get(row, "segment")),
+				Tier:      tier(row),
+				Tags:      SplitTags(get(row, "tags", "labels")),
+				Role:      strings.ToLower(get(row, "role")),
+				Notes:     get(row, "notes", "note"),
+				Source:    get(row, "source"),
 			})
 		}
 	case has("company", "companyname", "name", "organization", "accountname"):
 		format = "companies"
 		for _, row := range rows[1:] {
-			companies = append(companies, companyOf(row, []string{"country", "companycountry"}, "company", "companyname", "name", "organization", "accountname"))
+			c := companyOf(row, []string{"country", "companycountry"}, "company", "companyname", "name", "organization", "accountname")
+			c.Segment, c.Tier = strings.ToLower(get(row, "segment")), tier(row)
+			c.Tags, c.Notes, c.Source = SplitTags(get(row, "tags", "labels")), get(row, "notes", "note"), get(row, "source")
+			companies = append(companies, c)
 		}
 	default:
 		return "", nil, nil, ErrUnknownCSV
@@ -428,17 +457,7 @@ func (pl *planner) company(r CompanyRecord, row bool) int {
 		}
 		return -1
 	}
-	ix := pl.ix
-	i, ok := lookup(ix.companyByApollo, r.ApolloID)
-	if !ok {
-		i, ok = lookup(ix.companyByDomain, NormalizeDomain(r.Domain))
-	}
-	if !ok {
-		i, ok = lookup(ix.companyByLinkedIn, LinkedInKey(r.LinkedIn))
-	}
-	if !ok {
-		i, ok = lookup(ix.companyByName, NameKey(name))
-	}
+	i, ok := pl.matchCompany(r)
 	if !ok {
 		return pl.createCompany(r, name)
 	}
@@ -448,6 +467,13 @@ func (pl *planner) company(r CompanyRecord, row bool) int {
 	fillBlank(&changes, "linkedin", &c.LinkedIn, strings.TrimSpace(r.LinkedIn))
 	fillBlank(&changes, "apollo_id", &c.ApolloID, r.ApolloID)
 	fillCompanyFacts(&changes, c, r)
+	if c.Tier == 0 && validTier(r.Tier) {
+		c.Tier = r.Tier
+		changes = append(changes, "tier")
+	}
+	mergeTags(&changes, &c.Tags, r.Tags)
+	fillBlank(&changes, "notes", &c.Notes, strings.TrimSpace(r.Notes))
+	fillBlank(&changes, "source", &c.Source, strings.TrimSpace(r.Source))
 	if len(changes) > 0 {
 		pl.touchedCompany[i] = true
 		if !pl.createdCompany[i] && !pl.reported[i] {
@@ -468,13 +494,46 @@ func (pl *planner) company(r CompanyRecord, row bool) int {
 	return i
 }
 
+// matchCompany finds the company on record a record names: by Apollo id,
+// domain, LinkedIn, then name.
+func (pl *planner) matchCompany(r CompanyRecord) (int, bool) {
+	ix := pl.ix
+	i, ok := lookup(ix.companyByApollo, r.ApolloID)
+	if !ok {
+		i, ok = lookup(ix.companyByDomain, NormalizeDomain(r.Domain))
+	}
+	if !ok {
+		i, ok = lookup(ix.companyByLinkedIn, LinkedInKey(r.LinkedIn))
+	}
+	if !ok {
+		i, ok = lookup(ix.companyByName, NameKey(strings.TrimSpace(r.Name)))
+	}
+	return i, ok
+}
+
+// segmentOf is a row's segment: its own when it names a known one, else
+// the import's.
+func (pl *planner) segmentOf(s string) Segment {
+	if seg := Segment(strings.ToLower(strings.TrimSpace(s))); seg != "" && seg.Valid() {
+		return seg
+	}
+	return pl.o.Segment
+}
+
+func validTier(t int) bool { return t >= 1 && t <= 3 }
+
 func (pl *planner) createCompany(r CompanyRecord, name string) int {
 	if name == "" {
 		name = NormalizeDomain(r.Domain)
 	}
+	tier := pl.o.Tier
+	if validTier(r.Tier) {
+		tier = r.Tier
+	}
 	c := Company{ID: pl.o.NewID(), Name: name, Domain: NormalizeDomain(r.Domain), LinkedIn: strings.TrimSpace(r.LinkedIn),
-		ApolloID: r.ApolloID, Segment: pl.o.Segment, Tier: pl.o.Tier, CreatedAt: pl.o.Now, CreatedBy: pl.o.By,
-		Employees: r.Employees, RevenueUSD: r.RevenueUSD, Industry: strings.TrimSpace(r.Industry), Country: strings.TrimSpace(r.Country)}
+		ApolloID: r.ApolloID, Segment: pl.segmentOf(r.Segment), Tier: tier, CreatedAt: pl.o.Now, CreatedBy: pl.o.By,
+		Employees: r.Employees, RevenueUSD: r.RevenueUSD, Industry: strings.TrimSpace(r.Industry), Country: strings.TrimSpace(r.Country),
+		Tags: SplitTags(strings.Join(r.Tags, ";")), Notes: strings.TrimSpace(r.Notes), Source: strings.TrimSpace(r.Source)}
 	pl.all = append(pl.all, c)
 	i := len(pl.all) - 1
 	pl.ix.addCompany(c, i)
@@ -492,10 +551,41 @@ func (pl *planner) person(r PersonRecord) {
 		pl.plan.Skipped++
 		return
 	}
-	ci := pl.company(r.Company, false)
+	// A person of a person-centred segment (industry, science, foundation,
+	// community) is linked to their employer only when it is on record
+	// already: an employer is not made an account of its own.
+	seg := pl.segmentOf(r.Segment)
+	ci := -1
+	if seg.PersonCentred() {
+		if i, ok := pl.matchCompany(r.Company); ok && (r.Company.Name != "" || r.Company.Domain != "") {
+			ci = i
+		}
+	} else {
+		rc := r.Company
+		if rc.Segment == "" {
+			rc.Segment = string(seg)
+		}
+		ci = pl.company(rc, false)
+	}
 	companyID, companyName := "", r.Company.Name
+	var companySeg Segment
 	if ci >= 0 {
-		companyID, companyName = pl.all[ci].ID, pl.all[ci].Name
+		companyID, companyName, companySeg = pl.all[ci].ID, pl.all[ci].Name, pl.all[ci].Segment
+	}
+	// The person's own segment is kept when it differs from their company's
+	// and the row names it, or when there is no company to inherit from.
+	explicit := Segment(strings.ToLower(strings.TrimSpace(r.Segment))).Valid()
+	ownSeg := Segment("")
+	if seg != companySeg && (explicit || ci < 0) {
+		ownSeg = seg
+	}
+	role := Role(strings.ToLower(strings.TrimSpace(r.Role)))
+	if !role.Valid() {
+		role = ""
+	}
+	tier := 0
+	if validTier(r.Tier) {
+		tier = r.Tier
 	}
 	ix := pl.ix
 	pi, ok := lookup(ix.personByApollo, r.ApolloID)
@@ -511,7 +601,8 @@ func (pl *planner) person(r PersonRecord) {
 	if !ok {
 		p := Person{ID: pl.o.NewID(), Name: name, Title: r.Title, CompanyID: companyID, Email: strings.TrimSpace(r.Email),
 			LinkedIn: strings.TrimSpace(r.LinkedIn), Location: r.Location, ApolloID: r.ApolloID, CreatedAt: pl.o.Now, CreatedBy: pl.o.By,
-			Seniority: NormalizeSeniority(r.Seniority)}
+			Seniority: NormalizeSeniority(r.Seniority), Segment: ownSeg, Tier: tier, Role: role,
+			Tags: SplitTags(strings.Join(r.Tags, ";")), Notes: strings.TrimSpace(r.Notes), Source: strings.TrimSpace(r.Source)}
 		if companyID == "" {
 			p.Employer = r.Company.Name
 		}
@@ -534,6 +625,21 @@ func (pl *planner) person(r PersonRecord) {
 		p.Seniority = lvl
 		changes = append(changes, "seniority")
 	}
+	if p.Segment == "" && ownSeg != "" && p.CompanyID == companyID {
+		p.Segment = ownSeg
+		changes = append(changes, "segment")
+	}
+	if p.Tier == 0 && tier > 0 {
+		p.Tier = tier
+		changes = append(changes, "tier")
+	}
+	if p.Role == "" && role != "" {
+		p.Role = role
+		changes = append(changes, "role")
+	}
+	mergeTags(&changes, &p.Tags, r.Tags)
+	fillBlank(&changes, "notes", &p.Notes, strings.TrimSpace(r.Notes))
+	fillBlank(&changes, "source", &p.Source, strings.TrimSpace(r.Source))
 	row := ImportRow{Action: "skip", Kind: "person", Name: p.Name, Company: companyName}
 	var warnings []string
 	if companyID != "" && p.CompanyID != companyID {
@@ -577,4 +683,39 @@ func contains(xs []string, x string) bool {
 		}
 	}
 	return false
+}
+
+// SplitTags reads a tag list written as "a;b", "a, b" or "a|b": trimmed,
+// lower-cased, without blanks or repeats, in the order given.
+func SplitTags(s string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, t := range strings.FieldsFunc(s, func(r rune) bool { return r == ';' || r == ',' || r == '|' }) {
+		t = strings.ToLower(strings.TrimSpace(t))
+		if t != "" && !seen[t] {
+			seen[t] = true
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// mergeTags adds the tags a record does not carry yet; tags are never
+// removed by an import.
+func mergeTags(changes *[]string, dst *[]string, add []string) {
+	have := map[string]bool{}
+	for _, t := range *dst {
+		have[t] = true
+	}
+	added := false
+	for _, t := range SplitTags(strings.Join(add, ";")) {
+		if !have[t] {
+			have[t] = true
+			*dst = append(*dst, t)
+			added = true
+		}
+	}
+	if added {
+		*changes = append(*changes, "tags")
+	}
 }

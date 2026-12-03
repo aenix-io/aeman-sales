@@ -109,6 +109,7 @@ type Company struct {
 	Owner    string   `yaml:"owner,omitempty" json:"owner,omitempty"`
 	Tags     []string `yaml:"tags,omitempty" json:"tags,omitempty"`
 	Notes    string   `yaml:"notes,omitempty" json:"notes,omitempty"`
+	Source   string   `yaml:"source,omitempty" json:"source,omitempty"`
 	ApolloID string   `yaml:"apollo_id,omitempty" json:"apollo_id,omitempty"`
 	Parked   bool     `yaml:"parked,omitempty" json:"parked,omitempty"`
 	// Employees, RevenueUSD, Industry and Country come from Apollo (or by
@@ -154,7 +155,12 @@ type Person struct {
 	// set by hand; empty is inferred from the title on read.
 	Seniority Seniority `yaml:"seniority,omitempty" json:"seniority,omitempty"`
 	// Segment is the person's own category; empty is their company's.
-	Segment   Segment      `yaml:"segment,omitempty" json:"segment,omitempty"`
+	Segment Segment `yaml:"segment,omitempty" json:"segment,omitempty"`
+	// Tier is how closely the person is watched (1 daily, 2 weekly, 3
+	// background); Tags are free labels (region, list membership).
+	Tier      int          `yaml:"tier,omitempty" json:"tier,omitempty"`
+	Tags      []string     `yaml:"tags,omitempty" json:"tags,omitempty"`
+	Source    string       `yaml:"source,omitempty" json:"source,omitempty"`
 	LinkedIn  string       `yaml:"linkedin,omitempty" json:"linkedin,omitempty"`
 	Email     string       `yaml:"email,omitempty" json:"email,omitempty"`
 	Location  string       `yaml:"location,omitempty" json:"location,omitempty"`

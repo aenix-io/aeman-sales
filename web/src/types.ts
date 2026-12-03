@@ -101,6 +101,7 @@ export interface Company {
   owner?: string;
   tags?: string[];
   notes?: string;
+  source?: string; // where the company was found: a URL or "apollo"
   apollo_id?: string;
   parked?: boolean;
   researched_at?: string;
@@ -159,6 +160,9 @@ export interface Person {
   history?: Employment[];
   seniority?: Seniority; // own; empty is inferred (see level)
   segment?: Segment; // own; empty is the company's (see category)
+  tier?: number; // 1 watched daily, 2 weekly, 3 background
+  tags?: string[];
+  source?: string; // where the person was found: a URL or "apollo"
   created_at?: string;
   created_by?: string;
   // derived

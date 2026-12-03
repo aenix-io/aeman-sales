@@ -662,7 +662,7 @@ All bodies are JSON. Errors are `application/problem+json` like the board's.
 | `POST /api/signals`, `PATCH`, `DELETE /api/signals/{id}` | record, edit, delete a signal |
 | `POST /api/events`, `PATCH`, `DELETE /api/events/{id}` | our events |
 | `PATCH /api/settings` | thresholds, research rules, Pipedrive targets |
-| `POST /api/import` | `{"csv": "…", "segment": "dream100", "tier": 1, "dry_run": true}` — Apollo company or people export; the dry run returns what would be created, updated or skipped |
+| `POST /api/import` | `{"csv": "…", "segment": "dream100", "tier": 1, "dry_run": true}` — Apollo company or people export; the dry run returns what would be created, updated or skipped. Optional columns `Segment`, `Tier`, `Tags` (`;`-separated), `Role`, `Notes` and `Source` override the request's segment and tier per row and fill the record's empty fields (tags are added, never removed). A person of the industry, science, foundation or community segment is linked to their employer only when it is already tracked; otherwise the employer is kept as text and no company is created |
 | `GET /api/progress` | the progress report: `?segment=dream100&weeks=12` (no segment: all) |
 | `GET /api/pipeline` | the Pipedrive report (`?refresh=1` skips the cache) |
 | `GET /api/history` | `?company_id=…` or `?person_id=…` (`&weeks=26`): warmth and interest at the end of each week, with that week's touches and signals |
