@@ -551,33 +551,10 @@ func (pl *planner) person(r PersonRecord) {
 		pl.plan.Skipped++
 		return
 	}
-	// A person of a person-centred segment (industry, science, foundation,
-	// community) is linked to their employer only when it is on record
-	// already: an employer is not made an account of its own.
-	seg := pl.segmentOf(r.Segment)
-	ci := -1
-	if seg.PersonCentred() {
-		if i, ok := pl.matchCompany(r.Company); ok && (r.Company.Name != "" || r.Company.Domain != "") {
-			ci = i
-		}
-	} else {
-		rc := r.Company
-		if rc.Segment == "" {
-			rc.Segment = string(seg)
-		}
-		ci = pl.company(rc, false)
-	}
+	ci, ownSeg := pl.personCompany(r)
 	companyID, companyName := "", r.Company.Name
-	var companySeg Segment
 	if ci >= 0 {
-		companyID, companyName, companySeg = pl.all[ci].ID, pl.all[ci].Name, pl.all[ci].Segment
-	}
-	// The person's own segment is kept when it differs from their company's
-	// and the row names it, or when there is no company to inherit from.
-	explicit := Segment(strings.ToLower(strings.TrimSpace(r.Segment))).Valid()
-	ownSeg := Segment("")
-	if seg != companySeg && (explicit || ci < 0) {
-		ownSeg = seg
+		companyID, companyName = pl.all[ci].ID, pl.all[ci].Name
 	}
 	role := Role(strings.ToLower(strings.TrimSpace(r.Role)))
 	if !role.Valid() {
@@ -625,21 +602,7 @@ func (pl *planner) person(r PersonRecord) {
 		p.Seniority = lvl
 		changes = append(changes, "seniority")
 	}
-	if p.Segment == "" && ownSeg != "" && p.CompanyID == companyID {
-		p.Segment = ownSeg
-		changes = append(changes, "segment")
-	}
-	if p.Tier == 0 && tier > 0 {
-		p.Tier = tier
-		changes = append(changes, "tier")
-	}
-	if p.Role == "" && role != "" {
-		p.Role = role
-		changes = append(changes, "role")
-	}
-	mergeTags(&changes, &p.Tags, r.Tags)
-	fillBlank(&changes, "notes", &p.Notes, strings.TrimSpace(r.Notes))
-	fillBlank(&changes, "source", &p.Source, strings.TrimSpace(r.Source))
+	fillPersonExtras(&changes, p, ownSeg, companyID, role, tier, r)
 	row := ImportRow{Action: "skip", Kind: "person", Name: p.Name, Company: companyName}
 	var warnings []string
 	if companyID != "" && p.CompanyID != companyID {
@@ -660,6 +623,59 @@ func (pl *planner) person(r PersonRecord) {
 	}
 	row.Reason = strings.Join(warnings, "; ")
 	pl.plan.Rows = append(pl.plan.Rows, row)
+}
+
+// personCompany resolves a person record's company, -1 for none, and the
+// segment the person keeps as their own.
+func (pl *planner) personCompany(r PersonRecord) (int, Segment) {
+	// A person of a person-centred segment (industry, science, foundation,
+	// community) is linked to their employer only when it is on record
+	// already: an employer is not made an account of its own.
+	seg := pl.segmentOf(r.Segment)
+	ci := -1
+	if seg.PersonCentred() {
+		if i, ok := pl.matchCompany(r.Company); ok && (r.Company.Name != "" || r.Company.Domain != "") {
+			ci = i
+		}
+	} else {
+		rc := r.Company
+		if rc.Segment == "" {
+			rc.Segment = string(seg)
+		}
+		ci = pl.company(rc, false)
+	}
+	var companySeg Segment
+	if ci >= 0 {
+		companySeg = pl.all[ci].Segment
+	}
+	// The person's own segment is kept when it differs from their company's
+	// and the row names it, or when there is no company to inherit from.
+	explicit := Segment(strings.ToLower(strings.TrimSpace(r.Segment))).Valid()
+	ownSeg := Segment("")
+	if seg != companySeg && (explicit || ci < 0) {
+		ownSeg = seg
+	}
+	return ci, ownSeg
+}
+
+// fillPersonExtras fills a matched person's empty segment, tier, role,
+// notes and source and adds the record's tags.
+func fillPersonExtras(changes *[]string, p *Person, ownSeg Segment, companyID string, role Role, tier int, r PersonRecord) {
+	if p.Segment == "" && ownSeg != "" && p.CompanyID == companyID {
+		p.Segment = ownSeg
+		*changes = append(*changes, "segment")
+	}
+	if p.Tier == 0 && tier > 0 {
+		p.Tier = tier
+		*changes = append(*changes, "tier")
+	}
+	if p.Role == "" && role != "" {
+		p.Role = role
+		*changes = append(*changes, "role")
+	}
+	mergeTags(changes, &p.Tags, r.Tags)
+	fillBlank(changes, "notes", &p.Notes, strings.TrimSpace(r.Notes))
+	fillBlank(changes, "source", &p.Source, strings.TrimSpace(r.Source))
 }
 
 // fillCompanyFacts fills a company's empty size, industry and country.
