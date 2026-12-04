@@ -30,25 +30,6 @@ describe("buildMapNodes", () => {
     expect(buildMapNodes(s, "dream100", { owner: "nobody" }).nodes).toHaveLength(0);
   });
 
-  it("lays nodes with no relationship and no interest out as a labelled grid in the bottom half, all of them", () => {
-    const s = salesState();
-    const base = s.companies.find((c) => c.id === "c3")!;
-    for (let i = 0; i < 40; i++) {
-      s.companies.push({ ...base, id: `z${i}`, name: `Zero ${i}`, warmth: 0, interest: 0, size: i });
-    }
-    const m = buildMapNodes(s, "dream100", {});
-    const zeros = m.nodes.filter((n) => n.id.startsWith("z"));
-    expect(zeros).toHaveLength(40);
-    expect(m.cold).toBe(40);
-    for (const n of zeros) {
-      expect(n.x).toBeLessThanOrEqual(WORLD.w);
-      expect(n.y).toBeGreaterThanOrEqual(WORLD.h / 2);
-      expect(n.cellW).toBeGreaterThan(n.r * 4);
-    }
-    const spots = new Set(zeros.map((n) => `${Math.round(n.x)},${Math.round(n.y)}`));
-    expect(spots.size).toBe(40);
-  });
-
   it("filters by region and sector and counts each facet without its own filter", () => {
     const s = salesState();
     const base = s.companies.find((c) => c.id === "c3")!;

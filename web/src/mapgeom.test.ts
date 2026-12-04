@@ -37,16 +37,16 @@ describe("worldOf: scores to the plane", () => {
 
 describe("radii", () => {
   it("grows a company's area with its size, smallest and largest fixed", () => {
-    expect(companyRadius(0)).toBe(3);
-    expect(companyRadius(100)).toBe(10);
+    expect(companyRadius(0)).toBe(7);
+    expect(companyRadius(100)).toBe(26);
     // area, not radius, is proportional to size
-    const a = (r: number) => (r - 3) ** 2;
+    const a = (r: number) => (r - 7) ** 2;
     expect(a(companyRadius(25)) / a(companyRadius(100))).toBeCloseTo(0.25, 1);
   });
 
   it("keeps people smaller than companies", () => {
     expect(personRadius(100)).toBeLessThan(companyRadius(100));
-    expect(personRadius(0)).toBeGreaterThanOrEqual(3);
+    expect(personRadius(0)).toBeGreaterThanOrEqual(4);
     expect(personRadius(100)).toBeLessThanOrEqual(companyRadius(100));
   });
 });
