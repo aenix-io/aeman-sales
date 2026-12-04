@@ -9,6 +9,7 @@ import { absoluteDate } from "../format";
 import { MoveForm, PersonForm } from "../forms";
 import { ContentSection, ScoresSection } from "../DossierParts";
 import { EventsSection } from "../DossierV4";
+import { HelpTip } from "../HelpTip";
 import { PERSON_STAGES, roleLabel, segmentLabel, seniorityLabel, stageLabel } from "../kinds";
 import { QuickLog } from "../QuickLog";
 import { companyHref, routeHref } from "../routes";
@@ -58,6 +59,7 @@ export function PersonDossier({ id }: { id: string }) {
       <header className="sales-dossier-head" data-fb="person.head">
         <div className="sales-dossier-title">
           <h1>{person.name}</h1>
+          <HelpTip id="nav.person" className="help-screen" />
           {person.alumni && <Chip>Alumni</Chip>}
           {person.role && <Chip>{roleLabel(person.role)}</Chip>}
           <Chip title={person.segment ? "Their own category" : "Their company's category"}>{segmentLabel(person.category)}</Chip>
@@ -67,6 +69,7 @@ export function PersonDossier({ id }: { id: string }) {
               {person.level_inferred ? " (from title)" : ""}
             </Chip>
           )}
+          <HelpTip id="person.badges" />
         </div>
         <div className="sales-dossier-meta">
           {person.title && <span>{person.title}</span>}
@@ -82,7 +85,10 @@ export function PersonDossier({ id }: { id: string }) {
         </div>
         {person.history && person.history.length > 0 && (
           <div className="sales-dossier-meta">
-            <span className="sales-muted">Before:</span>
+            <span className="sales-muted">
+              Before:
+              <HelpTip id="person.history" />
+            </span>
             {person.history.map((h, i) => (
               <span key={i} title={h.until ? `Until ${absoluteDate(h.until)}` : undefined}>
                 {h.company_id && companies.has(h.company_id) ? (
@@ -98,6 +104,7 @@ export function PersonDossier({ id }: { id: string }) {
         )}
         <div className="sales-dossier-actions" data-fb="person.actions">
           <QuickLog personId={person.id} companyId={person.company_id} name={person.name} />
+          <HelpTip id="person.quick_log" />
           {canWrite && (
             <>
               <button type="button" className="btn" onClick={() => setOpen("edit")}>
@@ -106,16 +113,23 @@ export function PersonDossier({ id }: { id: string }) {
               <button type="button" className="btn" onClick={() => setOpen("move")}>
                 Left the company
               </button>
+              <HelpTip id="person.left" />
             </>
           )}
         </div>
       </header>
 
-      <StageStepper stage={person.stage} />
+      <div className="sales-stepper-row">
+        <StageStepper stage={person.stage} />
+        <HelpTip id="person.stepper" />
+      </div>
 
       <div className="sales-person-now">
         <div className="sales-next-step">
-          <span className="sales-field-label">Next step</span>
+          <span className="sales-field-label">
+            Next step
+            <HelpTip id="person.next_step" />
+          </span>
           <p>{person.next_step || "—"}</p>
         </div>
         {BEFORE_CONNECTED.has(person.stage) && (
@@ -132,6 +146,7 @@ export function PersonDossier({ id }: { id: string }) {
                 {person.their_reactions} of {st.connect_after_reactions}
               </strong>
             </span>
+            <HelpTip id="person.thresholds" />
           </div>
         )}
         <div className="sales-thresholds">
@@ -142,12 +157,16 @@ export function PersonDossier({ id }: { id: string }) {
           <span>
             Quiet <Quiet days={person.quiet_days} />
           </span>
+          <HelpTip id="person.last_quiet" />
         </div>
       </div>
 
       {person.offer_reasons.length > 0 && (
         <section className="sales-section" aria-label="Reasons to write">
-          <h2 className="sales-h2">Reasons to write</h2>
+          <h2 className="sales-h2">
+            Reasons to write
+            <HelpTip id="person.reasons" />
+          </h2>
           <ul className="sales-reasons">
             {person.offer_reasons.map((r, i) => (
               <li key={i}>{r}</li>

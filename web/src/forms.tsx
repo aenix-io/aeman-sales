@@ -6,6 +6,7 @@ import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { salesApi } from "./api";
 import { AsyncButton, Dialog, ExternalLink, Field, StageChip } from "./components";
 import { useSales } from "./context";
+import { HelpTip } from "./HelpTip";
 import { companyHref, dealUrl, personHref } from "./routes";
 import {
   APPEARANCE_FORMATS,
@@ -369,7 +370,7 @@ export function SignalForm({
       <Field label="Date">
         <input type="date" value={v.at} onChange={(e) => set({ at: e.target.value })} />
       </Field>
-      <Field label="Person">
+      <Field label="Person" help="signal_form.person">
         <select value={v.person_id} onChange={(e) => set({ person_id: e.target.value })}>
           <option value="">Not tracked / none</option>
           {people.map((p) => (
@@ -418,7 +419,7 @@ export function SignalForm({
           )}
         </>
       )}
-      <Field label="Urgency">
+      <Field label="Urgency" help="signal_form.urgency">
         <select value={v.relevance} onChange={(e) => set({ relevance: Number(e.target.value) })}>
           <option value={3}>{urgencyLabel(3)}</option>
           <option value={2}>{urgencyLabel(2)}</option>
@@ -571,7 +572,7 @@ export function EventForm({ event, onClose }: { event?: SalesEvent; onClose: () 
           ))}
         </select>
       </Field>
-      <Field label="Our role">
+      <Field label="Our role" help="event_form.role">
         <select value={v.role} onChange={(e) => set({ role: e.target.value as EventRole | "" })}>
           <option value="">—</option>
           {EVENT_ROLES.map((r) => (
@@ -748,7 +749,10 @@ export function PushForm({ company, onClose }: { company: Company; onClose: () =
         </>
       }
     >
-      <p className="sales-muted">People to create in Pipedrive with the deal:</p>
+      <p className="sales-muted">
+        People to create in Pipedrive with the deal:
+        <HelpTip id="push.people" />
+      </p>
       <ul className="sales-checklist">
         {people.map((p) => (
           <li key={p.id}>

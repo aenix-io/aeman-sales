@@ -111,3 +111,13 @@
 .help-section p {
   line-height: 1.55;
 }
+
+/* The person dossier's stage stepper with its mark. */
+.sales-stepper-row {
+  display: flex;
+  align-items: center;
+}
+
+.sales-stepper-row .sales-stepper {
+  flex: 1;
+}

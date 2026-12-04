@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { HelpTip } from "./HelpTip";
 import { bandLayout, columnPath, countTicks, hbarPath, labelEvery, stack, ticks } from "./chartgeom";
 
 function useWidth(fallback: number): [React.RefObject<HTMLDivElement | null>, number] {
@@ -53,6 +54,7 @@ function Legend({ series }: { series: readonly Series[] }) {
 
 function ChartFrame({
   title,
+  help,
   subtitle,
   legend,
   controls,
@@ -60,6 +62,7 @@ function ChartFrame({
   children,
 }: {
   title: string;
+  help?: string;
   subtitle?: ReactNode;
   legend?: ReactNode;
   controls?: ReactNode;
@@ -71,6 +74,7 @@ function ChartFrame({
     <figure className="sales-chart">
       <figcaption className="sales-chart-head">
         <span className="sales-chart-title">{title}</span>
+        {help && <HelpTip id={help} />}
         {subtitle && <span className="sales-muted">{subtitle}</span>}
         {controls}
         <button type="button" className="sales-link-btn" aria-pressed={showTable} onClick={() => setShowTable((v) => !v)}>
@@ -87,6 +91,7 @@ const H_PAD = { top: 12, right: 8, bottom: 22, left: 48 };
 
 export function ColumnChart({
   title,
+  help,
   subtitle,
   categories,
   series,
@@ -98,6 +103,8 @@ export function ColumnChart({
   height = 180,
 }: {
   title: string;
+  /** help: the key of the title's help mark (help.ru.ts). */
+  help?: string;
   subtitle?: ReactNode;
   categories: readonly string[];
   series: readonly Series[];
@@ -156,7 +163,7 @@ export function ColumnChart({
   );
 
   return (
-    <ChartFrame title={title} subtitle={subtitle} legend={<Legend series={series} />} table={table}>
+    <ChartFrame title={title} help={help} subtitle={subtitle} legend={<Legend series={series} />} table={table}>
       <div ref={ref} className="sales-chart-plot" onMouseLeave={() => setActive(null)}>
         <svg width={width} height={height} role="img" aria-label={title}>
           {tk.map((t) => (
@@ -242,12 +249,15 @@ const BAR_H = 16;
 
 export function BarChart({
   title,
+  help,
   subtitle,
   rows,
   format,
   exact,
 }: {
   title: string;
+  /** help: the key of the title's help mark (help.ru.ts). */
+  help?: string;
   subtitle?: ReactNode;
   rows: readonly BarRow[];
   format: (v: number) => string;
@@ -288,7 +298,7 @@ export function BarChart({
   );
 
   return (
-    <ChartFrame title={title} subtitle={subtitle} table={table}>
+    <ChartFrame title={title} help={help} subtitle={subtitle} table={table}>
       <div ref={ref} className="sales-chart-plot" onMouseLeave={() => setActive(null)}>
         <svg width={width} height={height} role="img" aria-label={title}>
           <line className="sales-axis" x1={labelW} x2={labelW} y1={0} y2={height} />
@@ -354,6 +364,7 @@ const SEG_GAP = 1.5;
 
 export function StackedColumnChart({
   title,
+  help,
   subtitle,
   categories,
   keys,
@@ -362,6 +373,8 @@ export function StackedColumnChart({
   height = 240,
 }: {
   title: string;
+  /** help: the key of the title's help mark (help.ru.ts). */
+  help?: string;
   subtitle?: ReactNode;
   categories: readonly string[];
   keys: readonly StackKey[];
@@ -427,7 +440,7 @@ export function StackedColumnChart({
   );
 
   return (
-    <ChartFrame title={title} subtitle={subtitle} legend={legend} controls={controls} table={table}>
+    <ChartFrame title={title} help={help} subtitle={subtitle} legend={legend} controls={controls} table={table}>
       <div ref={ref} className="sales-chart-plot" onMouseLeave={() => setActive(null)}>
         <svg width={width} height={height} role="img" aria-label={title}>
           {tk.map((t) => (

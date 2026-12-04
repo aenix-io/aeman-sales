@@ -10,6 +10,7 @@ import { salesApi } from "./api";
 import { AsyncButton, AttentionMark, AttentionRing, Chip, Empty, ExternalLink, RelDate, StageChip, linkedinUrl } from "./components";
 import { Link, useSales } from "./context";
 import { attentionLabel, categoryLabel, kindLabel, segmentLabel, seniorityLabel } from "./kinds";
+import { HelpTip } from "./HelpTip";
 import { LogButton, QuickLog } from "./QuickLog";
 import { companyHref, parsePanel, personHref } from "./routes";
 import { ScoreLines, useHistory } from "./ScoreLines";
@@ -20,10 +21,13 @@ import type { Company, Person } from "./types";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
-function Section({ title, fb, children }: { title: ReactNode; fb: string; children: ReactNode }) {
+function Section({ title, fb, help, children }: { title: ReactNode; fb: string; help: string; children: ReactNode }) {
   return (
     <section className="sales-panel-section" data-fb={fb}>
-      <h3 className="sales-h3">{title}</h3>
+      <h3 className="sales-h3">
+        {title}
+        <HelpTip id={help} />
+      </h3>
       {children}
     </section>
   );
@@ -34,7 +38,10 @@ export function Scores({ warmth, interest, size, sizeLabel }: { warmth: number; 
   return (
     <dl className="sales-panel-scores" data-fb="panel.scores">
       <div>
-        <dt>Our relationship</dt>
+        <dt>
+          Our relationship
+          <HelpTip id="panel.scores" />
+        </dt>
         <dd>
           <strong>{Math.round(warmth)}</strong>
           <span className="sales-muted"> / 100</span>
@@ -113,6 +120,7 @@ function CompanyBody({ company }: { company: Company }) {
         {company.employees ? <span className="sales-muted">{company.employees.toLocaleString("en")} employees</span> : null}
       </div>
       <div className="sales-drawer-row" data-fb="panel.attention">
+        <HelpTip id="panel.attention" />
         {company.attention.length === 0 ? (
           <span className="sales-muted">Nothing wanted now</span>
         ) : (
@@ -127,6 +135,7 @@ function CompanyBody({ company }: { company: Company }) {
       <Scores warmth={company.warmth} interest={company.interest} />
       <p className="sales-muted sales-panel-coverage" data-fb="panel.coverage">
         Coverage: <strong>{company.covered}</strong> of {company.coverage_target} people engaged
+        <HelpTip id="panel.coverage" />
       </p>
       {company.suggest_piece && (
         <p className="sales-panel-suggest" data-fb="panel.suggest">
@@ -135,6 +144,7 @@ function CompanyBody({ company }: { company: Company }) {
       )}
       {company.push_blocker && company.stage !== "pipedrive" && <p className="sales-muted sales-drawer-note">{company.push_blocker}</p>}
       <div className="sales-drawer-actions" data-fb="panel.actions">
+        <HelpTip id="panel.actions" />
         <Link href={companyHref(company.id)} className="btn btn-primary">
           Open dossier
         </Link>
@@ -155,10 +165,10 @@ function CompanyBody({ company }: { company: Company }) {
         </LogButton>
         <EnrichButtons company={company} />
       </div>
-      <Section title="Sequence" fb="panel.sequence">
+      <Section title="Sequence" fb="panel.sequence" help="panel.sequence">
         <CompanySequence company={company} />
       </Section>
-      <Section title="Score lines" fb="panel.lines">
+      <Section title="Score lines" fb="panel.lines" help="panel.lines">
         <ScoreLines points={hist} compact />
       </Section>
       <Section
@@ -168,6 +178,7 @@ function CompanyBody({ company }: { company: Company }) {
           </>
         }
         fb="panel.people"
+        help="panel.people"
       >
         {people.length === 0 ? (
           <Empty>No people tracked here.</Empty>
@@ -192,7 +203,7 @@ function CompanyBody({ company }: { company: Company }) {
         )}
       </Section>
       {pieces.length > 0 && (
-        <Section title="Made for them" fb="panel.content">
+        <Section title="Made for them" fb="panel.content" help="dossier.content">
           <ul className="sales-panel-pieces">
             {pieces.map((c) => (
               <li key={c.id}>{c.url ? <ExternalLink href={c.url}>{c.title}</ExternalLink> : c.title}</li>
@@ -200,7 +211,7 @@ function CompanyBody({ company }: { company: Company }) {
           </ul>
         </Section>
       )}
-      <Section title="Latest activity" fb="panel.timeline">
+      <Section title="Latest activity" fb="panel.timeline" help="panel.latest">
         <Recent companyId={company.id} personIds={people.map((p) => p.id)} />
       </Section>
     </>
@@ -244,6 +255,7 @@ function PersonBody({ person }: { person: Person }) {
         )}
       </div>
       <div className="sales-drawer-row" data-fb="panel.attention">
+        <HelpTip id="panel.attention" />
         <AttentionMark attention={person.attention} />
       </div>
       <Scores warmth={person.warmth} interest={person.interest} />
@@ -263,16 +275,17 @@ function PersonBody({ person }: { person: Person }) {
         </p>
       )}
       <div className="sales-drawer-actions" data-fb="panel.actions">
+        <HelpTip id="panel.actions" />
         <Link href={personHref(person.id)} className="btn btn-primary">
           Open dossier
         </Link>
         <QuickLog personId={person.id} companyId={person.company_id} name={person.name} />
       </div>
-      <Section title="Score lines" fb="panel.lines">
+      <Section title="Score lines" fb="panel.lines" help="panel.lines">
         <ScoreLines points={hist} compact />
       </Section>
       {pieces.length > 0 && (
-        <Section title="Made for them" fb="panel.content">
+        <Section title="Made for them" fb="panel.content" help="dossier.content">
           <ul className="sales-panel-pieces">
             {pieces.map((c) => (
               <li key={c.id}>{c.url ? <ExternalLink href={c.url}>{c.title}</ExternalLink> : c.title}</li>
@@ -280,7 +293,7 @@ function PersonBody({ person }: { person: Person }) {
           </ul>
         </Section>
       )}
-      <Section title="Latest activity" fb="panel.timeline">
+      <Section title="Latest activity" fb="panel.timeline" help="panel.latest">
         <Recent personId={person.id} />
       </Section>
     </>

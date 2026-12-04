@@ -8,6 +8,7 @@ import { salesApi } from "../api";
 import { AsyncButton, Chip, Empty, RelDate, Segmented } from "../components";
 import { useSales } from "../context";
 import { screenName, withFb } from "../feedback";
+import { HelpTip } from "../HelpTip";
 import type { Feedback, FeedbackStatus } from "../types";
 
 type Filter = FeedbackStatus | "all";
@@ -110,6 +111,7 @@ export function FeedbackScreen() {
   return (
     <div className="sales-page" data-fb="feedback">
       <div className="sales-filters" data-fb="feedback.filters">
+        <HelpTip id="nav.feedback" className="help-screen" />
         <Segmented<Filter>
           label="Status"
           value={filter}
@@ -121,7 +123,11 @@ export function FeedbackScreen() {
             { value: "all", label: "All" },
           ]}
         />
-        <span className="sales-filters-end sales-muted">Turn on Feedback in the header (Shift+F) and click any part of the screen to comment on it.</span>
+        <HelpTip id="feedback.status" />
+        <span className="sales-filters-end sales-muted">
+          Turn on Feedback in the header (Shift+F) and click any part of the screen to comment on it.
+          <HelpTip id="feedback.show" />
+        </span>
       </div>
       {rows.length === 0 ? (
         <Empty>{filter === "open" ? "No open comments." : "No comments here."}</Empty>

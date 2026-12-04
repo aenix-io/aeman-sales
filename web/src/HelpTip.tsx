@@ -77,6 +77,25 @@ export function placeTip(anchor: Box, size: { w: number; h: number }, viewport: 
   return { left: Math.max(gap, left), top, above };
 }
 
+/** HelpLegend: a line of named marks that explain the parts of the rows below it (one mark per part, not per row);
+ *  the parts without text are left out, and the line with them. */
+export function HelpLegend({ items, fb, table = HELP }: { items: readonly { id: string; label: string }[]; fb?: string; table?: Readonly<Record<string, string>> }) {
+  const shown = items.filter((x) => helpText(x.id, table));
+  if (shown.length === 0) {
+    return null;
+  }
+  return (
+    <div className="help-legend" data-fb={fb}>
+      {shown.map((x) => (
+        <span key={x.id}>
+          {x.label}
+          <HelpTip id={x.id} table={table} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function HelpTip({ id, table = HELP, className }: { id: string; table?: Readonly<Record<string, string>>; className?: string }) {
   const text = helpText(id, table);
   const [state, dispatch] = useReducer(tipReducer, TIP_CLOSED);

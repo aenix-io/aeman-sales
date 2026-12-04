@@ -28,6 +28,7 @@ import { FeedbackScreen } from "./screens/Feedback";
 import { MailboxesScreen } from "./screens/Mailboxes";
 import { SequencesScreen } from "./screens/Sequences";
 import { FeedbackHighlight, FeedbackLayer } from "./feedback";
+import { HelpTip } from "./HelpTip";
 import { SidePanel } from "./SidePanel";
 import { searchSales } from "./tables";
 import type { SalesState } from "./types";
@@ -413,6 +414,7 @@ export function SalesApp() {
       )}
       <div className="account sales-account">
         {state && load.kind === "ok" && <Search state={state} navigate={navigate} />}
+        {state && load.kind === "ok" && <HelpTip id="header.search" />}
         {state && load.kind === "ok" && state.can_write && (
           <button
             type="button"
@@ -424,6 +426,7 @@ export function SalesApp() {
             {feedbackMode ? "Leave feedback mode" : "Feedback mode"}
           </button>
         )}
+        {state && load.kind === "ok" && state.can_write && <HelpTip id="feedback.mode" />}
         {state?.aeman_url && <a href={state.aeman_url} className="sales-muted">aeman</a>}
         <form method="post" action="/auth/logout"><button className="btn" type="submit">Sign out</button></form>
       </div>

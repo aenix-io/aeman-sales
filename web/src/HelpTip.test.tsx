@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { HelpTip, TIP_CLOSED, helpParagraphs, helpText, placeTip, tipReducer, type TipEvent, type TipState } from "./HelpTip";
+import { HelpLegend, HelpTip, TIP_CLOSED, helpParagraphs, helpText, placeTip, tipReducer, type TipEvent, type TipState } from "./HelpTip";
 
 const TABLE = { "a.b": "First paragraph.\n\nSecond one.", "a.empty": "", "a.blank": "  \n " };
 
@@ -79,6 +79,23 @@ describe("placeTip", () => {
   it("never goes above the top edge in a short viewport", () => {
     const at = placeTip({ left: 100, top: 40, right: 114, bottom: 54 }, { w: 300, h: 400 }, { w: 1000, h: 300 });
     expect(at.top).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe("HelpLegend", () => {
+  it("names only the parts with text, and draws nothing without any", () => {
+    const html = renderToStaticMarkup(
+      <HelpLegend
+        table={TABLE}
+        items={[
+          { id: "a.b", label: "Person" },
+          { id: "a.empty", label: "Tender" },
+        ]}
+      />,
+    );
+    expect(html).toContain("Person");
+    expect(html).not.toContain("Tender");
+    expect(renderToStaticMarkup(<HelpLegend table={TABLE} items={[{ id: "a.empty", label: "Tender" }]} />)).toBe("");
   });
 });
 

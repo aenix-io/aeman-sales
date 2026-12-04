@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { useSales } from "./context";
+import { HelpTip } from "./HelpTip";
 import { absoluteDate, relativeDay } from "./format";
 import { attentionLabel, stageLabel } from "./kinds";
 import { sortRows, type Dir, type SortValue } from "./tables";
@@ -296,10 +297,13 @@ export function Dialog({
   );
 }
 
-export function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
+export function Field({ label, children, wide, help }: { label: string; children: ReactNode; wide?: boolean; help?: string }) {
   return (
     <label className={`sales-field${wide ? " sales-field-wide" : ""}`}>
-      <span className="sales-field-label">{label}</span>
+      <span className="sales-field-label">
+        {label}
+        {help && <HelpTip id={help} />}
+      </span>
       {children}
     </label>
   );
@@ -346,6 +350,8 @@ export interface Column<T> {
   sort?: (row: T) => SortValue;
   numeric?: boolean;
   className?: string;
+  /** help: the key of the header's help mark (help.ru.ts). */
+  help?: string;
 }
 
 /** The sort of a table, kept in the query string (sort, dir) so a view can be linked. */
@@ -429,6 +435,7 @@ export function DataTable<T>({
                   ) : (
                     c.label
                   )}
+                  {c.help && <HelpTip id={c.help} />}
                 </th>
               );
             })}

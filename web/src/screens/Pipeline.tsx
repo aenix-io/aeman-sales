@@ -9,11 +9,13 @@ import { BarChart, ColumnChart } from "../charts";
 import { AsyncButton, Empty, ExternalLink, RelDate } from "../components";
 import { Link, useSales } from "../context";
 import { absoluteDate, formatMoney, formatMoneyExact, formatPercent, monthLabel, signedChange, type Change } from "../format";
+import { HelpTip } from "../HelpTip";
 import { companyHref } from "../routes";
 import type { PipelineReport, ReportDeal } from "../types";
 
 function Tile({
   label,
+  help,
   value,
   exact,
   sub,
@@ -21,6 +23,7 @@ function Tile({
   upIsGood = true,
 }: {
   label: string;
+  help: string;
   value: string;
   exact?: string;
   sub?: ReactNode;
@@ -30,7 +33,10 @@ function Tile({
   const good = change && change.direction !== "flat" && (change.direction === "up") === upIsGood;
   return (
     <div className="sales-tile">
-      <span className="sales-tile-label">{label}</span>
+      <span className="sales-tile-label">
+        {label}
+        <HelpTip id={help} />
+      </span>
       <span className="sales-tile-value" title={exact}>
         {value}
       </span>
@@ -61,6 +67,7 @@ function weekLabel(iso: string): string {
 
 function DealTable({
   title,
+  help,
   rows,
   currency,
   dateLabel,
@@ -68,6 +75,7 @@ function DealTable({
   empty,
 }: {
   title: string;
+  help: string;
   rows: readonly ReportDeal[];
   currency: string;
   dateLabel: string;
@@ -78,6 +86,7 @@ function DealTable({
     <section className="sales-deal-list" aria-label={title} data-fb={`pipeline.list.${title}`}>
       <h2 className="sales-h3">
         {title} <span className="sales-count">{rows.length}</span>
+        <HelpTip id={help} />
       </h2>
       {rows.length === 0 ? (
         <Empty>{empty}</Empty>
@@ -140,25 +149,25 @@ export function PipelineView({ report }: { report: PipelineReport }) {
     <>
       <div className="sales-tiles" data-fb="pipeline.tiles">
         <Tile
-          label="Open pipeline"
+          label="Open pipeline" help="pipeline.tile.open"
           value={fm(t.open_value)}
           exact={fx(t.open_value)}
           sub={deals(t.open_count)}
           change={{ ...signedChange(t.open_value, t.open_value_30d_ago), against: "vs 30 d ago" }}
         />
-        <Tile label="Weighted forecast" value={fm(t.weighted_value)} exact={fx(t.weighted_value)} />
+        <Tile label="Weighted forecast" help="pipeline.tile.weighted" value={fm(t.weighted_value)} exact={fx(t.weighted_value)} />
         <Tile
-          label="New pipeline, 30 d"
+          label="New pipeline, 30 d" help="pipeline.tile.new_30d"
           value={fm(t.new_30d_value)}
           exact={fx(t.new_30d_value)}
           sub={deals(t.new_30d_count)}
           change={{ ...signedChange(t.new_30d_value, t.new_prev_30d_value), against: "vs previous 30 d" }}
         />
-        <Tile label="Won, 30 d" value={fm(t.won_30d_value)} exact={fx(t.won_30d_value)} sub={deals(t.won_30d_count)} />
-        <Tile label="Lost, 30 d" value={fm(t.lost_30d_value)} exact={fx(t.lost_30d_value)} sub={deals(t.lost_30d_count)} />
-        <Tile label="Win rate, 90 d" value={formatPercent(t.win_rate_90d)} />
-        <Tile label="Days to win" value={t.avg_days_to_win === null ? "—" : String(Math.round(t.avg_days_to_win))} sub="average" />
-        <Tile label="Overdue" value={String(t.overdue_count)} sub={<span title={fx(t.overdue_value)}>{fm(t.overdue_value)}</span>} />
+        <Tile label="Won, 30 d" help="pipeline.tile.won_30d" value={fm(t.won_30d_value)} exact={fx(t.won_30d_value)} sub={deals(t.won_30d_count)} />
+        <Tile label="Lost, 30 d" help="pipeline.tile.lost_30d" value={fm(t.lost_30d_value)} exact={fx(t.lost_30d_value)} sub={deals(t.lost_30d_count)} />
+        <Tile label="Win rate, 90 d" help="pipeline.tile.win_rate" value={formatPercent(t.win_rate_90d)} />
+        <Tile label="Days to win" help="pipeline.tile.days_to_win" value={t.avg_days_to_win === null ? "—" : String(Math.round(t.avg_days_to_win))} sub="average" />
+        <Tile label="Overdue" help="pipeline.tile.overdue" value={String(t.overdue_count)} sub={<span title={fx(t.overdue_value)}>{fm(t.overdue_value)}</span>} />
       </div>
       {report.unknown_currencies && report.unknown_currencies.length > 0 && (
         <p className="sales-muted sales-fx-note">
@@ -171,6 +180,7 @@ export function PipelineView({ report }: { report: PipelineReport }) {
           <BarChart
             key={p.id}
             title={p.name}
+            help="pipeline.stages"
             subtitle={
               <span title={fx(p.open_value)}>
                 {fm(p.open_value)} open · {deals(p.open_count)}
@@ -189,6 +199,7 @@ export function PipelineView({ report }: { report: PipelineReport }) {
         ))}
         <ColumnChart
           title="New pipeline per week"
+          help="pipeline.weekly_new"
           categories={report.weekly_new.map((w) => weekLabel(w.week_start))}
           series={[{ key: "value", label: "New value", slot: 1, values: report.weekly_new.map((w) => w.value) }]}
           extra={(i) => deals(report.weekly_new[i]?.count ?? 0)}
@@ -197,6 +208,7 @@ export function PipelineView({ report }: { report: PipelineReport }) {
         />
         <ColumnChart
           title="Won and lost per month"
+          help="pipeline.monthly"
           categories={report.monthly.map((m) => monthLabel(m.month))}
           series={[
             { key: "won", label: "Won", slot: 1, values: report.monthly.map((m) => m.won_value) },
@@ -208,6 +220,7 @@ export function PipelineView({ report }: { report: PipelineReport }) {
         />
         <ColumnChart
           title="Forecast by close month"
+          help="pipeline.forecast"
           categories={report.forecast.map((f) => monthLabel(f.bucket))}
           series={[
             { key: "value", label: "Value", slot: 1, values: report.forecast.map((f) => f.value) },
@@ -220,10 +233,10 @@ export function PipelineView({ report }: { report: PipelineReport }) {
       </div>
 
       <div className="sales-deal-lists">
-        <DealTable title="Moved this week" rows={report.moved} currency={cur} dateLabel="Moved" empty="No deal changed stage this week." />
-        <DealTable title="Lost recently" rows={report.lost_recent} currency={cur} dateLabel="Lost" reason empty="No deals lost in the last 30 days." />
-        <DealTable title="Overdue" rows={report.overdue} currency={cur} dateLabel="Expected close" empty="No open deal is past its close date." />
-        <DealTable title="From this module" rows={report.from_sales} currency={cur} dateLabel="Updated" empty="No deal has come from here yet." />
+        <DealTable title="Moved this week" help="pipeline.list.moved" rows={report.moved} currency={cur} dateLabel="Moved" empty="No deal changed stage this week." />
+        <DealTable title="Lost recently" help="pipeline.list.lost" rows={report.lost_recent} currency={cur} dateLabel="Lost" reason empty="No deals lost in the last 30 days." />
+        <DealTable title="Overdue" help="pipeline.list.overdue" rows={report.overdue} currency={cur} dateLabel="Expected close" empty="No open deal is past its close date." />
+        <DealTable title="From this module" help="pipeline.list.from_sales" rows={report.from_sales} currency={cur} dateLabel="Updated" empty="No deal has come from here yet." />
       </div>
     </>
   );
@@ -259,6 +272,7 @@ export function PipelineScreen() {
     <div className="sales-page" data-fb="pipeline">
       <div className="sales-filters" data-fb="pipeline.filters">
         <h1 className="sales-h2">Pipedrive pipeline</h1>
+        <HelpTip id="nav.pipeline" className="help-screen" />
         <span className="sales-filters-end">
           {load.kind === "ok" && (
             <span className="sales-muted" title={load.report.generated_at}>
@@ -270,6 +284,7 @@ export function PipelineScreen() {
               Refresh
             </AsyncButton>
           )}
+          <HelpTip id="pipeline.refresh" />
         </span>
       </div>
       {load.kind === "loading" && <p className="sales-muted">Loading the report…</p>}

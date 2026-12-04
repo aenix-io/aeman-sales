@@ -9,6 +9,7 @@ import { AsyncButton, Chip, Empty, Quiet, RelDate, StageChip } from "../componen
 import { Link, useSales } from "../context";
 import { absoluteDate } from "../format";
 import { kindLabel, segmentLabel } from "../kinds";
+import { HelpTip } from "../HelpTip";
 import { PeopleRows } from "../PeopleRows";
 import { LogButton, QuickLog } from "../QuickLog";
 import { companyHref, personHref } from "../routes";
@@ -78,11 +79,12 @@ export function BatchCompany({ company, people }: { company: Company; people: Pe
   );
 }
 
-function SideList({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+function SideList({ title, count, help, children }: { title: string; count: number; help: string; children: ReactNode }) {
   return (
     <section className="sales-side-list" aria-label={title} data-fb={`today.list.${title}`}>
       <h2>
         {title} <span className="sales-count">{count}</span>
+        <HelpTip id={help} />
       </h2>
       {children}
     </section>
@@ -124,17 +126,21 @@ export function TodayScreen() {
   return (
     <div className="sales-page" data-fb="today">
       <div className="sales-stats" data-fb="today.stats">
+        <HelpTip id="nav.today" className="help-screen" />
         <Stat label="companies passed today" value={`${progress.passed} of ${progress.total}`} />
         <Stat label="ready to connect" value={String(ready.length)} href="#sales-ready" />
         <Stat label="reasons to write" value={String(offers.length)} href="#sales-offers" />
         <Stat label="to invite as a guest" value={String(guests.length)} href="#sales-guests" />
         <Stat label="gone quiet" value={String(quiet.length)} href="#sales-quiet" />
+        <HelpTip id="today.stats" />
       </div>
       <div className="sales-today">
         <div className="sales-today-main">
           <h2 className="sales-h2">
             Today's batch <span className="sales-muted">· {absoluteDate(t.date)}</span>
             {t.due_total > batch.length && <span className="sales-muted"> · {t.due_total} due in all</span>}
+            <HelpTip id="today.batch" />
+            <HelpTip id="today.pass" />
           </h2>
           {batch.length === 0 ? (
             <Empty>No companies are due today.</Empty>
@@ -144,7 +150,7 @@ export function TodayScreen() {
         </div>
         <aside className="sales-today-side">
           <div id="sales-ready">
-            <SideList title="Ready to connect" count={ready.length}>
+            <SideList title="Ready to connect" help="today.ready" count={ready.length}>
               {ready.length === 0 ? (
                 <Empty>Nobody is ready to connect.</Empty>
               ) : (
@@ -165,7 +171,7 @@ export function TodayScreen() {
             </SideList>
           </div>
           <div id="sales-offers">
-            <SideList title="Reasons to write" count={offers.length}>
+            <SideList title="Reasons to write" help="today.offers" count={offers.length}>
               {offers.length === 0 ? (
                 <Empty>No reasons to write today.</Empty>
               ) : (
@@ -193,7 +199,7 @@ export function TodayScreen() {
             </SideList>
           </div>
           <div id="sales-guests">
-            <SideList title="Invite as a guest" count={guests.length}>
+            <SideList title="Invite as a guest" help="today.guests" count={guests.length}>
               {guests.length === 0 ? (
                 <Empty>Nobody to invite this week.</Empty>
               ) : (
@@ -214,7 +220,7 @@ export function TodayScreen() {
             </SideList>
           </div>
           <div id="sales-quiet">
-            <SideList title="Gone quiet" count={quiet.length}>
+            <SideList title="Gone quiet" help="today.quiet" count={quiet.length}>
               {quiet.length === 0 ? (
                 <Empty>Nobody has gone quiet.</Empty>
               ) : (

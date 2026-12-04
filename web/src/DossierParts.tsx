@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Chip, Empty, ExternalLink, RelDate } from "./components";
 import { useSales } from "./context";
 import { ContentForm } from "./forms";
+import { HelpTip } from "./HelpTip";
 import { CONTENT_KIND_OPTIONS, channelLabel } from "./kinds";
 import { ScoreChanges, ScoreLines, useHistory } from "./ScoreLines";
 import type { ContentPiece, Touch } from "./types";
@@ -16,7 +17,10 @@ export function ScoresSection({ target, warmth, interest }: { target: { company_
   return (
     <section className="sales-section" aria-label="Scores" data-fb="dossier.scores">
       <div className="sales-section-head">
-        <h2 className="sales-h2">Scores</h2>
+        <h2 className="sales-h2">
+          Scores
+          <HelpTip id="dossier.scores" />
+        </h2>
         <span className="sales-muted">
           Our relationship <strong className="sales-score-now">{Math.round(warmth)}</strong> · their public interest{" "}
           <strong className="sales-score-now">{Math.round(interest)}</strong> <span className="sales-muted">of 100</span>
@@ -25,7 +29,10 @@ export function ScoresSection({ target, warmth, interest }: { target: { company_
       <div className="sales-scores-grid2">
         <ScoreLines points={hist} />
         <div>
-          <h3 className="sales-h3">What moved them</h3>
+          <h3 className="sales-h3">
+            What moved them
+            <HelpTip id="dossier.what_moved" />
+          </h3>
           <ScoreChanges points={hist} />
           {hist && hist.every((p) => p.touches.length + p.signals.length === 0) && <Empty>Nothing in the last 26 weeks.</Empty>}
         </div>
@@ -68,6 +75,7 @@ export function ContentSection({
       <div className="sales-section-head">
         <h2 className="sales-h2">
           Made for them <span className="sales-count">{pieces.length}</span>
+          <HelpTip id="dossier.content" />
         </h2>
         {canWrite && (
           <button type="button" className="btn" onClick={() => setAdding(true)}>

@@ -8,6 +8,7 @@ import { salesApi } from "./api";
 import { AsyncButton, ConfirmButton, Dialog, Empty, ExternalLink, Field } from "./components";
 import { Link, useSales } from "./context";
 import { eventDates, eventEnd, eventsOf } from "./events";
+import { HelpTip } from "./HelpTip";
 import { eventKindLabel, presenceLabel } from "./kinds";
 import { companyHref, eventHref } from "./routes";
 import type { Company, IntegratorLink } from "./types";
@@ -26,6 +27,7 @@ export function EventsSection({ companyId, personIds }: { companyId?: string; pe
       <div className="sales-section-head">
         <h2 className="sales-h2">
           Upcoming events <span className="sales-count">{upcoming.length}</span>
+          <HelpTip id="dossier.events" />
         </h2>
         {past > 0 && <span className="sales-muted">{past} past</span>}
       </div>
@@ -132,6 +134,7 @@ export function DeliveredThrough({ company }: { company: Company }) {
       <div className="sales-section-head">
         <h2 className="sales-h2">
           Delivered through <span className="sales-count">{links.length}</span>
+          <HelpTip id="company.integrators" />
         </h2>
         {canWrite && (
           <button type="button" className="btn" onClick={() => setAdding(true)}>
@@ -187,6 +190,7 @@ export function CustomersSection({ company }: { company: Company }) {
     <section className="sales-section" aria-label="Customers we know of" data-fb="dossier.customers">
       <h2 className="sales-h2">
         Customers we know of <span className="sales-count">{list.length}</span>
+        <HelpTip id="company.customers" />
       </h2>
       {list.length === 0 ? (
         <Empty>No company on the list names it yet.</Empty>

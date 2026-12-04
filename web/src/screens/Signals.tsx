@@ -8,6 +8,7 @@ import { salesApi } from "../api";
 import { Chip, ConfirmButton, Empty, ExternalLink, RelDate, Segmented } from "../components";
 import { Link, useSales } from "../context";
 import { SignalForm } from "../forms";
+import { HelpLegend, HelpTip } from "../HelpTip";
 import { SIGNAL_CATEGORIES, categoryLabel, urgencyLabel, urgencyOf } from "../kinds";
 import { companyHref } from "../routes";
 import { AddBuyer, EventPresence, SignalPerson, TenderFacts, UrgencyMark } from "../SignalParts";
@@ -74,6 +75,7 @@ export function SignalsScreen() {
   return (
     <div className="sales-page" data-fb="signals">
       <div className="sales-filters" data-fb="signals.filters">
+        <HelpTip id="nav.signals" className="help-screen" />
         <Segmented<UrgencyValue>
           label="Urgency"
           value={urgency}
@@ -85,6 +87,7 @@ export function SignalsScreen() {
             { value: "1", label: `${urgencyLabel(1)} ${counts["1"]}` },
           ]}
         />
+        <HelpTip id="signals.urgency" />
         <Segmented<PeriodValue>
           label="Period"
           value={period}
@@ -96,6 +99,7 @@ export function SignalsScreen() {
             { value: "all", label: "All" },
           ]}
         />
+        <HelpTip id="signals.period" />
         <select aria-label="Category" value={q.category ?? ""} onChange={(e) => setQuery({ category: e.target.value })}>
           <option value="">All categories</option>
           {SIGNAL_CATEGORIES.map((c) => (
@@ -104,6 +108,7 @@ export function SignalsScreen() {
             </option>
           ))}
         </select>
+        <HelpTip id="signals.category" />
         <select aria-label="Company" value={q.company ?? ""} onChange={(e) => setQuery({ company: e.target.value })}>
           <option value="">All companies</option>
           {companyList.map((c) => (
@@ -112,9 +117,10 @@ export function SignalsScreen() {
             </option>
           ))}
         </select>
-        <Toggle label="Appearances only" on={q.appearances === "1"} onChange={(on) => setQuery({ appearances: on ? "1" : "" })} />
-        <Toggle label="At events" on={q.events === "1"} onChange={(on) => setQuery({ events: on ? "1" : "" })} />
-        <Toggle label="By date only" on={q.sort === "date"} onChange={(on) => setQuery({ sort: on ? "date" : "" })} />
+        <HelpTip id="signals.company" />
+        <Toggle label="Appearances only" help="signals.filter.appearances" on={q.appearances === "1"} onChange={(on) => setQuery({ appearances: on ? "1" : "" })} />
+        <Toggle label="At events" help="signals.filter.at_events" on={q.events === "1"} onChange={(on) => setQuery({ events: on ? "1" : "" })} />
+        <Toggle label="By date only" help="signals.filter.by_date" on={q.sort === "date"} onChange={(on) => setQuery({ sort: on ? "date" : "" })} />
         <span className="sales-filters-end">
           <Chip>{rows.length} signals</Chip>
           {canWrite && (
@@ -122,9 +128,19 @@ export function SignalsScreen() {
               Add signal
             </button>
           )}
+          <HelpTip id="signals.add" />
         </span>
       </div>
 
+      <HelpLegend
+        fb="signals.legend"
+        items={[
+          { id: "signals.row.person", label: "Person" },
+          { id: "signals.row.event", label: "At an event" },
+          { id: "signals.row.tender", label: "Tender" },
+          { id: "signals.row.source", label: "Source" },
+        ]}
+      />
       {rows.length === 0 ? (
         <Empty>{state.signals.length === 0 ? "No signals recorded yet." : "No signals match these filters."}</Empty>
       ) : (

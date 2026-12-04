@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { salesApi } from "../api";
 import { AsyncButton, ConfirmButton, Empty, Field, Segmented } from "../components";
 import { useSales } from "../context";
+import { HelpTip } from "../HelpTip";
 import { segmentLabel } from "../kinds";
 import { CompanySequence, SequenceButtons, SequenceHistory } from "../SequenceParts";
 import { conditionWords, planKindLabel, sequenceStatusLabel, stepKind, stepWords } from "../sequence";
@@ -80,6 +81,7 @@ function SequencesPart() {
           ]}
           onChange={setStatus}
         />
+        <HelpTip id="sequences.which" />
         {canWrite && (
           <AsyncButton
             className="btn sales-btn-sm"
@@ -94,6 +96,7 @@ function SequencesPart() {
             Run the sequences now
           </AsyncButton>
         )}
+        {canWrite && <HelpTip id="sequences.run_now" />}
         {canWrite && state.playbooks.length > 0 && (
           <select aria-label="Start a sequence at" value={starting} onChange={(e) => setStarting(e.target.value)}>
             <option value="">Start a sequence at…</option>
@@ -104,6 +107,7 @@ function SequencesPart() {
             ))}
           </select>
         )}
+        {canWrite && state.playbooks.length > 0 && <HelpTip id="sequences.start" />}
       </div>
       {starting && state.companies.find((c) => c.id === starting) && (
         <div className="sales-seq-start">
@@ -118,12 +122,29 @@ function SequencesPart() {
             <thead>
               <tr>
                 <th scope="col">Company</th>
-                <th scope="col">Playbook</th>
-                <th scope="col">Person</th>
-                <th scope="col">Step</th>
-                <th scope="col">State</th>
-                <th scope="col">Waits for</th>
-                <th scope="col" aria-label="Actions" />
+                <th scope="col">
+                  Playbook
+                  <HelpTip id="sequences.col.playbook" />
+                </th>
+                <th scope="col">
+                  Person
+                  <HelpTip id="sequences.col.person" />
+                </th>
+                <th scope="col">
+                  Step
+                  <HelpTip id="sequences.col.step" />
+                </th>
+                <th scope="col">
+                  State
+                  <HelpTip id="sequences.col.state" />
+                </th>
+                <th scope="col">
+                  Waits for
+                  <HelpTip id="sequences.col.waits" />
+                </th>
+                <th scope="col" aria-label="Actions">
+                  <HelpTip id="sequences.col.actions" />
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -160,6 +181,7 @@ on:
 export function PlaybookPreview({ pb }: { pb: Playbook }) {
   return (
     <div className="sales-pb-preview" data-fb="playbooks.preview">
+      <HelpTip id="sequences.playbook.preview" />
       <p className="sales-muted">
         {pb.applies_to.manual ? "Started by hand only" : `Enrols every ${pb.applies_to.segment ? `${segmentLabel(pb.applies_to.segment)} ` : ""}company${pb.applies_to.tier ? ` of tier ${pb.applies_to.tier}` : ""} on its own`}
         {pb.roles.length > 0 && <> · works through {pb.roles.map((r) => r.replace("_", " ")).join(", then ")}, then the rest by seniority</>}
@@ -232,7 +254,10 @@ function PlaybookEditor({ id, isNew, onSaved }: { id: string; isNew: boolean; on
           </Field>
         )}
         <label className="sales-field sales-field-wide">
-          <span className="sales-field-label">playbooks/{target || "…"}.yaml</span>
+          <span className="sales-field-label">
+            playbooks/{target || "…"}.yaml
+            <HelpTip id="sequences.playbook.yaml" />
+          </span>
           <textarea
             className="sales-mono sales-pb-yaml"
             spellCheck={false}
@@ -270,6 +295,7 @@ function PlaybooksPart() {
   return (
     <section className="sales-section sales-split" data-fb="playbooks">
       <nav className="sales-split-list" aria-label="Playbooks">
+        <HelpTip id="sequences.playbooks" />
         <ul>
           {state.playbooks.map((p) => (
             <li key={p.id}>
@@ -326,8 +352,10 @@ function TemplateEditor({ tpl, isNew, onSaved }: { tpl?: Template; isNew: boolea
       </Field>
       <p className="sales-muted sales-field-wide">
         Placeholders: {PLACEHOLDERS.map((p) => `{{${p}}}`).join(", ")}. The {"{{personal}}"} line holds the paragraph written for each person, and is dropped when there is none.
+        <HelpTip id="sequences.template.placeholders" />
       </p>
       <div className="sales-form-actions sales-field-wide">
+        <HelpTip id="sequences.template.approval" />
         {tpl?.approved_by && !changed ? (
           <span className="sales-tpl-approved">
             Approved by {tpl.approved_by} on {tpl.approved_at}
@@ -358,6 +386,7 @@ function TemplatesPart() {
   return (
     <section className="sales-section sales-split" data-fb="templates">
       <nav className="sales-split-list" aria-label="Templates">
+        <HelpTip id="sequences.templates" />
         <ul>
           {state.templates.map((t) => (
             <li key={t.id}>
@@ -401,7 +430,10 @@ function PlanPart() {
   }
   return (
     <section className="sales-section" data-fb="sequences.plan">
-      <p className="sales-muted">If nobody answers and every draft is approved the day it is made, the sequences will do this in the next seven days.</p>
+      <p className="sales-muted">
+        If nobody answers and every draft is approved the day it is made, the sequences will do this in the next seven days.
+        <HelpTip id="sequences.plan" />
+      </p>
       {days.length === 0 && <Empty>Nothing is planned.</Empty>}
       {days.map(([day, items]) => (
         <div key={day} className="sales-plan-day">
@@ -428,6 +460,7 @@ export function SequencesScreen() {
   return (
     <div className="sales-page sales-sequences">
       <div className="sales-filters" data-fb="sequences.parts">
+        <HelpTip id="nav.sequences" className="help-screen" />
         <Segmented label="Part" value={part} options={PARTS} onChange={(v) => setQuery({ part: v === "sequences" ? "" : v, pb: "", tpl: "" })} />
       </div>
       {part === "sequences" && <SequencesPart />}
