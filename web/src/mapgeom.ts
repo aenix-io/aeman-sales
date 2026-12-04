@@ -29,12 +29,12 @@ export function worldOf(warmth: number, interest: number): Point {
 
 /** companyRadius: a bubble whose area (above the smallest) grows with size 0–100. */
 export function companyRadius(size: number): number {
-  return round2(7 + 19 * Math.sqrt(clamp(size, 0, 100) / 100));
+  return round2(3 + 7 * Math.sqrt(clamp(size, 0, 100) / 100));
 }
 
 /** personRadius: a person's node, by seniority size 0–100. */
 export function personRadius(size: number): number {
-  return round2(4 + 8 * Math.sqrt(clamp(size, 0, 100) / 100));
+  return round2(3 + 5 * Math.sqrt(clamp(size, 0, 100) / 100));
 }
 
 /** dotRadius: a person's dot on the ring around their company. */
