@@ -39,6 +39,7 @@ import "./actions.css";
 import "./feedback.css";
 import "./signals.css";
 import "./v3.css";
+import "./help.css";
 
 const POLL_MS = 60_000;
 

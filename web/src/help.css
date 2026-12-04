@@ -1,0 +1,113 @@
+/* The help mark (HelpTip) and its popover, and the Help page. */
+
+.help-tip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0 4px;
+  border: 1px solid var(--faint);
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: help;
+  user-select: none;
+  opacity: 0.75;
+}
+
+.help-tip:hover,
+.help-tip-on {
+  opacity: 1;
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.help-tip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  opacity: 1;
+}
+
+.help-pop {
+  position: fixed;
+  z-index: 1000;
+  max-width: 320px;
+  padding: 8px 10px;
+  background: var(--bg-raised);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 18px var(--elev-2, rgba(0, 0, 0, 0.12));
+  font-size: 12px;
+  font-weight: normal;
+  line-height: 1.45;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+  pointer-events: none;
+}
+
+.help-pop-pinned {
+  pointer-events: auto;
+}
+
+.help-pop p {
+  margin: 0;
+}
+
+.help-pop p + p {
+  margin-top: 6px;
+}
+
+/* A screen's mark at the start of its toolbar. */
+.help-screen {
+  margin-left: 0;
+}
+
+/* A line of marks that explain the parts of the rows below it. */
+.help-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 4px 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.help-legend > span {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* ---- the Help page ---- */
+
+.help-page {
+  max-width: 760px;
+}
+
+.help-toc {
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+  columns: 2 220px;
+}
+
+.help-toc li {
+  margin: 2px 0;
+}
+
+.help-section {
+  margin: 0 0 28px;
+  scroll-margin-top: 72px;
+}
+
+.help-section p {
+  line-height: 1.55;
+}
