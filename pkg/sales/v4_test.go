@@ -22,10 +22,40 @@ func TestUrgency(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := Urgency(tc.s, now); got != tc.want {
+			if got := Urgency(tc.s, nil, now); got != tc.want {
 				t.Fatalf("urgency %d, want %d", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestUrgencyOfAPresenceAtAnEvent(t *testing.T) {
+	now := mustDayOf(day)
+	s := Signal{Category: SignalEvent, EventID: "e", Relevance: 1}
+	cases := []struct {
+		name string
+		e    *Event
+		want int
+	}{
+		{"in 30 days: act now", &Event{Date: "2026-12-31"}, UrgencyNow},
+		{"under way: act now", &Event{Date: "2026-11-30", EndDate: "2026-12-02"}, UrgencyNow},
+		{"in 31 days: worth a touch", &Event{Date: "2027-01-01"}, UrgencyTouch},
+		{"in 90 days: worth a touch", &Event{Date: "2027-03-01"}, UrgencyTouch},
+		{"in 91 days: the stored relevance", &Event{Date: "2027-03-02"}, UrgencyBackground},
+		{"over: the stored relevance", &Event{Date: "2026-11-01"}, UrgencyBackground},
+		{"unknown event: the stored relevance", nil, UrgencyBackground},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := Urgency(s, tc.e, now); got != tc.want {
+				t.Fatalf("urgency %d, want %d", got, tc.want)
+			}
+		})
+	}
+	v := Derive(Dataset{Settings: DefaultSettings(), Companies: []Company{company("c")}, Events: []Event{{ID: "e", Name: "Expo", Date: "2026-12-11"}},
+		Signals: []Signal{{ID: "s", CompanyID: "c", Category: SignalEvent, EventID: "e", Presence: PresenceExhibiting, Title: "Exhibiting at Expo", At: "2026-10-01"}}}, day)
+	if v.Signals[0].EventDays == nil || *v.Signals[0].EventDays != 10 || len(group(t, v, ActionActNow)) != 1 {
+		t.Fatalf("an old record of a near event is act now: %+v", v.Signals[0])
 	}
 }
 

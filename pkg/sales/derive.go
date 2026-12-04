@@ -337,7 +337,7 @@ func Derive(d Dataset, today string) View {
 		Companies: views,
 		People:    people,
 		Touches:   orEmpty(touches),
-		Signals:   deriveSignals(d.Signals, now),
+		Signals:   deriveSignals(d.Signals, d.Events, now),
 		Events:    orEmpty(d.Events),
 		Content:   orEmpty(d.Content),
 		Feedback:  orEmpty(d.Feedback),

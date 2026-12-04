@@ -554,6 +554,9 @@ type SignalInput struct {
 	NoticeID string `json:"notice_id,omitempty" jsonschema:"the tender's notice number on the platform"`
 	Value    string `json:"value,omitempty" jsonschema:"the tender's estimated value, free text with the currency"`
 	Lots     string `json:"lots,omitempty" jsonschema:"the tender's lots, free text"`
+	// A presence at an event.
+	EventID  string `json:"event_id,omitempty" jsonschema:"the event (sales_list_events) the company or person will be at; the category is then event and the urgency follows the event's date"`
+	Presence string `json:"presence,omitempty" jsonschema:"with event_id: speaking, exhibiting, sponsoring or attending"`
 }
 
 func (s *Service) signalFrom(d model.Dataset, actor, source string, in SignalInput) (model.Signal, error) {
@@ -568,6 +571,9 @@ func (s *Service) signalFrom(d model.Dataset, actor, source string, in SignalInp
 		x.At = in.At[:10]
 	}
 	if err := fillTender(&x, in); err != nil {
+		return x, err
+	}
+	if err := fillPresence(d, &x, in); err != nil {
 		return x, err
 	}
 	linkPersonByName(d, &x)
@@ -605,6 +611,9 @@ func (s *Service) signalFrom(d model.Dataset, actor, source string, in SignalInp
 // duplicate reports a signal already on record: the same URL for the same
 // company, or the same title on the same day when there is no URL.
 func duplicate(have []model.Signal, x model.Signal) bool {
+	if x.EventID != "" {
+		return attendanceOnRecord(have, x)
+	}
 	for _, h := range have {
 		if sameTender(h, x) {
 			return true

@@ -367,14 +367,30 @@ type Signal struct {
 	CreatedAt  string         `yaml:"created_at,omitempty" json:"created_at,omitempty"`
 	// A tender's particulars. A tender may name no tracked company: the
 	// buyer (the contracting authority) is then its only party.
-	Deadline string         `yaml:"deadline,omitempty" json:"deadline,omitempty"`
-	Buyer    string         `yaml:"buyer,omitempty" json:"buyer,omitempty"`
-	Platform string         `yaml:"platform,omitempty" json:"platform,omitempty"`
-	NoticeID string         `yaml:"notice_id,omitempty" json:"notice_id,omitempty"`
-	Value    string         `yaml:"value,omitempty" json:"value,omitempty"`
-	Lots     string         `yaml:"lots,omitempty" json:"lots,omitempty"`
+	Deadline string `yaml:"deadline,omitempty" json:"deadline,omitempty"`
+	Buyer    string `yaml:"buyer,omitempty" json:"buyer,omitempty"`
+	Platform string `yaml:"platform,omitempty" json:"platform,omitempty"`
+	NoticeID string `yaml:"notice_id,omitempty" json:"notice_id,omitempty"`
+	Value    string `yaml:"value,omitempty" json:"value,omitempty"`
+	Lots     string `yaml:"lots,omitempty" json:"lots,omitempty"`
+	// EventID is the event a company or a person of ours will be at, and
+	// Presence what they do there (speaking, exhibiting, sponsoring,
+	// attending).
+	EventID  string         `yaml:"event_id,omitempty" json:"event_id,omitempty"`
+	Presence string         `yaml:"presence,omitempty" json:"presence,omitempty"`
 	Extra    map[string]any `yaml:",inline" json:"-"`
 }
+
+// The presences at an event.
+const (
+	PresenceSpeaking   = "speaking"
+	PresenceExhibiting = "exhibiting"
+	PresenceSponsoring = "sponsoring"
+	PresenceAttending  = "attending"
+)
+
+// Presences lists what a company or a person may do at an event.
+var Presences = []string{PresenceSpeaking, PresenceExhibiting, PresenceSponsoring, PresenceAttending}
 
 // TenderPlatform is a public procurement platform watched for tenders, with
 // the country it serves ("" for a supranational one).

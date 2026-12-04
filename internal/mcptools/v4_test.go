@@ -62,6 +62,16 @@ func TestMCPTendersEventsAndIntegrators(t *testing.T) {
 		t.Fatalf("the integrator's customers: %v", d["company"])
 	}
 
+	match := map[string]any{"event_id": ev["id"], "names": []map[string]any{{"name": "ANNA NOVAK", "presence": "speaking"}, {"name": "Stranger"}},
+		"companies": []map[string]any{{"name": "Integra", "presence": "sponsoring"}}}
+	m, isErr := callTool(t, cs, "sales_match_event_attendees", match)
+	if isErr || len(m["matched"].([]any)) != 2 || len(m["unmatched"].([]any)) != 1 || m["matched"].([]any)[0].(map[string]any)["new"] != true {
+		t.Fatalf("match: %v", m)
+	}
+	if m, _ := callTool(t, cs, "sales_match_event_attendees", match); m["matched"].([]any)[0].(map[string]any)["new"] != false {
+		t.Fatalf("idempotent: %v", m)
+	}
+
 	reader := connectMCP(t, f, service.Visitor{Login: "ro", CanRead: true})
 	if _, isErr := callTool(t, reader, "sales_update_event", map[string]any{"id": ev["id"], "role": "attending"}); !isErr {
 		t.Fatal("a reader cannot edit events")

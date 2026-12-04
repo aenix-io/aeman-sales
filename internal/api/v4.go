@@ -30,6 +30,16 @@ func (h *Handler) registerV4(mux *http.ServeMux) {
 		list, err := h.svc.Events(service.EventFilter{From: q.Get("from"), Kind: q.Get("kind"), Region: q.Get("region")})
 		reply(w, http.StatusOK, list, err)
 	}))
+	mux.HandleFunc("POST "+Prefix+"/events/{id}/attendees", write(func(w http.ResponseWriter, r *http.Request, v Visitor) {
+		var in struct {
+			Names     []service.AttendeeName    `json:"names"`
+			Companies []service.AttendeeCompany `json:"companies"`
+		}
+		if decode(w, r, &in) {
+			res, err := h.svc.MatchEventAttendees(v.Login, "manual", r.PathValue("id"), in.Names, in.Companies)
+			reply(w, http.StatusOK, res, err)
+		}
+	}))
 	mux.HandleFunc("POST "+Prefix+"/integrator-links", write(func(w http.ResponseWriter, r *http.Request, v Visitor) {
 		var in struct {
 			Links []service.IntegratorLinkInput `json:"links"`

@@ -29,20 +29,39 @@ const ActNowDays = 14
 // among the actions.
 const CFPAheadDays = 21
 
-// SignalView is a signal with its urgency, and for a tender the days left
-// until the deadline.
+// EventNowDays and EventSoonDays are how close an event makes the signal
+// that a company or a person of ours will be there act now, and worth a
+// touch.
+const (
+	EventNowDays  = 30
+	EventSoonDays = 90
+)
+
+// SignalView is a signal with its urgency; for a tender the days left until
+// the deadline, for a presence at an event the days until it starts.
 type SignalView struct {
 	Signal
-	Urgency  int  `json:"urgency"`
-	DaysLeft *int `json:"days_left,omitempty"`
+	Urgency   int  `json:"urgency"`
+	DaysLeft  *int `json:"days_left,omitempty"`
+	EventDays *int `json:"event_days,omitempty"`
 }
 
-// Urgency is a signal's urgency on a day: its relevance (1 when unset), or
-// act now for a tender whose deadline is within TenderUrgentDays.
-func Urgency(s Signal, now time.Time) int {
+// Urgency is a signal's urgency on a day: its relevance (1 when unset); act
+// now for a tender whose deadline is within TenderUrgentDays; for a presence
+// at an event (the one the signal names, when known), act now within
+// EventNowDays of its start and worth a touch within EventSoonDays.
+func Urgency(s Signal, event *Event, now time.Time) int {
 	u := min(max(s.Relevance, UrgencyBackground), UrgencyNow)
 	if left, ok := tenderDaysLeft(s, now); ok && left >= 0 && left <= TenderUrgentDays {
 		return UrgencyNow
+	}
+	if days, ok := eventDays(event, now); ok && days >= 0 {
+		switch {
+		case days <= EventNowDays:
+			return UrgencyNow
+		case days <= EventSoonDays:
+			return UrgencyTouch
+		}
 	}
 	return u
 }
@@ -59,12 +78,40 @@ func tenderDaysLeft(s Signal, now time.Time) (int, bool) {
 	return daysBetween(now, d), true
 }
 
-func deriveSignals(signals []Signal, now time.Time) []SignalView {
+// eventDays is the days from now to an event's start; an event under way
+// counts as today.
+func eventDays(e *Event, now time.Time) (int, bool) {
+	if e == nil {
+		return 0, false
+	}
+	start, ok := Day(e.Date)
+	if !ok {
+		return 0, false
+	}
+	days := daysBetween(now, start)
+	if end, ok := Day(e.EndDate); ok && days < 0 && daysBetween(now, end) >= 0 {
+		days = 0
+	}
+	return days, true
+}
+
+func deriveSignals(signals []Signal, events []Event, now time.Time) []SignalView {
+	byID := map[string]*Event{}
+	for i := range events {
+		byID[events[i].ID] = &events[i]
+	}
 	out := make([]SignalView, 0, len(signals))
 	for _, s := range signals {
-		v := SignalView{Signal: s, Urgency: Urgency(s, now)}
+		var e *Event
+		if s.EventID != "" {
+			e = byID[s.EventID]
+		}
+		v := SignalView{Signal: s, Urgency: Urgency(s, e, now)}
 		if left, ok := tenderDaysLeft(s, now); ok {
 			v.DaysLeft = &left
+		}
+		if days, ok := eventDays(e, now); ok {
+			v.EventDays = &days
 		}
 		out = append(out, v)
 	}
@@ -203,7 +250,7 @@ func (b *actionBuilder) actNow() {
 	from := addDays(b.now, -ActNowDays)
 	var rows []SignalView
 	for _, s := range b.v.Signals {
-		if s.Urgency < UrgencyNow || (dayKey(s.At) < from && s.DaysLeft == nil) {
+		if s.Urgency < UrgencyNow || (dayKey(s.At) < from && s.DaysLeft == nil && s.EventDays == nil) {
 			continue
 		}
 		if c, ok := b.companies[s.CompanyID]; ok && c.Parked {
