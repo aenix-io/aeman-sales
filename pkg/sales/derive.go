@@ -154,6 +154,9 @@ type CompanyView struct {
 	SuggestPiece bool `json:"suggest_piece"`
 	// Sequence is the company's account sequence, when it is in one.
 	Sequence *SequenceBrief `json:"sequence,omitempty"`
+	// Customers are, for an integrator, the companies whose records say
+	// they bought through it.
+	Customers []Customer `json:"customers,omitempty"`
 }
 
 // Offer is a person with reasons to write to them now.
@@ -181,7 +184,7 @@ type View struct {
 	Companies []CompanyView `json:"companies"`
 	People    []PersonView  `json:"people"`
 	Touches   []Touch       `json:"touches"`
-	Signals   []Signal      `json:"signals"`
+	Signals   []SignalView  `json:"signals"`
 	Events    []Event       `json:"events"`
 	Content   []Content     `json:"content"`
 	Feedback  []Feedback    `json:"feedback"`
@@ -285,7 +288,7 @@ func Derive(d Dataset, today string) View {
 	var events []Event
 	for _, e := range d.Events {
 		k := dayKey(e.Date)
-		if k != "" && k >= today && k <= addDays(now, st.EventLookaheadDays) {
+		if e.Voiced() && k != "" && k >= today && k <= addDays(now, st.EventLookaheadDays) {
 			events = append(events, e)
 		}
 	}
@@ -322,8 +325,11 @@ func Derive(d Dataset, today string) View {
 	}
 
 	views := make([]CompanyView, 0, len(d.Companies))
+	customers := customersOf(d.Companies)
 	for _, c := range d.Companies {
-		views = append(views, deriveCompany(c, people, byCompany[c.ID], d.Signals, d.Content, st, now))
+		cv := deriveCompany(c, people, byCompany[c.ID], d.Signals, d.Content, st, now)
+		cv.Customers = customers[c.ID]
+		views = append(views, cv)
 	}
 
 	v := View{
@@ -331,7 +337,7 @@ func Derive(d Dataset, today string) View {
 		Companies: views,
 		People:    people,
 		Touches:   orEmpty(touches),
-		Signals:   orEmpty(d.Signals),
+		Signals:   deriveSignals(d.Signals, now),
 		Events:    orEmpty(d.Events),
 		Content:   orEmpty(d.Content),
 		Feedback:  orEmpty(d.Feedback),

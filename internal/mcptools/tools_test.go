@@ -108,11 +108,11 @@ func TestMCPFeedbackContentAndActions(t *testing.T) {
 		t.Fatalf("content: %v", out)
 	}
 	acts, _ := callTool(t, cs, "sales_actions", map[string]any{})
-	share := acts["groups"].([]any)[6].(map[string]any)
+	share := acts["groups"].([]any)[8].(map[string]any)
 	if share["kind"] != "share" || len(share["items"].([]any)) != 1 || share["items"].([]any)[0].(map[string]any)["person"] != "Anna" {
 		t.Fatalf("actions: %v", share)
 	}
-	if acts, _ := callTool(t, cs, "sales_actions", map[string]any{"segment": "science"}); len(acts["groups"].([]any)[6].(map[string]any)["items"].([]any)) != 0 {
+	if acts, _ := callTool(t, cs, "sales_actions", map[string]any{"segment": "science"}); len(acts["groups"].([]any)[8].(map[string]any)["items"].([]any)) != 0 {
 		t.Fatal("the segment filter")
 	}
 	dos, _ := callTool(t, cs, "sales_dossier", map[string]any{"person_id": p.ID})

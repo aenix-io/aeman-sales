@@ -37,7 +37,7 @@ func TestActionGroupsInOrder(t *testing.T) {
 			t.Fatalf("every group has a title and a list: %+v", g)
 		}
 	}
-	want := []string{ActionPush, ActionApprove, ActionTask, ActionWrite, ActionConnect, ActionInvite, ActionShare, ActionPing, ActionEngage, ActionNews, ActionUpdate}
+	want := []string{ActionActNow, ActionCFP, ActionPush, ActionApprove, ActionTask, ActionWrite, ActionConnect, ActionInvite, ActionShare, ActionPing, ActionEngage, ActionNews, ActionUpdate}
 	if !reflect.DeepEqual(kinds, want) {
 		t.Fatalf("groups %v", kinds)
 	}
@@ -158,7 +158,7 @@ func TestActionsOfTheOtherGroups(t *testing.T) {
 			touch("8", "sci", "", "connect_accepted", "2026-11-10"),
 		},
 		Signals: []Signal{
-			{ID: "s1", CompanyID: "news", Category: SignalNews, Relevance: 3, Title: "They launch a cloud", At: "2026-11-30", URL: "https://n/1"},
+			{ID: "s1", CompanyID: "news", Category: SignalNews, Relevance: 2, Title: "They launch a cloud", At: "2026-11-30", URL: "https://n/1"},
 			{ID: "s2", CompanyID: "news", PersonID: "writer", Category: SignalAppearance, Format: "talk", Title: "A talk", At: "2026-11-29"},
 		},
 	}

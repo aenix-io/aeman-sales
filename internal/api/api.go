@@ -99,6 +99,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	h.registerAdmin(mux)
 	h.registerV2(mux)
 	h.registerV3(mux)
+	h.registerV4(mux)
 	mux.HandleFunc(Prefix+"/", func(w http.ResponseWriter, r *http.Request) {
 		WriteProblem(w, http.StatusNotFound, "unknownRoute", "no such route: "+r.Method+" "+r.URL.Path)
 	})
@@ -269,7 +270,7 @@ func (h *Handler) registerRecords(mux *http.ServeMux) {
 		}
 	}))
 	mux.HandleFunc("PATCH "+Prefix+"/events/{id}", write(func(w http.ResponseWriter, r *http.Request, v Visitor) {
-		var in service.EventInput
+		var in service.EventPatch
 		if decode(w, r, &in) {
 			e, err := h.svc.UpdateEvent(v.Login, r.PathValue("id"), in)
 			reply(w, http.StatusOK, e, err)
