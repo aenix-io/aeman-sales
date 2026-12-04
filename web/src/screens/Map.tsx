@@ -39,6 +39,7 @@ import {
   type LabelBox,
   type Transform,
 } from "../mapgeom";
+import { REGIONS, REGION_LABEL, SECTORS, SECTOR_LABEL } from "../facets";
 import { buildMapNodes, type MapNode } from "../mapnodes";
 import { byAttention } from "../tables";
 import type { Attention, Person } from "../types";
@@ -131,9 +132,9 @@ export function MapScreen() {
   const [cat, setCat] = useCategory(false);
   const q = route.query;
   const attentionOnly = q.attn === "any";
-  const { personCentred, nodes } = useMemo(
-    () => buildMapNodes(state, cat, { attn: q.attn, stage: q.stage, owner: q.owner }),
-    [state, cat, q.attn, q.stage, q.owner],
+  const { personCentred, nodes, still, regionCounts, sectorCounts } = useMemo(
+    () => buildMapNodes(state, cat, { attn: q.attn, stage: q.stage, owner: q.owner, region: q.region, sector: q.sector }),
+    [state, cat, q.attn, q.stage, q.owner, q.region, q.sector],
   );
   const owners = useMemo(
     () => [...new Set([...state.companies, ...state.people].map((x) => x.owner).filter((o): o is string => !!o))].sort(),
@@ -148,7 +149,8 @@ export function MapScreen() {
     }
     return out;
   }, [state]);
-  const wanting = nodes.filter((n) => n.attention.length > 0).length;
+  const wanting = [...nodes, ...still].filter((n) => n.attention.length > 0).length;
+  const shown = nodes.length + still.length;
   const codes = personCentred ? PERSON_ATTENTION : COMPANY_ATTENTION;
   const stages = personCentred ? PERSON_STAGES : COMPANY_STAGES.filter((s) => s !== "parked");
 
@@ -158,7 +160,7 @@ export function MapScreen() {
         value={cat}
         onChange={(c) => {
           setCat(c);
-          setQuery({ stage: "" });
+          setQuery({ stage: "", sector: "" });
         }}
         counts={counts}
       />
@@ -190,8 +192,24 @@ export function MapScreen() {
         </select>
         <Toggle label="Needs attention only" on={attentionOnly} onChange={(on) => setQuery({ attn: on ? "any" : "" })} />
         <span className="sales-filters-end sales-muted">
-          {nodes.length} {personCentred ? (nodes.length === 1 ? "node" : "nodes") : nodes.length === 1 ? "company" : "companies"} · {wanting} need attention
+          {shown} {personCentred ? (shown === 1 ? "node" : "nodes") : shown === 1 ? "company" : "companies"} · {wanting} need attention
         </span>
+      </div>
+      <div className="sales-filters sales-map-facets" data-fb="map.facets">
+        <FacetBar
+          label="Region"
+          value={q.region ?? ""}
+          options={REGIONS.map((r) => ({ id: r, label: REGION_LABEL[r], count: regionCounts[r] }))}
+          onChange={(v) => setQuery({ region: v })}
+        />
+        {!personCentred && (
+          <FacetBar
+            label="Sector"
+            value={q.sector ?? ""}
+            options={SECTORS.map((x) => ({ id: x, label: SECTOR_LABEL[x], count: sectorCounts[x] }))}
+            onChange={(v) => setQuery({ sector: v })}
+          />
+        )}
       </div>
       <MapPlane
         nodes={nodes}
@@ -200,8 +218,87 @@ export function MapScreen() {
         onOpen={(n) => openPanel(n.kind, n.id)}
         onOpenPerson={(id) => openPanel("person", id)}
       />
+      <StillList nodes={still} personCentred={personCentred} onOpen={(n) => openPanel(n.kind, n.id)} />
       <Legend personCentred={personCentred} />
     </div>
+  );
+}
+
+/** FacetBar: one facet as a row of buttons with counts; a second click clears it. */
+function FacetBar({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: { id: string; label: string; count: number }[];
+  onChange: (v: string) => void;
+}) {
+  const total = options.reduce((a, o) => a + o.count, 0);
+  return (
+    <div className="sales-facet" role="group" aria-label={label}>
+      <span className="sales-facet-label">{label}</span>
+      <div className="sales-seg">
+        <button type="button" className={value ? "" : "sales-seg-on"} aria-pressed={!value} onClick={() => onChange("")}>
+          All <span className="sales-facet-n">{total}</span>
+        </button>
+        {options
+          .filter((o) => o.count > 0 || o.id === value)
+          .map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              className={value === o.id ? "sales-seg-on" : ""}
+              aria-pressed={value === o.id}
+              onClick={() => onChange(value === o.id ? "" : o.id)}
+            >
+              {o.label} <span className="sales-facet-n">{o.count}</span>
+            </button>
+          ))}
+      </div>
+    </div>
+  );
+}
+
+const STILL_FIRST = 60;
+
+/**
+ * StillList: the nodes with no relationship and no public interest yet,
+ * biggest first. On the plane they would all share one corner.
+ */
+function StillList({ nodes, personCentred, onOpen }: { nodes: MapNode[]; personCentred: boolean; onOpen: (n: MapNode) => void }) {
+  const [all, setAll] = useState(false);
+  if (nodes.length === 0) {
+    return null;
+  }
+  const list = all ? nodes : nodes.slice(0, STILL_FIRST);
+  return (
+    <section className="sales-map-still" data-fb="map.still" aria-label="Not on the map yet">
+      <h3>
+        Not on the map yet: {nodes.length} {personCentred ? "" : nodes.length === 1 ? "company" : "companies"}
+      </h3>
+      <p className="sales-muted">
+        No relationship and no public signals so far, so they would all sit in the bottom-left corner. A {personCentred ? "node" : "company"} moves onto
+        the map with its first touch or its first signal from research.
+      </p>
+      <ul>
+        {list.map((n) => (
+          <li key={n.key}>
+            <button type="button" onClick={() => onOpen(n)} title={n.subtitle}>
+              <span className={`sales-map-still-dot ${n.kind === "person" ? "sales-mapst-" : "sales-mapco-"}${n.stage}`} aria-hidden="true" />
+              {n.name}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {nodes.length > STILL_FIRST && (
+        <button type="button" className="sales-linklike" onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${nodes.length}`}
+        </button>
+      )}
+    </section>
   );
 }
 

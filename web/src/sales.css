@@ -2332,3 +2332,82 @@ span.sales-fill-2 {
   border-radius: var(--radius);
   box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
 }
+
+/* ---- map facets and the list of nodes not on the plane yet ---- */
+.sales-map-facets {
+  gap: 8px 20px;
+}
+
+.sales-facet {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sales-facet-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sales-facet .sales-seg {
+  flex-wrap: wrap;
+}
+
+.sales-facet-n {
+  color: var(--faint);
+  font-weight: 400;
+  margin-left: 2px;
+}
+
+.sales-map-still {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.sales-map-still h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+
+.sales-map-still p {
+  margin: 0 0 10px;
+  font-size: 12px;
+}
+
+.sales-map-still ul {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.sales-map-still li button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.sales-map-still li button:hover,
+.sales-map-still li button:focus-visible {
+  border-color: var(--muted);
+}
+
+.sales-map-still-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--st, var(--faint));
+}

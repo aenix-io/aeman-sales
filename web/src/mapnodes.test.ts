@@ -30,6 +30,34 @@ describe("buildMapNodes", () => {
     expect(buildMapNodes(s, "dream100", { owner: "nobody" }).nodes).toHaveLength(0);
   });
 
+  it("keeps nodes with no relationship and no interest off the plane, biggest first", () => {
+    const s = salesState();
+    s.companies.push(
+      { ...s.companies.find((c) => c.id === "c3")!, id: "z1", name: "Zero Small", warmth: 0, interest: 0, size: 10 },
+      { ...s.companies.find((c) => c.id === "c3")!, id: "z2", name: "Zero Big", warmth: 0, interest: 0, size: 90 },
+    );
+    const m = buildMapNodes(s, "dream100", {});
+    expect(m.nodes.map((n) => n.id)).not.toContain("z1");
+    expect(m.still.map((n) => n.id)).toEqual(["z2", "z1"]);
+  });
+
+  it("filters by region and sector and counts each facet without its own filter", () => {
+    const s = salesState();
+    const base = s.companies.find((c) => c.id === "c3")!;
+    s.companies.push(
+      { ...base, id: "r1", name: "Bank EU", tags: ["region:eu", "sub:bank"], warmth: 10, interest: 10 },
+      { ...base, id: "r2", name: "Gov US", tags: ["region:us", "sub:gov"], warmth: 20, interest: 10 },
+      { ...base, id: "r3", name: "Gov UAE", tags: ["region:uae"], industry: "government administration", warmth: 30, interest: 10 },
+    );
+    const eu = buildMapNodes(s, "dream100", { region: "eu" });
+    expect(eu.nodes.map((n) => n.id)).toContain("r1");
+    expect(eu.nodes.map((n) => n.id)).not.toContain("r2");
+    const gov = buildMapNodes(s, "dream100", { sector: "gov" });
+    expect(gov.nodes.map((n) => n.id).sort()).toEqual(["r2", "r3"]);
+    expect(gov.regionCounts).toMatchObject({ na: 1, me: 1, eu: 0 });
+    expect(gov.sectorCounts.finance).toBe(1);
+  });
+
   it("lays out the same way every time", () => {
     const a = buildMapNodes(salesState(), "dream100", {}).nodes.map((n) => [n.x, n.y]);
     const b = buildMapNodes(salesState(), "dream100", {}).nodes.map((n) => [n.x, n.y]);
