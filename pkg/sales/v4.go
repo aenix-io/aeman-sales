@@ -29,9 +29,11 @@ const ActNowDays = 14
 // among the actions.
 const CFPAheadDays = 21
 
-// EventNowDays and EventSoonDays are how close an event makes the signal
-// that a company or a person of ours will be there act now, and worth a
-// touch.
+// EventNowDays and EventSoonDays are how close an event makes a presence
+// at it urgent: a person of ours speaking there is act now within
+// EventNowDays and worth a touch within EventSoonDays; any other presence
+// (exhibiting, sponsoring, attending, a company's speaking slot) is worth
+// a touch within EventNowDays and background otherwise.
 const (
 	EventNowDays  = 30
 	EventSoonDays = 90
@@ -47,21 +49,27 @@ type SignalView struct {
 }
 
 // Urgency is a signal's urgency on a day: its relevance (1 when unset); act
-// now for a tender whose deadline is within TenderUrgentDays; for a presence
-// at an event (the one the signal names, when known), act now within
-// EventNowDays of its start and worth a touch within EventSoonDays.
+// now for a tender whose deadline is within TenderUrgentDays. A presence at
+// an event (the one the signal names, when known) takes its urgency from the
+// event instead: a person of ours speaking is act now within EventNowDays of
+// its start and worth a touch within EventSoonDays; any other presence is
+// worth a touch within EventNowDays; else both are background.
 func Urgency(s Signal, event *Event, now time.Time) int {
 	u := min(max(s.Relevance, UrgencyBackground), UrgencyNow)
 	if left, ok := tenderDaysLeft(s, now); ok && left >= 0 && left <= TenderUrgentDays {
 		return UrgencyNow
 	}
-	if days, ok := eventDays(event, now); ok && days >= 0 {
+	if days, ok := eventDays(event, now); ok {
+		talk := s.Presence == PresenceSpeaking && (s.PersonID != "" || strings.TrimSpace(s.PersonName) != "")
 		switch {
-		case days <= EventNowDays:
+		case days < 0:
+			return UrgencyBackground
+		case talk && days <= EventNowDays:
 			return UrgencyNow
-		case days <= EventSoonDays:
+		case talk && days <= EventSoonDays, !talk && days <= EventNowDays:
 			return UrgencyTouch
 		}
+		return UrgencyBackground
 	}
 	return u
 }
@@ -269,8 +277,12 @@ func (b *actionBuilder) actNow() {
 		return dayKey(rows[i].At) > dayKey(rows[j].At)
 	})
 	for _, s := range rows {
-		b.groups[ActionActNow] = append(b.groups[ActionActNow], b.signalItem(s))
+		it := b.signalItem(s)
+		b.groups[ActionActNow] = append(b.groups[ActionActNow], it)
 		b.shownSignals[s.ID] = true
+		if it.PersonID != "" {
+			b.shownPeople[it.PersonID] = true
+		}
 	}
 }
 

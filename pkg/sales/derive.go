@@ -168,8 +168,9 @@ type Offer struct {
 // Today is the day's work.
 type Today struct {
 	Date string `json:"date"`
-	// BatchSize is the effective size; Batch the companies in it (those
-	// with a pass made today first, then the due ones, oldest pass first).
+	// BatchSize is the effective size; Batch the companies in it, at most
+	// BatchSize (those with a pass made today first, by name, then the due
+	// ones, oldest pass first).
 	BatchSize int      `json:"batch_size"`
 	Batch     []string `json:"batch"`
 	DueTotal  int      `json:"due_total"`
@@ -674,7 +675,13 @@ func deriveToday(companies []CompanyView, people []PersonView, st Settings, now 
 		}
 		return lessName(due[i].Name, due[j].Name)
 	})
+	// The batch is capped at its size, the companies with a pass made today
+	// included: a research run over more than the batch does not make the
+	// day's work bigger.
 	for _, c := range doneToday {
+		if len(t.Batch) >= t.BatchSize {
+			break
+		}
 		t.Batch = append(t.Batch, c.ID)
 	}
 	for _, c := range due {

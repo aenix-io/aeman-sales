@@ -19,7 +19,7 @@ function draw(query: Route["query"] = {}, state = salesState()) {
 describe("the Actions screen", () => {
   it("lists the groups in the server's order with their counts", () => {
     const html = draw({ cat: "all" });
-    const order = ["Hand over", "Write", "Connect", "Invite as a guest", "Share the piece made for them", "Ping", "Like or comment", "React to news", "Update data"];
+    const order = ["Hand over", "Write", "Connect", "Invite as a guest", "Share the piece made for them", "Ping", "Like or comment", "Start warming", "React to news", "Update data"];
     let at = -1;
     for (const t of order) {
       const i = html.indexOf(`>${t} <span class="sales-count">`);
@@ -38,6 +38,18 @@ describe("the Actions screen", () => {
     expect(html).toContain("Hand over…");
     expect(html).toContain(">People checked</button>");
     expect(html).toContain("Their activity on LinkedIn");
+  });
+
+  it("starts warming the batch's cold people: title and company, their activity, a comment to log", () => {
+    const html = draw({ cat: "all" });
+    const row = html.slice(html.indexOf('data-fb="actions.group.start"'), html.indexOf('data-fb="actions.group.news"'));
+    expect(row).toContain(">Start warming <span class=\"sales-count\">1</span>");
+    expect(row).toContain('data-help="actions.group.start"');
+    expect(row).toContain("Greta Holm");
+    expect(row).toContain("Head of Platform · Gamma Hosting");
+    expect(row).toContain('href="https://www.linkedin.com/in/gretaholm/recent-activity/all/"');
+    expect(row).toContain("Their activity on LinkedIn");
+    expect(row).toContain("Log: Commented");
   });
 
   it("shows one category at a time, Dream 100 first", () => {

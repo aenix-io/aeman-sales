@@ -184,8 +184,8 @@ in words.
 
 **Today's batch**: a company (not parked) is *due* when either pass
 (`researched_at`, `people_checked_at`) is missing or older than
-`research_cycle_days` (7). The batch is every company with a pass made today,
-then the due ones, oldest pass first (never first), up to `batch_size`
+`research_cycle_days` (7). The batch is the companies with a pass made today
+(by name), then the due ones, oldest pass first (never first), up to `batch_size`
 (default: a fifth of the active companies, at least 20 and at most 30, so the
 whole list turns over in a working week).
 
@@ -296,8 +296,12 @@ each person or company once, in the most urgent group it qualifies for:
 7. **Like or comment** — warming people with no public touch of ours for
    seven days or more, the most interested first, with a link to their
    LinkedIn activity;
-8. **React to news** — companies with news nobody acted on, with the signal;
-9. **Update data** — today's research batch: the passes not yet made today.
+8. **Start warming** — the first touch: the cold people (no touch at all) of
+   the companies in today's batch, at most three a company, picked by role
+   (decision maker, champion, technical, influencer, then the rest), then
+   tier, then seniority; a comment on their recent post;
+9. **React to news** — companies with news nobody acted on, with the signal;
+10. **Update data** — today's research batch: the passes not yet made today.
 
 Each row names the touch its one-click button records (`touch`), the place
 to do it (`url`) and the reasons in words. In the UI Actions is the landing

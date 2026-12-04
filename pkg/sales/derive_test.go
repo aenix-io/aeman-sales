@@ -335,6 +335,19 @@ func TestBatch(t *testing.T) {
 	if findCompany(t, v, "parked").Due || findCompany(t, v, "six-days").Due || !findCompany(t, v, "week-old").Due {
 		t.Fatal("due flags wrong")
 	}
+
+	// A research run over more companies than the batch holds leaves the
+	// batch at its size: those passed today by name, then nothing else.
+	v = Derive(Dataset{Settings: st, Companies: []Company{
+		mk("d", "2026-12-01", ""), mk("b", "2026-12-01", ""), mk("a", "2026-12-01", ""), mk("c", "2026-12-01", ""), mk("never", "", ""),
+	}}, day)
+	if want := []string{"a", "b", "c"}; !reflect.DeepEqual(v.Today.Batch, want) {
+		t.Fatalf("capped batch = %v, want %v", v.Today.Batch, want)
+	}
+	u := group(t, v, ActionUpdate)
+	if !reflect.DeepEqual(itemIDs(u), []string{"a", "b", "c"}) || u[0].Research || !u[0].People {
+		t.Fatalf("update: the batch's companies with the people pass still due: %+v", u)
+	}
 }
 
 func TestNextStepSaysWhatIsMissing(t *testing.T) {

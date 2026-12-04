@@ -26,6 +26,7 @@ const (
 	ActionShare   = "share"         // share the piece made for them
 	ActionPing    = "ping"          // they went quiet
 	ActionEngage  = "engage"        // like or comment: warming, no public touch for a week
+	ActionStart   = "start"         // the first comment to the cold people of today's batch
 	ActionNews    = "news"          // react to company news
 	ActionUpdate  = "update"        // today's research batch
 )
@@ -33,6 +34,10 @@ const (
 // engageAfterDays is how long a warming person goes without a public touch
 // of ours before a like or a comment is due.
 const engageAfterDays = 7
+
+// startPerCompany is how many cold people of a batch company the start
+// group lists: the first touch goes to a few people, not to everyone.
+const startPerCompany = 3
 
 // ActionItem is one row: who, why in words, and what one click records.
 type ActionItem struct {
@@ -78,6 +83,7 @@ var actionTitles = []struct{ kind, title string }{
 	{ActionShare, "Share the piece made for them"},
 	{ActionPing, "Ping"},
 	{ActionEngage, "Like or comment"},
+	{ActionStart, "Start warming"},
 	{ActionNews, "React to news"},
 	{ActionUpdate, "Update data"},
 }
@@ -107,14 +113,16 @@ type actionBuilder struct {
 	people    map[string]PersonView
 	groups    map[string][]ActionItem
 	seen      map[string]bool
-	// shownSignals are the signals an act-now row already shows.
+	// shownSignals are the signals an act-now row already shows, and
+	// shownPeople the people an act-now row is about.
 	shownSignals map[string]bool
+	shownPeople  map[string]bool
 }
 
 // BuildActions derives the to-do list from a derived view.
 func BuildActions(v View, now time.Time) []ActionGroup {
 	b := &actionBuilder{v: v, now: now, today: now.Format("2006-01-02"), companies: map[string]CompanyView{},
-		people: map[string]PersonView{}, groups: map[string][]ActionItem{}, seen: map[string]bool{}, shownSignals: map[string]bool{}}
+		people: map[string]PersonView{}, groups: map[string][]ActionItem{}, seen: map[string]bool{}, shownSignals: map[string]bool{}, shownPeople: map[string]bool{}}
 	for _, c := range v.Companies {
 		b.companies[c.ID] = c
 	}
@@ -132,6 +140,7 @@ func BuildActions(v View, now time.Time) []ActionGroup {
 	b.share()
 	b.ping()
 	b.engage()
+	b.start()
 	b.news()
 	b.update()
 	out := make([]ActionGroup, 0, len(actionTitles))
@@ -333,6 +342,70 @@ func (b *actionBuilder) engage() {
 			why += fmt.Sprintf(" — our last public touch was %d days ago", daysBetween(mustDayOf(p.LastPublicAt), b.now))
 		}
 		b.add(ActionEngage, "p:"+p.ID, b.personItem(p, TouchCommentPost, why))
+	}
+}
+
+// startRoles is the order the start group picks a company's people in: the
+// buying centre's deciders first; any other role after them.
+var startRoles = []Role{RoleDecisionMaker, RoleChampion, RoleTechnical, RoleInfluencer}
+
+func startRoleRank(r Role) int {
+	for i, x := range startRoles {
+		if r == x {
+			return i
+		}
+	}
+	return len(startRoles)
+}
+
+// tierRank orders the watch tiers, the closest first; no tier last.
+func tierRank(t int) int {
+	if t <= 0 {
+		return 1 << 30
+	}
+	return t
+}
+
+// StartPick is the order the start group picks a company's people in: by
+// role (decision maker, champion, technical, influencer, then the rest),
+// then by tier when set, then the most senior, then by name. Pure.
+func StartPick(people []PersonView) []PersonView {
+	out := append([]PersonView(nil), people...)
+	sort.SliceStable(out, func(i, j int) bool {
+		a, c := out[i], out[j]
+		if r, s := startRoleRank(a.Role), startRoleRank(c.Role); r != s {
+			return r < s
+		}
+		if r, s := tierRank(a.Tier), tierRank(c.Tier); r != s {
+			return r < s
+		}
+		if r, s := levelRank(a.Level), levelRank(c.Level); r != s {
+			return r < s
+		}
+		return lessName(a.Name, c.Name)
+	})
+	return out
+}
+
+// start: the first touch. The cold people of today's batch (no touch of any
+// kind yet), at most startPerCompany a company, the companies in batch order.
+func (b *actionBuilder) start() {
+	byCompany := map[string][]PersonView{}
+	for _, p := range b.v.People {
+		if p.CompanyID != "" && !p.Alumni && p.Stage == StageCold && p.LastTouch == nil && !b.shownPeople[p.ID] && !b.seen["p:"+p.ID] {
+			byCompany[p.CompanyID] = append(byCompany[p.CompanyID], p)
+		}
+	}
+	for _, id := range b.v.Today.Batch {
+		if c, ok := b.companies[id]; !ok || c.Parked {
+			continue
+		}
+		for i, p := range StartPick(byCompany[id]) {
+			if i == startPerCompany {
+				break
+			}
+			b.add(ActionStart, "p:"+p.ID, b.personItem(p, TouchCommentPost, "First touch: comment on a recent post"))
+		}
 	}
 }
 
