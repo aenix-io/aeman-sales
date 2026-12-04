@@ -39,6 +39,7 @@ function Comment({ f }: { f: Feedback }) {
           {f.author} · <RelDate at={f.at} />
         </span>
       </div>
+      {f.quote && <blockquote className="sales-fb-quote">{f.quote}</blockquote>}
       <p className="sales-fb-text">{f.text}</p>
       {f.replies.length > 0 && (
         <ul className="sales-fb-replies" aria-label="Replies">
@@ -50,7 +51,7 @@ function Comment({ f }: { f: Feedback }) {
         </ul>
       )}
       <div className="sales-fb-actions">
-        <button type="button" className="btn sales-btn-sm" data-fb="feedback.show" onClick={() => navigate(withFb(f.route || "/", f.element))}>
+        <button type="button" className="btn sales-btn-sm" data-fb="feedback.show" onClick={() => navigate(withFb(f.route || "/", f.element, f.id))}>
           Show on screen
         </button>
         {canWrite && (

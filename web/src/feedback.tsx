@@ -1,14 +1,17 @@
 // Feedback mode: the sales team comments on any element of the interface.
-// While it is on, hovering outlines the nearest element marked data-fb, a
-// click opens a small comment box anchored to it; the comment stores the
-// element's id, the screen and its visible label — never a screenshot.
-// FeedbackHighlight outlines the element a comment was left on (?fb=).
+// While it is on, hovering outlines the smallest meaningful element under the
+// pointer, a click opens a small comment box anchored to it, and a text
+// selection opens one with the quote; the comment stores the element's id
+// (its data-fb anchor and a short path), the screen, the visible label and
+// the quote — never a screenshot. FeedbackHighlight outlines the element a
+// comment was left on (?fb=) and marks its quote (?fbc=).
 
 import { useEffect, useRef, useState } from "react";
 
 import { salesApi } from "./api";
 import { AsyncButton } from "./components";
 import { useSales } from "./context";
+import { cutQuote, fbId, findQuote, PAGE, pickTarget, splitId, type FbNode } from "./fbpath";
 
 /** fbLabel: what an element shows — its aria-label, else its text, trimmed to 80. Pure. */
 export function fbLabel(ariaLabel: string | null | undefined, text: string | null | undefined, max = 80): string {
@@ -37,6 +40,7 @@ export function screenName(route: string): string {
     companies: "Companies",
     people: "People",
     signals: "Signals",
+    events: "Events",
     alumni: "Alumni",
     pipeline: "Pipeline",
     feedback: "Feedback",
@@ -46,20 +50,59 @@ export function screenName(route: string): string {
   return names[parts[0]] ?? parts[0];
 }
 
-/** withFb: a route with ?fb=<element> added (replacing one). Pure. */
-export function withFb(route: string, element: string): string {
+/** withFb: a route with ?fb=<element> added (replacing one), and ?fbc=<comment> when given, so its quote is marked. Pure. */
+export function withFb(route: string, element: string, comment?: string): string {
   const [path, qs = ""] = route.split("?");
   const params = new URLSearchParams(qs);
   params.set("fb", element);
+  if (comment) {
+    params.set("fbc", comment);
+  } else {
+    params.delete("fbc");
+  }
   return `${path}?${params.toString()}`;
 }
 
-/** fbTarget: the nearest element marked data-fb, outside the feedback UI itself. */
+/** fbTarget: the smallest meaningful element under the pointer, outside the feedback UI itself. */
 export function fbTarget(el: Element | null): HTMLElement | null {
   if (!el || el.closest(".sales-fb-ui, .sales-fb-toggle")) {
     return null;
   }
-  return el.closest<HTMLElement>("[data-fb]");
+  return pickTarget(el as unknown as FbNode) as unknown as HTMLElement | null;
+}
+
+/** resolveFb: the element an id names — its path inside the anchor, else the anchor. */
+export function resolveFb(id: string): Element | null {
+  const { anchor, selector } = splitId(id);
+  const base = anchor === PAGE ? document.body : document.querySelector(`[data-fb="${CSS.escape(anchor)}"]`);
+  if (!base || !selector) {
+    return base;
+  }
+  try {
+    return base.querySelector(selector) ?? base;
+  } catch {
+    return base;
+  }
+}
+
+/** quoteBoxes: the boxes of a quote's text inside an element; none when it is not there. */
+function quoteBoxes(el: Element, quote: string): Box[] {
+  const nodes: Text[] = [];
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    nodes.push(n as Text);
+  }
+  const span = findQuote(
+    nodes.map((n) => n.data),
+    quote,
+  );
+  if (!span) {
+    return [];
+  }
+  const r = document.createRange();
+  r.setStart(nodes[span.start[0]], span.start[1]);
+  r.setEnd(nodes[span.end[0]], span.end[1]);
+  return Array.from(r.getClientRects()).map((b) => ({ top: b.top, left: b.left, width: b.width, height: b.height }));
 }
 
 interface Box {
@@ -77,7 +120,30 @@ function boxOf(el: Element): Box {
 interface Draft {
   element: string;
   label: string;
+  quote?: string;
   box: Box;
+}
+
+function draftOf(t: HTMLElement, quote?: string): Draft {
+  return { element: fbId(t as unknown as FbNode), label: fbLabel(t.getAttribute("aria-label"), t.textContent), quote, box: boxOf(t) };
+}
+
+/** selectionDraft: a comment on the text selected in the page, outside the feedback UI. */
+function selectionDraft(): Draft | null {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+    return null;
+  }
+  const quote = cutQuote(sel.toString());
+  const r = sel.getRangeAt(0);
+  const at = r.commonAncestorContainer;
+  const t = fbTarget(at.nodeType === 1 ? (at as Element) : at.parentElement);
+  if (!quote || !t) {
+    return null;
+  }
+  const d = draftOf(t, quote);
+  const b = r.getBoundingClientRect();
+  return { ...d, box: { top: b.top, left: b.left, width: b.width, height: b.height } };
 }
 
 export function FeedbackLayer() {
@@ -87,6 +153,8 @@ export function FeedbackLayer() {
   const [text, setText] = useState("");
   const draftRef = useRef(draft);
   draftRef.current = draft;
+  // A selection ends in a click; that click is the selection's, not a new comment.
+  const skipClick = useRef(false);
   const area = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -95,22 +163,38 @@ export function FeedbackLayer() {
         return;
       }
       const t = fbTarget(e.target as Element);
-      setHover(t ? { id: t.dataset.fb ?? "", box: boxOf(t) } : null);
+      setHover(t ? { id: fbId(t as unknown as FbNode), box: boxOf(t) } : null);
+    };
+    const onUp = (e: MouseEvent) => {
+      if (draftRef.current || (e.target as Element).closest(".sales-fb-ui, .sales-fb-toggle")) {
+        return;
+      }
+      const d = selectionDraft();
+      if (d) {
+        skipClick.current = true;
+        setText("");
+        setHover(null);
+        setDraft(d);
+      }
     };
     const onClick = (e: MouseEvent) => {
       const el = e.target as Element;
       if (el.closest(".sales-fb-ui, .sales-fb-toggle")) {
         return;
       }
-      const t = fbTarget(el);
       e.preventDefault();
       e.stopPropagation();
+      if (skipClick.current) {
+        skipClick.current = false;
+        return;
+      }
+      const t = fbTarget(el);
       if (!t) {
         return;
       }
       setText("");
       setHover(null);
-      setDraft({ element: t.dataset.fb ?? "", label: fbLabel(t.getAttribute("aria-label"), t.textContent), box: boxOf(t) });
+      setDraft(draftOf(t));
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") {
@@ -123,10 +207,12 @@ export function FeedbackLayer() {
       }
     };
     document.addEventListener("mousemove", onMove, true);
+    document.addEventListener("mouseup", onUp, true);
     document.addEventListener("click", onClick, true);
     window.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("mousemove", onMove, true);
+      document.removeEventListener("mouseup", onUp, true);
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("keydown", onKey);
     };
@@ -147,6 +233,7 @@ export function FeedbackLayer() {
         element: draft.element,
         route: window.location.pathname + window.location.search,
         label: draft.label,
+        quote: draft.quote,
         text: text.trim(),
       }),
     );
@@ -167,7 +254,7 @@ export function FeedbackLayer() {
   return (
     <div className="sales-fb-ui">
       <div className="sales-fb-banner" role="status">
-        Feedback mode: click any part of the screen to comment on it. Esc leaves.
+        Feedback mode: click any part of the screen or select a text to comment on it. Esc leaves.
       </div>
       {hover && !draft && (
         <div className="sales-fb-outline" style={{ top: hover.box.top - 2, left: hover.box.left - 2, width: hover.box.width + 4, height: hover.box.height + 4 }} aria-hidden="true">
@@ -186,6 +273,7 @@ export function FeedbackLayer() {
               <span className="sales-strong">{draft.label || draft.element}</span>
               <span className="sales-muted sales-fb-id">{draft.element}</span>
             </div>
+            {draft.quote && <blockquote className="sales-fb-quote">{draft.quote}</blockquote>}
             <textarea
               ref={area}
               rows={4}
@@ -214,26 +302,35 @@ export function FeedbackLayer() {
   );
 }
 
-/** FeedbackHighlight: outlines the element named by ?fb= for a few seconds. */
+/** FeedbackHighlight: outlines the element named by ?fb= for a few seconds, and marks the quote of the comment named by ?fbc= inside it. */
 export function FeedbackHighlight() {
-  const { route } = useSales();
+  const { route, state } = useSales();
   const id = route.query.fb;
+  const quote = state.feedback.find((f) => f.id === route.query.fbc)?.quote ?? "";
   const [box, setBox] = useState<Box | null>(null);
+  const [marks, setMarks] = useState<Box[]>([]);
   useEffect(() => {
     if (!id) {
       setBox(null);
+      setMarks([]);
       return;
     }
     let tries = 0;
     let hide = 0;
     const find = window.setInterval(() => {
-      const el = document.querySelector(`[data-fb="${CSS.escape(id)}"]`);
+      const el = resolveFb(id);
       tries++;
       if (el) {
         window.clearInterval(find);
         el.scrollIntoView({ block: "center", behavior: "auto" });
-        window.requestAnimationFrame(() => setBox(boxOf(el)));
-        hide = window.setTimeout(() => setBox(null), 4000);
+        window.requestAnimationFrame(() => {
+          setBox(boxOf(el));
+          setMarks(quote ? quoteBoxes(el, quote) : []);
+        });
+        hide = window.setTimeout(() => {
+          setBox(null);
+          setMarks([]);
+        }, 4000);
       } else if (tries > 20) {
         window.clearInterval(find);
       }
@@ -242,17 +339,22 @@ export function FeedbackHighlight() {
       window.clearInterval(find);
       window.clearTimeout(hide);
     };
-  }, [id]);
+  }, [id, quote]);
   if (!box) {
     return null;
   }
   return (
-    <div
-      className="sales-fb-outline sales-fb-outline-on sales-fb-flash"
-      style={{ top: box.top - 3, left: box.left - 3, width: box.width + 6, height: box.height + 6 }}
-      aria-hidden="true"
-    >
-      <span className="sales-fb-tag">{id}</span>
-    </div>
+    <>
+      <div
+        className="sales-fb-outline sales-fb-outline-on sales-fb-flash"
+        style={{ top: box.top - 3, left: box.left - 3, width: box.width + 6, height: box.height + 6 }}
+        aria-hidden="true"
+      >
+        <span className="sales-fb-tag">{id}</span>
+      </div>
+      {marks.map((m, i) => (
+        <div key={i} className="sales-fb-mark" style={{ top: m.top, left: m.left, width: m.width, height: m.height }} aria-hidden="true" />
+      ))}
+    </>
   );
 }
