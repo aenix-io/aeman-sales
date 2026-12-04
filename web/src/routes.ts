@@ -11,6 +11,7 @@ export type View =
   | "people"
   | "person"
   | "signals"
+  | "events"
   | "alumni"
   | "pipeline"
   | "import"
@@ -35,6 +36,7 @@ export const TABS: readonly { tab: Tab; label: string }[] = [
   { tab: "companies", label: "Companies" },
   { tab: "people", label: "People" },
   { tab: "signals", label: "Signals" },
+  { tab: "events", label: "Events" },
   { tab: "alumni", label: "Alumni" },
   { tab: "pipeline", label: "Pipeline" },
   { tab: "sequences", label: "Sequences" },
@@ -49,7 +51,7 @@ export const TABS: readonly { tab: Tab; label: string }[] = [
 export const ADMIN_TABS: ReadonlySet<Tab> = new Set<Tab>(["mailboxes", "import", "settings", "access"]);
 
 /** today: the old landing, now a section of Actions; its address still works. */
-const LISTS = new Set<string>(["today", "map", "progress", "companies", "people", "signals", "alumni", "pipeline", "feedback", "import", "settings", "sequences", "mailboxes", "access"]);
+const LISTS = new Set<string>(["today", "map", "progress", "companies", "people", "signals", "events", "alumni", "pipeline", "feedback", "import", "settings", "sequences", "mailboxes", "access"]);
 
 /** SALES_BASE: all screens live at the standalone origin root. */
 export const SALES_BASE = "";
@@ -138,6 +140,11 @@ export function companyHref(id: string): string {
 
 export function personHref(id: string): string {
   return routeHref({ view: "person", id, query: {} });
+}
+
+/** eventHref: the Events tab with one event marked (?e=). */
+export function eventHref(id: string): string {
+  return routeHref({ view: "events", query: { e: id } });
 }
 
 /** dealUrl: a Pipedrive deal's page under the account's address (state.pipedrive.url). */

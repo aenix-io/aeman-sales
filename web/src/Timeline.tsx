@@ -5,21 +5,11 @@ import type { ReactNode } from "react";
 import { salesApi } from "./api";
 import { ConfirmButton, Empty, ExternalLink, RelDate, Segmented } from "./components";
 import { Link, useSales } from "./context";
-import { categoryLabel, isTheirs, kindLabel } from "./kinds";
+import { categoryLabel, isTheirs, kindLabel, urgencyOf } from "./kinds";
 import { companyHref, personHref } from "./routes";
+import { AddBuyer, EventPresence, SignalPerson, TenderFacts, UrgencyMark } from "./SignalParts";
 import { timeline, type TimelineFilter } from "./tables";
 import type { Signal, Touch } from "./types";
-
-export function Relevance({ value }: { value?: number }) {
-  const v = Math.max(1, Math.min(3, value ?? 1));
-  return (
-    <span className="sales-rel" title={`Relevance ${v} of 3`} aria-label={`Relevance ${v} of 3`}>
-      {[1, 2, 3].map((i) => (
-        <span key={i} className={i <= v ? "sales-rel-on" : "sales-rel-off"} aria-hidden="true" />
-      ))}
-    </span>
-  );
-}
 
 export function Timeline({
   touches,
@@ -103,26 +93,27 @@ export function Timeline({
               );
             }
             const s = it.item;
-            const p = s.person_id ? people.get(s.person_id) : undefined;
+            const co = showCompany && s.company_id ? companies.get(s.company_id) : undefined;
             return (
-              <li key={`s-${s.id}`} className="sales-tl-item sales-tl-signal">
+              <li key={`s-${s.id}`} className={`sales-tl-item sales-tl-signal sales-urg-row-${urgencyOf(s)}`}>
                 <span className="sales-tl-date">
                   <RelDate at={s.at} />
                 </span>
                 <span className="sales-tl-side">{categoryLabel(s.category)}</span>
                 <span className="sales-tl-body">
-                  {s.url ? <ExternalLink href={s.url}>{s.title}</ExternalLink> : <span>{s.title}</span>}
-                  {p ? (
+                  {s.event_id ? <EventPresence signal={s} /> : s.url ? <ExternalLink href={s.url}>{s.title}</ExternalLink> : <span>{s.title}</span>}
+                  {co && (
                     <>
                       {" · "}
-                      <Link href={personHref(p.id)}>{p.name}</Link>
+                      <Link href={companyHref(co.id)}>{co.name}</Link>
                     </>
-                  ) : (
-                    s.person_name && <span className="sales-muted"> · {s.person_name}</span>
                   )}
+                  {showPerson && (s.person_id || s.person_name) && <> <SignalPerson signal={s} /></>}
+                  <TenderFacts signal={s} />
+                  <AddBuyer signal={s} />
                   {s.summary && <span className="sales-tl-summary">{s.summary}</span>}
                 </span>
-                <Relevance value={s.relevance} />
+                <UrgencyMark signal={s} />
               </li>
             );
           })}

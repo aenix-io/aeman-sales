@@ -23,25 +23,26 @@ type Who func(ctx context.Context) (service.Visitor, error)
 func AddTools(s *mcp.Server, svc *service.Service, who Who) {
 	t := &tools{svc: svc, who: who}
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_today", Description: "The sales module's work for today: the batch of companies due for their weekly pass (with each company's people and stages), the people ready for a LinkedIn connection request, the people with a reason to receive an offer (and the reasons), and the people who have gone quiet. Start here when asked what to do in sales today."}, t.today)
-	mcp.AddTool(s, &mcp.Tool{Name: "sales_research_batch", Description: "The companies due for research today, each with its domain, LinkedIn, people (name, title, LinkedIn), the URLs already on record (skip those) and recent signal titles, plus the research rules to follow. To process the batch: research each company and its key people on the web within the rules, record findings with sales_add_signals (a talk, podcast, article or interview is category appearance with format and venue, attached to person_id when the person is tracked, else person_name), then close every company with sales_mark_researched — also when nothing new was found."}, t.researchBatch)
-	mcp.AddTool(s, &mcp.Tool{Name: "sales_add_signals", Description: "Record market signals and public appearances in bulk. Duplicates (same URL for the same company) are skipped and reported, so a batch can be re-run safely. Each signal needs company_id, category, title and preferably url, a one-sentence summary of why it matters, relevance 1–3 and the day it happened (at)."}, t.addSignals)
+	mcp.AddTool(s, &mcp.Tool{Name: "sales_research_batch", Description: "The companies due for research today, each with its domain, LinkedIn, people (name, title, LinkedIn), the URLs already on record (skip those) and recent signal titles, plus the research rules to follow. To process the batch: research each company and its key people on the web within the rules, record findings with sales_add_signals (a talk, podcast, article or interview is category appearance with format and venue, attached to person_id when the person is tracked, else person_name), check the tender platforms as the tenders field says (category tender), then close every company with sales_mark_researched — also when nothing new was found."}, t.researchBatch)
+	mcp.AddTool(s, &mcp.Tool{Name: "sales_add_signals", Description: "Record market signals, public appearances and tenders in bulk. Duplicates (same URL for the same company, or the same tender notice on the same platform) are skipped and reported, so a batch can be re-run safely. Each signal needs company_id, category, title and preferably url, a one-sentence summary of why it matters, relevance 1–3 (1 background, 2 worth a touch, 3 act now) and the day it happened (at). A person_name without person_id is linked to the tracked person of that company whose full name matches. A tender (category tender) adds deadline, buyer, platform, notice_id, value and lots; with a buyer it needs no company_id, and a deadline within 14 days makes it act now. That a tracked company or person will be at an event (sales_list_events) is a signal with event_id and presence (speaking, exhibiting, sponsoring, attending): its category is event, the title defaults to the presence and the event, and its urgency follows the event date (act now within 30 days, worth a touch within 90); sales_match_event_attendees does this for a whole programme."}, t.addSignals)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_mark_researched", Description: "Close today's research pass for companies, each with a one-line note of what was found (or that nothing was)."}, t.markResearched)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_find", Description: "Find companies and people by name, domain, title or LinkedIn URL (case-insensitive substring). Returns ids for the other tools."}, t.find)
-	mcp.AddTool(s, &mcp.Tool{Name: "sales_dossier", Description: "Everything about one company (company_id) or one person (person_id): derived stage, scores (warmth, interest, size), coverage, next step, offer reasons, people, the content pieces made for them, the warmth and interest at the end of each of the last 26 weeks, and the whole timeline of touches and signals (a company's includes its people's)."}, t.dossier)
+	mcp.AddTool(s, &mcp.Tool{Name: "sales_dossier", Description: "Everything about one company (company_id) or one person (person_id): derived stage, scores (warmth, interest, size), coverage, next step, offer reasons, people, the content pieces made for them, the warmth and interest at the end of each of the last 26 weeks, the events they appear at, and the whole timeline of touches and signals (a company's includes its people's; each signal with its urgency)."}, t.dossier)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_import", Description: "Import companies and people — e.g. what the Apollo tools returned. Matches what is on record by Apollo id, domain, LinkedIn, email and name, only fills empty fields, never moves a person (a changed employer is reported instead). Use dry_run first to show the user what will happen."}, t.importRecords)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_log_touch", Description: "Log one interaction the user describes: what we did (comment_post, same_thread, comment_company_post, like, email, met, connect_sent, message, offer, podcast_invite, media_invite) or what they did (reacted, engaged, connect_accepted, replied, meeting, commercial_reply, podcast_accepted, media_accepted), or both (podcast_recorded, media_published — the guest track of our podcast and our media). Find the person with sales_find first. LinkedIn actions are done by the user by hand; this only records them."}, t.logTouch)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_update_person", Description: "Edit a person's fields, or record that they left their company (moved): to a tracked company (company_id) or an untracked one (employer). A person who left without joining a tracked company becomes alumni and stays in the work."}, t.updatePerson)
-	mcp.AddTool(s, &mcp.Tool{Name: "sales_add_event", Description: "Add an event of ours (webinar, conference, meetup). An upcoming event gives connected people a reason to hear from us."}, t.addEvent)
+	mcp.AddTool(s, &mcp.Tool{Name: "sales_add_event", Description: "Add an event we care about: one of ours (kind ours, the default) or a conference, exhibition, meetup or webinar of others, with our role (organising, speaking, exhibiting, attending, considering), the call for papers (cfp_deadline, cfp_url), the region (na, eu, me, other), the cost and the companies and people of our list there (company_ids, person_ids; what each does goes in notes). An upcoming event of ours, or one where we organise, speak or exhibit, gives connected people a reason to hear from us; a call for papers closing within 21 days is listed among the actions."}, t.addEvent)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_progress", Description: "How the outreach moves, week by week (12 weeks by default), for one segment (dream100, integrator, foundation, industry, science, other) or all: people and companies by stage as each week ended, the week's activity (touches, reactions, connections, guest invitations, offers, meetings, hand-overs), who moved up this week, and this week's pace against the weekly targets."}, t.progress)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_pipeline", Description: "The Pipedrive pipeline report: open and weighted pipeline, new pipeline, won and lost (churn), win rate, forecast by close month, stages, deals moved this week, overdue deals and deals that came from the sales module."}, t.pipeline)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_actions", Description: "Today's prioritised to-do list, grouped: hand over to Pipedrive, write (with the reasons), connect, invite as a guest, share the piece made for them, ping the quiet, like or comment (warming people with no public touch of ours for a week, the most interested first), react to company news, update data (today's research batch). Each row names the person or company, the reason and the touch the action records. Optional segment filter."}, t.actions)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_add_content", Description: "Record a content piece made for particular people or companies (an article, post, episode, webinar or video), with its URL, channel (habr, blog, linkedin, youtube, podcast), published_at and the targets' ids. Once published, the Actions list asks to share it with each person it was made for; sharing is logged as a content_shared touch with content_id, their reaction as content_engaged."}, t.addContent)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_content", Description: "List the content pieces, newest first; with target (a person's or a company's id), only those made for it."}, t.content)
-	mcp.AddTool(s, &mcp.Tool{Name: "sales_feedback_list", Description: "The sales team's comments on the interface, newest first: the element (its data-fb id), the screen route, the label the element showed, the text, the author, the status (open, done, wontfix) and the replies. Default: open ones. Read them to improve the UI, then close each with sales_feedback_close naming the change."}, t.feedbackList)
+	mcp.AddTool(s, &mcp.Tool{Name: "sales_feedback_list", Description: "The sales team's comments on the interface, newest first: the element (its nearest data-fb anchor, or page, and a short CSS path below it), the screen route, the label the element showed, the quote (the text selected, when the comment is on part of a text), the text, the author, the status (open, done, wontfix) and the replies. Default: open ones. Read them to improve the UI, then close each with sales_feedback_close naming the change."}, t.feedbackList)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_feedback_reply", Description: "Reply to a comment on the interface (keeps its status)."}, t.feedbackReply)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_feedback_close", Description: "Close a comment on the interface as done (the change is made) or wontfix, with a reply naming the change or the reason."}, t.feedbackClose)
 	mcp.AddTool(s, &mcp.Tool{Name: "sales_push_to_pipedrive", Description: "Hand a company over to Pipedrive: organisation, the chosen people and a deal with the history as a note. Refused until a person there has answered commercially (booked a meeting or asked for a proposal). Confirm with the user before calling."}, t.push)
 	addV3(s, t)
+	addV4(s, t)
 }
 
 type tools struct {
@@ -173,9 +174,10 @@ func (t *tools) researchBatch(ctx context.Context, _ *mcp.CallToolRequest, in re
 	out := struct {
 		Date      string `json:"date"`
 		Rules     string `json:"rules"`
+		Tenders   string `json:"tenders"`
 		Companies []co   `json:"companies"`
 		Remaining int    `json:"remaining"`
-	}{Date: v.Today.Date, Rules: v.Settings.ResearchRules, Companies: []co{}}
+	}{Date: v.Today.Date, Rules: v.Settings.ResearchRules, Tenders: TenderResearch, Companies: []co{}}
 	names := companyNames(v)
 	for _, id := range v.Today.Batch {
 		for _, c := range v.Companies {
@@ -193,7 +195,7 @@ func (t *tools) researchBatch(ctx context.Context, _ *mcp.CallToolRequest, in re
 					x.People = append(x.People, brief{ID: p.ID, Name: p.Name, Title: p.Title, LinkedIn: p.LinkedIn, Stage: string(p.Stage), Company: names[c.ID]})
 				}
 			}
-			sigs := []model.Signal{}
+			sigs := []model.SignalView{}
 			for _, s := range v.Signals {
 				if s.CompanyID == c.ID {
 					sigs = append(sigs, s)
@@ -319,7 +321,7 @@ func (t *tools) dossier(ctx context.Context, _ *mcp.CallToolRequest, in dossierI
 	v := t.svc.View()
 	names := companyNames(v)
 	var touches []model.Touch
-	var signals []model.Signal
+	var signals []model.SignalView
 	switch {
 	case in.PersonID != "":
 		for _, p := range v.People {
@@ -343,8 +345,9 @@ func (t *tools) dossier(ctx context.Context, _ *mcp.CallToolRequest, in dossierI
 				Content []model.Content    `json:"content"`
 				History []model.ScorePoint `json:"history"`
 				Touches []model.Touch      `json:"touches"`
-				Signals []model.Signal     `json:"signals"`
-			}{p, names[p.CompanyID], t.svc.ContentFor(p.ID), hist, newestTouches(touches), newestSignals(signals)}, nil
+				Signals []model.SignalView `json:"signals"`
+				Events  []model.Event      `json:"events"`
+			}{p, names[p.CompanyID], t.svc.ContentFor(p.ID), hist, newestTouches(touches), newestSignals(signals), eventsOf(v.Events, p.ID)}, nil
 		}
 		return nil, nil, service.NotFound("person", in.PersonID)
 	case in.CompanyID != "":
@@ -377,8 +380,9 @@ func (t *tools) dossier(ctx context.Context, _ *mcp.CallToolRequest, in dossierI
 				Content []model.Content    `json:"content"`
 				History []model.ScorePoint `json:"history"`
 				Touches []model.Touch      `json:"touches"`
-				Signals []model.Signal     `json:"signals"`
-			}{c, people, t.svc.ContentFor(c.ID), hist, newestTouches(touches), newestSignals(signals)}, nil
+				Signals []model.SignalView `json:"signals"`
+				Events  []model.Event      `json:"events"`
+			}{c, people, t.svc.ContentFor(c.ID), hist, newestTouches(touches), newestSignals(signals), eventsOf(v.Events, c.ID)}, nil
 		}
 		return nil, nil, service.NotFound("company", in.CompanyID)
 	}
@@ -391,8 +395,8 @@ func newestTouches(xs []model.Touch) []model.Touch {
 	return out
 }
 
-func newestSignals(xs []model.Signal) []model.Signal {
-	out := append([]model.Signal{}, xs...)
+func newestSignals(xs []model.SignalView) []model.SignalView {
+	out := append([]model.SignalView{}, xs...)
 	sort.SliceStable(out, func(i, j int) bool { return out[i].At > out[j].At })
 	return out
 }

@@ -135,6 +135,8 @@ type CompanyInput struct {
 	RevenueUSD *int64  `json:"revenue_usd,omitempty" jsonschema:"annual revenue in USD; 0 clears"`
 	Industry   *string `json:"industry,omitempty"`
 	Country    *string `json:"country,omitempty"`
+	// Integrators replaces the integrators the company bought through.
+	Integrators *[]model.IntegratorLink `json:"integrators,omitempty" jsonschema:"the integrators the company bought through; the list replaces the one on record"`
 }
 
 func (in CompanyInput) apply(c *model.Company) error {
@@ -170,6 +172,9 @@ func (in CompanyInput) apply(c *model.Company) error {
 	}
 	set(&c.Industry, in.Industry)
 	set(&c.Country, in.Country)
+	if in.Integrators != nil {
+		c.Integrators = *in.Integrators
+	}
 	switch {
 	case c.Name == "":
 		return invalid("a company needs a name")
@@ -199,6 +204,9 @@ func (s *Service) CreateCompany(actor string, in CompanyInput) (model.Company, e
 	if err := in.apply(&c); err != nil {
 		return c, err
 	}
+	if err := checkIntegrators(d, &c); err != nil {
+		return c, err
+	}
 	for _, x := range d.Companies {
 		if (c.Domain != "" && x.Domain == c.Domain) || model.NameKey(x.Name) == model.NameKey(c.Name) {
 			return c, errf(http.StatusConflict, "duplicate", "%s is already on record", x.Name)
@@ -209,11 +217,15 @@ func (s *Service) CreateCompany(actor string, in CompanyInput) (model.Company, e
 
 // UpdateCompany edits a company.
 func (s *Service) UpdateCompany(actor, id string, in CompanyInput) (model.Company, error) {
-	c, err := s.company(s.store.Data(), id)
+	d := s.store.Data()
+	c, err := s.company(d, id)
 	if err != nil {
 		return c, err
 	}
 	if err := in.apply(&c); err != nil {
+		return c, err
+	}
+	if err := checkIntegrators(d, &c); err != nil {
 		return c, err
 	}
 	return c, s.store.Apply(actor, "edit company "+c.Name, store.Change{Companies: []model.Company{c}})
@@ -526,15 +538,25 @@ func (s *Service) DeleteTouch(actor, id string) error {
 type SignalInput struct {
 	CompanyID  string `json:"company_id,omitempty" jsonschema:"the company's id; may be empty for a tracked person (then their company, if any)"`
 	PersonID   string `json:"person_id,omitempty" jsonschema:"a tracked person this is about"`
-	PersonName string `json:"person_name,omitempty" jsonschema:"a key person not tracked"`
-	Category   string `json:"category" jsonschema:"news, funding, hiring, leadership, product, partnership, event, post, appearance, other"`
+	PersonName string `json:"person_name,omitempty" jsonschema:"a key person by name: linked to the tracked person of that company (or, without a company, of the person-centred segments) whose full name matches, else kept as text"`
+	Category   string `json:"category" jsonschema:"news, funding, hiring, leadership, product, partnership, event, post, appearance, tender, other"`
 	Format     string `json:"format,omitempty" jsonschema:"for an appearance: talk, podcast, article, webinar, interview, video"`
 	Venue      string `json:"venue,omitempty" jsonschema:"conference, podcast or publication"`
 	Title      string `json:"title"`
 	URL        string `json:"url,omitempty"`
 	Summary    string `json:"summary,omitempty" jsonschema:"one sentence: why it matters for us"`
-	Relevance  int    `json:"relevance,omitempty" jsonschema:"1 background, 2 worth a mention, 3 a reason to write today"`
-	At         string `json:"at,omitempty" jsonschema:"YYYY-MM-DD the thing happened; today when empty"`
+	Relevance  int    `json:"relevance,omitempty" jsonschema:"1 background, 2 worth a touch, 3 act now (a reason to write today)"`
+	At         string `json:"at,omitempty" jsonschema:"YYYY-MM-DD the thing happened (a tender: published); today when empty"`
+	// A tender's particulars.
+	Deadline string `json:"deadline,omitempty" jsonschema:"a tender's deadline for offers, YYYY-MM-DD; within 14 days it counts as act now"`
+	Buyer    string `json:"buyer,omitempty" jsonschema:"a tender's contracting authority; a tender with a buyer needs no company_id"`
+	Platform string `json:"platform,omitempty" jsonschema:"where the tender is published: TED, SAM.gov, CanadaBuys, simap.ch, service.bund.de, BOAMP, Contracts Finder, Find a Tender, Etimad, Tejari or another portal"`
+	NoticeID string `json:"notice_id,omitempty" jsonschema:"the tender's notice number on the platform"`
+	Value    string `json:"value,omitempty" jsonschema:"the tender's estimated value, free text with the currency"`
+	Lots     string `json:"lots,omitempty" jsonschema:"the tender's lots, free text"`
+	// A presence at an event.
+	EventID  string `json:"event_id,omitempty" jsonschema:"the event (sales_list_events) the company or person will be at; the category is then event and the urgency follows the event's date"`
+	Presence string `json:"presence,omitempty" jsonschema:"with event_id: speaking, exhibiting, sponsoring or attending"`
 }
 
 func (s *Service) signalFrom(d model.Dataset, actor, source string, in SignalInput) (model.Signal, error) {
@@ -548,6 +570,13 @@ func (s *Service) signalFrom(d model.Dataset, actor, source string, in SignalInp
 		}
 		x.At = in.At[:10]
 	}
+	if err := fillTender(&x, in); err != nil {
+		return x, err
+	}
+	if err := fillPresence(d, &x, in); err != nil {
+		return x, err
+	}
+	linkPersonByName(d, &x)
 	if x.PersonID != "" {
 		p, err := s.person(d, x.PersonID)
 		if err != nil {
@@ -557,8 +586,8 @@ func (s *Service) signalFrom(d model.Dataset, actor, source string, in SignalInp
 			x.CompanyID = p.CompanyID
 		}
 	}
-	if x.CompanyID == "" && x.PersonID == "" {
-		return x, invalid("a signal names a company or a tracked person")
+	if x.CompanyID == "" && x.PersonID == "" && x.Buyer == "" {
+		return x, invalid("a signal names a company, a tracked person or (a tender) a buyer")
 	}
 	if x.CompanyID != "" {
 		if _, err := s.company(d, x.CompanyID); err != nil {
@@ -582,7 +611,13 @@ func (s *Service) signalFrom(d model.Dataset, actor, source string, in SignalInp
 // duplicate reports a signal already on record: the same URL for the same
 // company, or the same title on the same day when there is no URL.
 func duplicate(have []model.Signal, x model.Signal) bool {
+	if x.EventID != "" {
+		return attendanceOnRecord(have, x)
+	}
 	for _, h := range have {
+		if sameTender(h, x) {
+			return true
+		}
 		if h.CompanyID != x.CompanyID || (x.CompanyID == "" && h.PersonID != x.PersonID) {
 			continue
 		}
@@ -664,43 +699,23 @@ func (s *Service) DeleteSignal(actor, id string) error {
 
 // ---- events ----
 
-// EventInput is an event of ours.
-type EventInput struct {
-	Name     string   `json:"name"`
-	Date     string   `json:"date" jsonschema:"YYYY-MM-DD"`
-	EndDate  string   `json:"end_date,omitempty"`
-	Location string   `json:"location,omitempty"`
-	URL      string   `json:"url,omitempty"`
-	Topics   []string `json:"topics,omitempty"`
-	Notes    string   `json:"notes,omitempty"`
-}
-
-func (in EventInput) apply(e *model.Event) error {
-	e.Name, e.Date, e.EndDate = strings.TrimSpace(in.Name), strings.TrimSpace(in.Date), strings.TrimSpace(in.EndDate)
-	e.Location, e.URL, e.Topics, e.Notes = strings.TrimSpace(in.Location), strings.TrimSpace(in.URL), in.Topics, strings.TrimSpace(in.Notes)
-	if e.Name == "" {
-		return invalid("an event needs a name")
-	}
-	if _, ok := model.Day(e.Date); !ok {
-		return invalid("date is a day, YYYY-MM-DD")
-	}
-	return nil
-}
-
-// CreateEvent adds an event of ours.
+// CreateEvent adds an event: one of ours, or a conference, an exhibition,
+// a meetup or a webinar of others.
 func (s *Service) CreateEvent(actor string, in EventInput) (model.Event, error) {
 	e := model.Event{ID: newID(s.Now()), CreatedAt: s.stamp()}
-	if err := in.apply(&e); err != nil {
+	if err := in.patch().apply(&e, s.store.Data()); err != nil {
 		return e, err
 	}
 	return e, s.store.Apply(actor, "add event "+e.Name, store.Change{Events: []model.Event{e}})
 }
 
-// UpdateEvent edits an event.
-func (s *Service) UpdateEvent(actor, id string, in EventInput) (model.Event, error) {
-	for _, e := range s.store.Data().Events {
+// UpdateEvent edits an event: the fields given change, the rest stay; an
+// id list given replaces the one on record.
+func (s *Service) UpdateEvent(actor, id string, in EventPatch) (model.Event, error) {
+	d := s.store.Data()
+	for _, e := range d.Events {
 		if e.ID == id {
-			if err := in.apply(&e); err != nil {
+			if err := in.apply(&e, d); err != nil {
 				return e, err
 			}
 			return e, s.store.Apply(actor, "edit event "+e.Name, store.Change{Events: []model.Event{e}})

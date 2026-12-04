@@ -8,10 +8,13 @@ import { useState, type KeyboardEvent } from "react";
 import { salesApi } from "../api";
 import { ALL, CategoryBar, useCategory } from "../category";
 import { AsyncButton, Empty, ExternalLink } from "../components";
-import { useSales } from "../context";
+import { Link, useSales } from "../context";
 import { absoluteDate } from "../format";
 import { PushForm } from "../forms";
-import { kindLabel, segmentLabel } from "../kinds";
+import { eventDates } from "../events";
+import { categoryLabel, kindLabel, segmentLabel } from "../kinds";
+import { eventHref } from "../routes";
+import { EventPresence, UrgencyMark } from "../SignalParts";
 import { UNDO_MS } from "../QuickLog";
 import type { ActionGroup, ActionItem, ActionKind, Company } from "../types";
 import { BatchCompany } from "./Today";
@@ -34,6 +37,12 @@ function urlLabel(kind: ActionKind, item: ActionItem): string {
   if (kind === "share") {
     return "The piece";
   }
+  if (kind === "act_now") {
+    return "The source";
+  }
+  if (kind === "cfp") {
+    return "The call for papers";
+  }
   if (kind === "news") {
     return item.signal ? "The news" : "Their posts";
   }
@@ -44,12 +53,12 @@ function urlLabel(kind: ActionKind, item: ActionItem): string {
 export function filterActions(groups: readonly ActionGroup[], cat: string, owner: string): ActionGroup[] {
   return groups.map((g) => ({
     ...g,
-    items: g.items.filter((i) => (cat === ALL || i.category === cat) && (!owner || i.owner === owner)),
+    items: g.items.filter((i) => (cat === ALL || !i.category || i.category === cat) && (!owner || i.owner === owner)),
   }));
 }
 
 function rowKey(kind: string, item: ActionItem): string {
-  return `${kind}:${item.person_id ?? ""}:${item.company_id ?? ""}:${item.content_id ?? ""}`;
+  return `${kind}:${item.person_id ?? ""}:${item.company_id ?? ""}:${item.content_id ?? ""}:${item.signal?.id ?? ""}:${item.event_id ?? ""}`;
 }
 
 interface Done {
@@ -59,12 +68,43 @@ interface Done {
   touchId?: string;
 }
 
-function Row({ group, item, onDone, onPush }: { group: ActionGroup; item: ActionItem; onDone: (d: Done) => void; onPush: (c: Company) => void }) {
-  const { people, companies, canWrite, run, toast, openPanel } = useSales();
+/** Who: the row's name — a person or a company opens its panel, an event its entry, a tender's buyer is text. */
+function Who({ item, name, where }: { item: ActionItem; name: string; where: string }) {
+  const { people, companies, openPanel } = useSales();
   const person = item.person_id ? people.get(item.person_id) : undefined;
   const company = item.company_id ? companies.get(item.company_id) : undefined;
-  const name = person?.name ?? company?.name ?? "—";
-  const where = person ? (company?.name ?? person.employer ?? segmentLabel(item.category)) : segmentLabel(item.category);
+  return (
+    <div className="sales-act-who">
+      {person || company ? (
+        <button type="button" className="sales-linklike sales-strong" onClick={() => openPanel(person ? "person" : "company", (person?.id ?? company?.id) as string)}>
+          {name}
+        </button>
+      ) : item.event_id ? (
+        <Link href={eventHref(item.event_id)} className="sales-strong">
+          {name}
+        </Link>
+      ) : (
+        <span className="sales-strong">{name}</span>
+      )}
+      <span className="sales-muted">{where}</span>
+    </div>
+  );
+}
+
+function Row({ group, item, onDone, onPush }: { group: ActionGroup; item: ActionItem; onDone: (d: Done) => void; onPush: (c: Company) => void }) {
+  const { state, people, companies, canWrite, run, toast } = useSales();
+  const person = item.person_id ? people.get(item.person_id) : undefined;
+  const company = item.company_id ? companies.get(item.company_id) : undefined;
+  const signal = item.signal ? state.signals.find((s) => s.id === item.signal?.id) : undefined;
+  const event = item.event_id ? state.events.find((e) => e.id === item.event_id) : undefined;
+  const name = person?.name ?? company?.name ?? event?.name ?? signal?.buyer ?? "—";
+  const where = person
+    ? (company?.name ?? person.employer ?? segmentLabel(item.category || "other"))
+    : event
+      ? eventDates(event)
+      : signal && !company
+        ? categoryLabel(signal.category)
+        : segmentLabel(item.category || "other");
   const label = item.touch ? (group.kind === "linkedin_task" ? `Done: ${kindLabel(item.touch)}` : `Log: ${DO_LABEL[group.kind] ?? kindLabel(item.touch)}`) : "";
   if (group.kind === "approve" && item.draft_id) {
     return <DraftRow item={item} name={name} where={where} onDone={(what) => onDone({ key: rowKey(group.kind, item), name, what })} />;
@@ -92,13 +132,13 @@ function Row({ group, item, onDone, onPush }: { group: ActionGroup; item: Action
   };
   return (
     <li className="sales-act-row" tabIndex={0} onKeyDown={onKey} aria-label={`${name}: ${item.reasons.join("; ")}`} data-fb={`actions.row.${group.kind}`}>
-      <div className="sales-act-who">
-        <button type="button" className="sales-linklike sales-strong" onClick={() => openPanel(person ? "person" : "company", (person?.id ?? company?.id) as string)}>
-          {name}
-        </button>
-        <span className="sales-muted">{where}</span>
-      </div>
+      <Who item={item} name={name} where={where} />
       <ul className="sales-act-reasons">
+        {signal && group.kind === "act_now" && (
+          <li className="sales-act-urgent">
+            <UrgencyMark signal={signal} /> {signal.event_id ? <EventPresence signal={signal} /> : categoryLabel(signal.category)}
+          </li>
+        )}
         {item.reasons.map((r, i) => (
           <li key={i}>{r}</li>
         ))}

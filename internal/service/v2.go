@@ -172,15 +172,20 @@ func (s *Service) ContentFor(target string) []model.Content {
 
 // ---- feedback on the interface ----
 
-// FeedbackInput is a comment on one element of the interface.
+// FeedbackInput is a comment on one element of the interface, or on a
+// part of its text (Quote).
 type FeedbackInput struct {
 	Element string `json:"element"`
 	Route   string `json:"route"`
 	Label   string `json:"label,omitempty"`
+	Quote   string `json:"quote,omitempty"`
 	Text    string `json:"text"`
 }
 
-const maxFeedback = 4000
+const (
+	maxFeedback = 4000
+	maxQuote    = 300
+)
 
 func (s *Service) feedback(d model.Dataset, id string) (model.Feedback, error) {
 	for _, f := range d.Feedback {
@@ -194,11 +199,11 @@ func (s *Service) feedback(d model.Dataset, id string) (model.Feedback, error) {
 // CreateFeedback records a comment, open.
 func (s *Service) CreateFeedback(actor string, in FeedbackInput) (model.Feedback, error) {
 	f := model.Feedback{ID: newID(s.Now()), Element: strings.TrimSpace(in.Element), Route: strings.TrimSpace(in.Route),
-		Label: trimTo(in.Label, 200), Text: strings.TrimSpace(in.Text), Author: actor, At: s.stamp(), Status: model.FeedbackOpen,
-		Replies: []model.FeedbackReply{}}
+		Label: trimTo(in.Label, 200), Quote: trimTo(in.Quote, maxQuote), Text: strings.TrimSpace(in.Text), Author: actor, At: s.stamp(),
+		Status: model.FeedbackOpen, Replies: []model.FeedbackReply{}}
 	switch {
 	case f.Element == "":
-		return f, invalid("a comment names the element (its data-fb id)")
+		return f, invalid("a comment names the element")
 	case f.Text == "":
 		return f, invalid("a comment needs a text")
 	case len(f.Text) > maxFeedback:

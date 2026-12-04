@@ -126,11 +126,25 @@ type Company struct {
 	Pipedrive       *PipedriveLink `yaml:"pipedrive,omitempty" json:"pipedrive,omitempty"`
 	CreatedAt       string         `yaml:"created_at,omitempty" json:"created_at,omitempty"`
 	CreatedBy       string         `yaml:"created_by,omitempty" json:"created_by,omitempty"`
+	// Integrators are the integrators the company bought through, as far
+	// as we know.
+	Integrators []IntegratorLink `yaml:"integrators,omitempty" json:"integrators,omitempty"`
 	// Provenance names the enrichment each enriched field came from.
 	Provenance map[string]Provenance `yaml:"provenance,omitempty" json:"provenance,omitempty"`
 	// Extra keeps the keys this version does not know, so a rewrite by an
 	// older server never drops a newer writer's fields.
 	Extra map[string]any `yaml:",inline" json:"-"`
+}
+
+// IntegratorLink is one integrator a company bought through: tracked
+// (CompanyID) or by name, what it delivered, the source and when.
+type IntegratorLink struct {
+	CompanyID string `yaml:"company_id,omitempty" json:"company_id,omitempty"`
+	Name      string `yaml:"name" json:"name"`
+	What      string `yaml:"what,omitempty" json:"what,omitempty"`
+	URL       string `yaml:"url,omitempty" json:"url,omitempty"`
+	// At is a day, a month or a year.
+	At string `yaml:"at,omitempty" json:"at,omitempty"`
 }
 
 // Employment is one company a person has left.
@@ -308,13 +322,14 @@ const (
 	SignalEvent       SignalCategory = "event"
 	SignalPost        SignalCategory = "post"
 	SignalAppearance  SignalCategory = "appearance"
+	SignalTender      SignalCategory = "tender"
 	SignalOther       SignalCategory = "other"
 )
 
 // SignalCategories lists every category.
 var SignalCategories = []SignalCategory{
 	SignalNews, SignalFunding, SignalHiring, SignalLeadership, SignalProduct,
-	SignalPartnership, SignalEvent, SignalPost, SignalAppearance, SignalOther,
+	SignalPartnership, SignalEvent, SignalPost, SignalAppearance, SignalTender, SignalOther,
 }
 
 // Valid reports whether c is a known category.
@@ -350,21 +365,160 @@ type Signal struct {
 	Source     string         `yaml:"source,omitempty" json:"source,omitempty"`
 	By         string         `yaml:"by,omitempty" json:"by,omitempty"`
 	CreatedAt  string         `yaml:"created_at,omitempty" json:"created_at,omitempty"`
+	// A tender's particulars. A tender may name no tracked company: the
+	// buyer (the contracting authority) is then its only party.
+	Deadline string `yaml:"deadline,omitempty" json:"deadline,omitempty"`
+	Buyer    string `yaml:"buyer,omitempty" json:"buyer,omitempty"`
+	Platform string `yaml:"platform,omitempty" json:"platform,omitempty"`
+	NoticeID string `yaml:"notice_id,omitempty" json:"notice_id,omitempty"`
+	Value    string `yaml:"value,omitempty" json:"value,omitempty"`
+	Lots     string `yaml:"lots,omitempty" json:"lots,omitempty"`
+	// EventID is the event a company or a person of ours will be at, and
+	// Presence what they do there (speaking, exhibiting, sponsoring,
+	// attending).
+	EventID  string         `yaml:"event_id,omitempty" json:"event_id,omitempty"`
+	Presence string         `yaml:"presence,omitempty" json:"presence,omitempty"`
+	Extra    map[string]any `yaml:",inline" json:"-"`
+}
+
+// The presences at an event.
+const (
+	PresenceSpeaking   = "speaking"
+	PresenceExhibiting = "exhibiting"
+	PresenceSponsoring = "sponsoring"
+	PresenceAttending  = "attending"
+)
+
+// Presences lists what a company or a person may do at an event.
+var Presences = []string{PresenceSpeaking, PresenceExhibiting, PresenceSponsoring, PresenceAttending}
+
+// TenderPlatform is a public procurement platform watched for tenders, with
+// the country it serves ("" for a supranational one).
+type TenderPlatform struct {
+	Name    string `json:"name"`
+	Country string `json:"country,omitempty"`
+}
+
+// TenderPlatforms are the platforms the research looks at.
+var TenderPlatforms = []TenderPlatform{
+	{"TED", ""},
+	{"SAM.gov", "United States"},
+	{"CanadaBuys", "Canada"},
+	{"simap.ch", "Switzerland"},
+	{"service.bund.de", "Germany"},
+	{"BOAMP", "France"},
+	{"Contracts Finder", "United Kingdom"},
+	{"Find a Tender", "United Kingdom"},
+	{"Etimad", "Saudi Arabia"},
+	{"Tejari", "United Arab Emirates"},
+}
+
+// PlatformCountry is the country a tender platform serves; "" when the
+// platform is unknown or supranational.
+func PlatformCountry(platform string) string {
+	p := strings.ToLower(strings.TrimSpace(platform))
+	if p == "" {
+		return ""
+	}
+	for _, x := range TenderPlatforms {
+		if x.Country != "" && strings.Contains(p, strings.ToLower(x.Name)) {
+			return x.Country
+		}
+	}
+	if strings.Contains(p, "uae") || strings.Contains(p, "emirates") || strings.Contains(p, "dubai") || strings.Contains(p, "abu dhabi") {
+		return "United Arab Emirates"
+	}
+	return ""
+}
+
+// The kinds of an event: ours, or one of others we care about.
+const (
+	EventOurs       = "ours"
+	EventConference = "conference"
+	EventExhibition = "exhibition"
+	EventMeetup     = "meetup"
+	EventWebinar    = "webinar"
+)
+
+// EventKinds lists every event kind.
+var EventKinds = []string{EventOurs, EventConference, EventExhibition, EventMeetup, EventWebinar}
+
+// Our roles at an event.
+const (
+	EventOrganising  = "organising"
+	EventSpeaking    = "speaking"
+	EventExhibiting  = "exhibiting"
+	EventAttending   = "attending"
+	EventConsidering = "considering"
+)
+
+// EventRoles lists every role of ours at an event.
+var EventRoles = []string{EventOrganising, EventSpeaking, EventExhibiting, EventAttending, EventConsidering}
+
+// EventRegions are the regions an event is in: North America, Europe, the
+// Middle East, elsewhere.
+var EventRegions = []string{"na", "eu", "me", "other"}
+
+// Event is an event we care about: one of ours, or a conference, an
+// exhibition, a meetup or a webinar of others, with our role there.
+type Event struct {
+	ID       string   `yaml:"-" json:"id"`
+	Name     string   `yaml:"name" json:"name"`
+	Date     string   `yaml:"date" json:"date"`
+	EndDate  string   `yaml:"end_date,omitempty" json:"end_date,omitempty"`
+	Location string   `yaml:"location,omitempty" json:"location,omitempty"`
+	URL      string   `yaml:"url,omitempty" json:"url,omitempty"`
+	Topics   []string `yaml:"topics,omitempty" json:"topics,omitempty"`
+	Notes    string   `yaml:"notes,omitempty" json:"notes,omitempty"`
+	// Kind is empty for the events of older data: ours.
+	Kind        string `yaml:"kind,omitempty" json:"kind,omitempty"`
+	Role        string `yaml:"role,omitempty" json:"role,omitempty"`
+	CFPDeadline string `yaml:"cfp_deadline,omitempty" json:"cfp_deadline,omitempty"`
+	CFPURL      string `yaml:"cfp_url,omitempty" json:"cfp_url,omitempty"`
+	Region      string `yaml:"region,omitempty" json:"region,omitempty"`
+	Cost        string `yaml:"cost,omitempty" json:"cost,omitempty"`
+	// CompanyIDs and PersonIDs are who from our list speaks, exhibits or
+	// attends; what each does there goes in Notes.
+	CompanyIDs []string       `yaml:"company_ids,omitempty" json:"company_ids,omitempty"`
+	PersonIDs  []string       `yaml:"person_ids,omitempty" json:"person_ids,omitempty"`
+	CreatedAt  string         `yaml:"created_at,omitempty" json:"created_at,omitempty"`
 	Extra      map[string]any `yaml:",inline" json:"-"`
 }
 
-// Event is an event of ours.
-type Event struct {
-	ID        string         `yaml:"-" json:"id"`
-	Name      string         `yaml:"name" json:"name"`
-	Date      string         `yaml:"date" json:"date"`
-	EndDate   string         `yaml:"end_date,omitempty" json:"end_date,omitempty"`
-	Location  string         `yaml:"location,omitempty" json:"location,omitempty"`
-	URL       string         `yaml:"url,omitempty" json:"url,omitempty"`
-	Topics    []string       `yaml:"topics,omitempty" json:"topics,omitempty"`
-	Notes     string         `yaml:"notes,omitempty" json:"notes,omitempty"`
-	CreatedAt string         `yaml:"created_at,omitempty" json:"created_at,omitempty"`
-	Extra     map[string]any `yaml:",inline" json:"-"`
+// EffectiveKind is the event's kind, ours when unset.
+func (e Event) EffectiveKind() string {
+	if e.Kind == "" {
+		return EventOurs
+	}
+	return e.Kind
+}
+
+// Voiced reports an event we have a voice at: one of ours, or one where we
+// organise, speak or exhibit. Only these give people a reason to hear from
+// us.
+func (e Event) Voiced() bool {
+	switch {
+	case e.EffectiveKind() == EventOurs:
+		return true
+	case e.Role == EventOrganising, e.Role == EventSpeaking, e.Role == EventExhibiting:
+		return true
+	}
+	return false
+}
+
+// Involves reports a company or a person named at the event.
+func (e Event) Involves(id string) bool {
+	for _, x := range e.CompanyIDs {
+		if x == id {
+			return true
+		}
+	}
+	for _, x := range e.PersonIDs {
+		if x == id {
+			return true
+		}
+	}
+	return false
 }
 
 // PipedriveTarget is a pipeline and its stage.
@@ -602,13 +756,16 @@ type FeedbackReply struct {
 }
 
 // Feedback is a comment of the sales team on one element of the
-// interface: the element's data-fb id, the screen it was on, the label it
-// showed. No screenshot is taken.
+// interface: the element's id (its nearest data-fb anchor, or "page", and
+// a short CSS path below it), the screen it was on, the label it showed and
+// the text selected on it, if any. No screenshot is taken.
 type Feedback struct {
-	ID      string          `yaml:"-" json:"id"`
-	Element string          `yaml:"element" json:"element"`
-	Route   string          `yaml:"route" json:"route"`
-	Label   string          `yaml:"label,omitempty" json:"label,omitempty"`
+	ID      string `yaml:"-" json:"id"`
+	Element string `yaml:"element" json:"element"`
+	Route   string `yaml:"route" json:"route"`
+	Label   string `yaml:"label,omitempty" json:"label,omitempty"`
+	// Quote is the text selected on screen (up to 300 characters).
+	Quote   string          `yaml:"quote,omitempty" json:"quote,omitempty"`
 	Text    string          `yaml:"text" json:"text"`
 	Author  string          `yaml:"author" json:"author"`
 	At      string          `yaml:"at" json:"at"`

@@ -8,6 +8,7 @@ import { Link, useSales } from "../context";
 import { absoluteDate } from "../format";
 import { MoveForm, PersonForm } from "../forms";
 import { ContentSection, ScoresSection } from "../DossierParts";
+import { EventsSection } from "../DossierV4";
 import { PERSON_STAGES, roleLabel, segmentLabel, seniorityLabel, stageLabel } from "../kinds";
 import { QuickLog } from "../QuickLog";
 import { companyHref, routeHref } from "../routes";
@@ -170,6 +171,8 @@ export function PersonDossier({ id }: { id: string }) {
         personId={person.id}
         suggest={person.suggest_piece ? `Warm and loud, and nothing is written for ${person.name} yet: a piece made for them would land now.` : undefined}
       />
+
+      <EventsSection personIds={[person.id]} />
 
       <Timeline touches={touches} signals={signals} showPerson={false} showCompany />
 

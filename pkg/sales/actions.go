@@ -15,6 +15,8 @@ import (
 
 // The action groups, most urgent first.
 const (
+	ActionActNow  = "act_now"       // an act-now signal of the last two weeks
+	ActionCFP     = "cfp"           // a call for papers closes soon
 	ActionPush    = "push"          // hand the company over to Pipedrive
 	ActionApprove = "approve"       // a sequence's draft waits for approval
 	ActionTask    = "linkedin_task" // a sequence's LinkedIn step, done by hand
@@ -53,6 +55,8 @@ type ActionItem struct {
 	// whose sequence a task row belongs to.
 	DraftID  string `json:"draft_id,omitempty"`
 	Sequence string `json:"sequence,omitempty"`
+	// EventID is the event a CFP row is about.
+	EventID string `json:"event_id,omitempty"`
 }
 
 // ActionGroup is one kind of action with its rows in order.
@@ -63,6 +67,8 @@ type ActionGroup struct {
 }
 
 var actionTitles = []struct{ kind, title string }{
+	{ActionActNow, "Act now"},
+	{ActionCFP, "Calls for papers closing"},
 	{ActionPush, "Hand over"},
 	{ActionApprove, "Approve and send"},
 	{ActionTask, "LinkedIn tasks from sequences"},
@@ -101,18 +107,22 @@ type actionBuilder struct {
 	people    map[string]PersonView
 	groups    map[string][]ActionItem
 	seen      map[string]bool
+	// shownSignals are the signals an act-now row already shows.
+	shownSignals map[string]bool
 }
 
 // BuildActions derives the to-do list from a derived view.
 func BuildActions(v View, now time.Time) []ActionGroup {
 	b := &actionBuilder{v: v, now: now, today: now.Format("2006-01-02"), companies: map[string]CompanyView{},
-		people: map[string]PersonView{}, groups: map[string][]ActionItem{}, seen: map[string]bool{}}
+		people: map[string]PersonView{}, groups: map[string][]ActionItem{}, seen: map[string]bool{}, shownSignals: map[string]bool{}}
 	for _, c := range v.Companies {
 		b.companies[c.ID] = c
 	}
 	for _, p := range v.People {
 		b.people[p.ID] = p
 	}
+	b.actNow()
+	b.cfp()
 	b.push()
 	b.approve()
 	b.tasks()
@@ -340,10 +350,11 @@ func (b *actionBuilder) news() {
 		var best *Signal
 		for i, s := range b.v.Signals {
 			if s.CompanyID == c.ID && s.Relevance >= 2 && (best == nil || dayKey(s.At) > dayKey(best.At)) {
-				best = &b.v.Signals[i]
+				best = &b.v.Signals[i].Signal
 			}
 		}
-		if best != nil {
+		// News already among the act-now rows is not listed twice.
+		if best != nil && !b.shownSignals[best.ID] {
 			rows = append(rows, row{c, *best})
 		}
 	}

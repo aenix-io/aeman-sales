@@ -21,6 +21,7 @@ import { PersonDossier } from "./screens/PersonDossier";
 import { PipelineScreen } from "./screens/Pipeline";
 import { SettingsScreen } from "./screens/Settings";
 import { SignalsScreen } from "./screens/Signals";
+import { EventsScreen } from "./screens/Events";
 import { TodayScreen } from "./screens/Today";
 import { ActionsScreen } from "./screens/Actions";
 import { FeedbackScreen } from "./screens/Feedback";
@@ -36,6 +37,7 @@ import "./v2.css";
 import "./map.css";
 import "./actions.css";
 import "./feedback.css";
+import "./signals.css";
 import "./v3.css";
 
 const POLL_MS = 60_000;
@@ -79,6 +81,8 @@ function Screen({ route }: { route: Route }) {
       return <PersonDossier id={route.id ?? ""} />;
     case "signals":
       return <SignalsScreen />;
+    case "events":
+      return <EventsScreen />;
     case "alumni":
       return <AlumniScreen />;
     case "pipeline":

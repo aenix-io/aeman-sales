@@ -309,7 +309,7 @@ export function salesState(over: Partial<SalesState> = {}): SalesState {
       { id: "k1", title: "Running VMs next to containers, for Acme", kind: "article", channel: "habr", published_at: "2026-11-30", person_ids: ["p1"], company_ids: ["c1"], url: "https://habr.com/x" },
     ],
     feedback: [
-      { id: "f1", element: "map.axis.x", route: "/map", label: "Our relationship →", text: "What does 50 mean?", author: "anna", at: "2026-11-30T10:00:00Z", status: "open", replies: [] },
+      { id: "f1", element: "map.axis.x", route: "/map", label: "Our relationship →", quote: "Our relationship", text: "What does 50 mean?", author: "anna", at: "2026-11-30T10:00:00Z", status: "open", replies: [] },
       { id: "f2", element: "actions.group.engage", route: "/", label: "Like or comment", text: "Too long", author: "bob", at: "2026-11-29T10:00:00Z", status: "done", replies: [{ by: "tym83", at: "2026-11-30T09:00:00Z", text: "Capped at ten" }] },
     ],
     actions: [
@@ -360,6 +360,54 @@ export function salesState(over: Partial<SalesState> = {}): SalesState {
 }
 
 /** progress: twelve weeks of a segment growing, this week last. */
+/** v4State: the state with what signals v4 added — a tender closing soon, events of others with our people there, integrators, and the act-now and CFP actions. */
+export function v4State(over: Partial<SalesState> = {}): SalesState {
+  const s = salesState();
+  const companies = s.companies.map((c) =>
+    c.id === "c1"
+      ? { ...c, integrators: [{ company_id: "c2", name: "Beta Systems", what: "OpenShift rollout", url: "https://beta.example/case", at: "2024" }, { name: "Untracked Partners", what: "Support" }] }
+      : c.id === "c2"
+        ? { ...c, customers: [{ company_id: "c1", name: "Acme Cloud", what: "OpenShift rollout", url: "https://beta.example/case", at: "2024" }] }
+        : c,
+  );
+  return {
+    ...s,
+    companies,
+    signals: [
+      ...s.signals,
+      {
+        id: "s2",
+        at: "2026-11-30",
+        category: "tender",
+        title: "Private cloud platform for the city",
+        buyer: "City of Lisbon",
+        platform: "TED",
+        deadline: "2026-12-05",
+        notice_id: "2026/S 123-456",
+        value: "EUR 2M",
+        relevance: 2,
+        urgency: 3,
+        days_left: 4,
+      },
+      { id: "s3", at: "2026-11-25", company_id: "c1", person_id: "p1", category: "event", event_id: "e1", presence: "speaking", title: "Speaking at KubeCon EU", relevance: 1, urgency: 2, event_days: 40 },
+      { id: "s4", at: "2026-11-25", company_id: "c2", category: "event", event_id: "e2", presence: "exhibiting", title: "Exhibiting at Cloud Expo", relevance: 1, urgency: 3, event_days: 9 },
+      { id: "s5", at: "2026-11-20", company_id: "c3", category: "appearance", title: "Talk by someone", person_name: "Lena Stranger", relevance: 1, urgency: 1 },
+    ],
+    events: [
+      { id: "e1", name: "KubeCon EU", date: "2027-01-10", end_date: "2027-01-12", location: "Amsterdam", kind: "conference", role: "speaking", region: "eu", cfp_deadline: "2026-12-15", cfp_url: "https://cfp.example", cost: "EUR 900", company_ids: ["c4"] },
+      { id: "e2", name: "Cloud Expo", date: "2026-12-10", location: "London", kind: "exhibition", region: "eu" },
+      { id: "e3", name: "Our Meetup", date: "2026-12-20", location: "Prague", person_ids: ["p2"] },
+      { id: "e0", name: "Old Summit", date: "2026-10-01", kind: "conference", region: "na" },
+    ],
+    actions: [
+      { kind: "act_now", title: "Act now", items: [{ category: "", reasons: ["Tender closes in 4 days"], signal: { id: "s2", at: "2026-11-30", title: "Private cloud platform for the city" }, warmth: 0, interest: 0 }, { company_id: "c2", category: "integrator", reasons: ["Exhibiting at Cloud Expo"], signal: { id: "s4", at: "2026-11-25", title: "Exhibiting at Cloud Expo" }, warmth: 48, interest: 12 }] },
+      { kind: "cfp", title: "Calls for papers closing", items: [{ category: "", event_id: "e1", reasons: ["CFP closes in 14 days"], url: "https://cfp.example", warmth: 0, interest: 0 }] },
+      ...s.actions,
+    ],
+    ...over,
+  };
+}
+
 export function progress(over: Partial<Progress> = {}): Progress {
   const zero = Object.fromEntries(PERSON_STAGES.map((s) => [s, 0])) as Record<PersonStage, number>;
   const weeks = Array.from({ length: 12 }, (_, i) => {

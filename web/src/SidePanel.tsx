@@ -13,6 +13,7 @@ import { attentionLabel, categoryLabel, kindLabel, segmentLabel, seniorityLabel 
 import { LogButton, QuickLog } from "./QuickLog";
 import { companyHref, parsePanel, personHref } from "./routes";
 import { ScoreLines, useHistory } from "./ScoreLines";
+import { EventPresence, UrgencyMark } from "./SignalParts";
 import { CompanySequence, EnrichButtons } from "./SequenceParts";
 import { byAttention, timeline } from "./tables";
 import type { Company, Person } from "./types";
@@ -75,8 +76,15 @@ function Recent({ companyId, personIds, personId }: { companyId?: string; person
               <RelDate at={it.at} />
             </span>
             <span>
+              {it.type === "signal" && (
+                <>
+                  <UrgencyMark signal={it.item} />{" "}
+                </>
+              )}
               {it.type === "touch" ? (
                 kindLabel(it.item.kind)
+              ) : it.item.event_id ? (
+                <EventPresence signal={it.item} />
               ) : it.item.url ? (
                 <ExternalLink href={it.item.url}>{it.item.title}</ExternalLink>
               ) : (
