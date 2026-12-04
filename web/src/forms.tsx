@@ -15,7 +15,17 @@ import {
   SEGMENTS,
   SENIORITIES,
   SIGNAL_CATEGORIES,
+  PRESENCES,
+  presenceLabel,
+  EVENT_KINDS,
+  EVENT_REGIONS,
+  EVENT_ROLES,
+  TENDER_PLATFORMS,
   categoryLabel,
+  eventKindLabel,
+  eventRegionLabel,
+  eventRoleLabel,
+  urgencyLabel,
   roleLabel,
   segmentLabel,
   seniorityLabel,
@@ -27,7 +37,11 @@ import type {
   ContentKind,
   Seniority,
   EventInput,
+  EventKind,
+  EventRegion,
+  EventRole,
   Person,
+  Presence,
   PersonInput,
   PushResult,
   Role,
@@ -304,25 +318,47 @@ export function SignalForm({
     summary: signal?.summary ?? "",
     relevance: signal?.relevance ?? 2,
     at: signal?.at ?? today,
+    deadline: signal?.deadline ?? "",
+    buyer: signal?.buyer ?? "",
+    platform: signal?.platform ?? "",
+    notice_id: signal?.notice_id ?? "",
+    value: signal?.value ?? "",
+    lots: signal?.lots ?? "",
+    event_id: signal?.event_id ?? "",
+    presence: signal?.presence ?? "attending",
   });
   const set = (patch: Partial<SignalInput>) => setV((o) => ({ ...o, ...patch }));
   const companies = useMemo(() => [...state.companies].sort((a, b) => a.name.localeCompare(b.name)), [state.companies]);
   const people = state.people.filter((p) => p.company_id === v.company_id && !p.alumni);
   const appearance = v.category === "appearance";
+  const tender = v.category === "tender";
+  const atEvent = v.category === "event" && !!v.event_id;
+  const events = useMemo(() => [...state.events].sort((a, b) => b.date.localeCompare(a.date)), [state.events]);
   const submit = async () => {
+    const t = (x: string | undefined) => (tender ? x || undefined : undefined);
     const body: SignalInput = {
       ...v,
+      company_id: v.company_id || undefined,
       person_id: v.person_id || undefined,
       person_name: v.person_id ? undefined : v.person_name || undefined,
       format: appearance ? v.format || undefined : undefined,
       venue: appearance ? v.venue || undefined : undefined,
+      deadline: t(v.deadline),
+      buyer: t(v.buyer),
+      platform: t(v.platform),
+      notice_id: t(v.notice_id),
+      value: t(v.value),
+      lots: t(v.lots),
+      event_id: atEvent ? v.event_id : undefined,
+      presence: atEvent ? v.presence : undefined,
     };
     return (await run(() => (signal ? salesApi.updateSignal(signal.id, body) : salesApi.createSignal(body)))).ok;
   };
   return (
     <FormDialog title={signal ? "Edit signal" : "Add signal"} submitLabel={signal ? "Save" : "Add"} onClose={onClose} onSubmit={submit} wide>
       <Field label="Company">
-        <select value={v.company_id} onChange={(e) => set({ company_id: e.target.value, person_id: "" })} required>
+        <select value={v.company_id} onChange={(e) => set({ company_id: e.target.value, person_id: "" })} required={!tender}>
+          {tender && <option value="">No tracked company: the buyer below</option>}
           {companies.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -357,13 +393,65 @@ export function SignalForm({
           ))}
         </select>
       </Field>
-      <Field label="Relevance">
+      {v.category === "event" && (
+        <>
+          <Field label="At the event">
+            <select value={v.event_id} onChange={(e) => set({ event_id: e.target.value })}>
+              <option value="">None on record</option>
+              {events.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name} · {e.date}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {atEvent && (
+            <Field label="Presence">
+              <select value={v.presence} onChange={(e) => set({ presence: e.target.value as Presence })}>
+                {PRESENCES.map((p) => (
+                  <option key={p} value={p}>
+                    {presenceLabel(p)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+        </>
+      )}
+      <Field label="Urgency">
         <select value={v.relevance} onChange={(e) => set({ relevance: Number(e.target.value) })}>
-          <option value={1}>1 · low</option>
-          <option value={2}>2 · medium</option>
-          <option value={3}>3 · high</option>
+          <option value={3}>{urgencyLabel(3)}</option>
+          <option value={2}>{urgencyLabel(2)}</option>
+          <option value={1}>{urgencyLabel(1)}</option>
         </select>
       </Field>
+      {tender && (
+        <>
+          <Field label="Buyer">
+            <input value={v.buyer} required={!v.company_id} onChange={(e) => set({ buyer: e.target.value })} />
+          </Field>
+          <Field label="Platform">
+            <input value={v.platform} list="sales-tender-platforms" onChange={(e) => set({ platform: e.target.value })} />
+            <datalist id="sales-tender-platforms">
+              {TENDER_PLATFORMS.map((p) => (
+                <option key={p} value={p} />
+              ))}
+            </datalist>
+          </Field>
+          <Field label="Notice">
+            <input value={v.notice_id} onChange={(e) => set({ notice_id: e.target.value })} />
+          </Field>
+          <Field label="Deadline">
+            <input type="date" value={v.deadline} onChange={(e) => set({ deadline: e.target.value })} />
+          </Field>
+          <Field label="Value">
+            <input value={v.value} placeholder="EUR 2M" onChange={(e) => set({ value: e.target.value })} />
+          </Field>
+          <Field label="Lots">
+            <input value={v.lots} onChange={(e) => set({ lots: e.target.value })} />
+          </Field>
+        </>
+      )}
       {appearance && (
         <>
           <Field label="Format">
@@ -382,7 +470,7 @@ export function SignalForm({
         </>
       )}
       <Field label="Title" wide>
-        <input data-autofocus required value={v.title} onChange={(e) => set({ title: e.target.value })} />
+        <input data-autofocus required={!atEvent} value={v.title} placeholder={atEvent ? "Empty: the presence and the event" : undefined} onChange={(e) => set({ title: e.target.value })} />
       </Field>
       <Field label="URL" wide>
         <input type="url" value={v.url} onChange={(e) => set({ url: e.target.value })} />
@@ -394,37 +482,104 @@ export function SignalForm({
   );
 }
 
+/** ChipPicker: a list of ids shown as removable chips, with a select to add one more. */
+export function ChipPicker({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: readonly { id: string; label: string }[];
+  value: readonly string[];
+  onChange: (ids: string[]) => void;
+}) {
+  const names = new Map(options.map((o) => [o.id, o.label]));
+  const rest = options.filter((o) => !value.includes(o.id));
+  return (
+    <div className="sales-chip-picker">
+      {value.map((id) => (
+        <span key={id} className="sales-chip">
+          {names.get(id) ?? id}
+          <button type="button" className="sales-chip-x" aria-label={`Remove ${names.get(id) ?? id}`} onClick={() => onChange(value.filter((x) => x !== id))}>
+            ×
+          </button>
+        </span>
+      ))}
+      <select aria-label={label} value="" onChange={(e) => e.target.value && onChange([...value, e.target.value])}>
+        <option value="">Add…</option>
+        {rest.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 export function EventForm({ event, onClose }: { event?: SalesEvent; onClose: () => void }) {
-  const { run } = useSales();
+  const { run, state } = useSales();
   const [v, setV] = useState({
     name: event?.name ?? "",
+    kind: (event?.kind ?? "ours") as EventKind,
+    role: (event?.role ?? "") as EventRole | "",
     date: event?.date ?? "",
     end_date: event?.end_date ?? "",
     location: event?.location ?? "",
+    region: (event?.region ?? "") as EventRegion | "",
     url: event?.url ?? "",
+    cfp_deadline: event?.cfp_deadline ?? "",
+    cfp_url: event?.cfp_url ?? "",
+    cost: event?.cost ?? "",
     topics: (event?.topics ?? []).join(", "),
+    company_ids: event?.company_ids ?? [],
+    person_ids: event?.person_ids ?? [],
     notes: event?.notes ?? "",
   });
   const set = (patch: Partial<typeof v>) => setV((o) => ({ ...o, ...patch }));
+  const companyOptions = useMemo(
+    () => [...state.companies].sort((a, b) => a.name.localeCompare(b.name)).map((c) => ({ id: c.id, label: c.name })),
+    [state.companies],
+  );
+  const personOptions = useMemo(
+    () => [...state.people].sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({ id: p.id, label: p.name })),
+    [state.people],
+  );
   const submit = async () => {
+    // Every field goes, the empty ones as "": an edit clears what was emptied.
     const body: EventInput = {
-      name: v.name,
-      date: v.date,
-      end_date: v.end_date || undefined,
-      location: v.location,
-      url: v.url,
+      ...v,
       topics: v.topics
         .split(",")
         .map((t) => t.trim())
         .filter(Boolean),
-      notes: v.notes,
     };
     return (await run(() => (event ? salesApi.updateEvent(event.id, body) : salesApi.createEvent(body)))).ok;
   };
   return (
-    <FormDialog title={event ? `Edit ${event.name}` : "Add event"} submitLabel={event ? "Save" : "Add"} onClose={onClose} onSubmit={submit}>
+    <FormDialog title={event ? `Edit ${event.name}` : "Add event"} submitLabel={event ? "Save" : "Add"} onClose={onClose} onSubmit={submit} wide>
       <Field label="Name" wide>
         <input data-autofocus required value={v.name} onChange={(e) => set({ name: e.target.value })} />
+      </Field>
+      <Field label="Kind">
+        <select value={v.kind} onChange={(e) => set({ kind: e.target.value as EventKind })}>
+          {EVENT_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {eventKindLabel(k)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Our role">
+        <select value={v.role} onChange={(e) => set({ role: e.target.value as EventRole | "" })}>
+          <option value="">—</option>
+          {EVENT_ROLES.map((r) => (
+            <option key={r} value={r}>
+              {eventRoleLabel(r)}
+            </option>
+          ))}
+        </select>
       </Field>
       <Field label="Starts">
         <input type="date" required value={v.date} onChange={(e) => set({ date: e.target.value })} />
@@ -435,14 +590,39 @@ export function EventForm({ event, onClose }: { event?: SalesEvent; onClose: () 
       <Field label="Location">
         <input value={v.location} onChange={(e) => set({ location: e.target.value })} />
       </Field>
+      <Field label="Region">
+        <select value={v.region} onChange={(e) => set({ region: e.target.value as EventRegion | "" })}>
+          <option value="">—</option>
+          {EVENT_REGIONS.map((r) => (
+            <option key={r} value={r}>
+              {eventRegionLabel(r)}
+            </option>
+          ))}
+        </select>
+      </Field>
       <Field label="URL">
         <input type="url" value={v.url} onChange={(e) => set({ url: e.target.value })} />
+      </Field>
+      <Field label="Cost">
+        <input value={v.cost} placeholder="Tickets, booth, travel" onChange={(e) => set({ cost: e.target.value })} />
+      </Field>
+      <Field label="CFP closes">
+        <input type="date" value={v.cfp_deadline} onChange={(e) => set({ cfp_deadline: e.target.value })} />
+      </Field>
+      <Field label="CFP link">
+        <input type="url" value={v.cfp_url} onChange={(e) => set({ cfp_url: e.target.value })} />
+      </Field>
+      <Field label="Companies of ours there" wide>
+        <ChipPicker label="Add a company" options={companyOptions} value={v.company_ids} onChange={(ids) => set({ company_ids: ids })} />
+      </Field>
+      <Field label="People of ours there" wide>
+        <ChipPicker label="Add a person" options={personOptions} value={v.person_ids} onChange={(ids) => set({ person_ids: ids })} />
       </Field>
       <Field label="Topics" wide>
         <input value={v.topics} placeholder="Comma-separated" onChange={(e) => set({ topics: e.target.value })} />
       </Field>
       <Field label="Notes" wide>
-        <textarea rows={3} value={v.notes} onChange={(e) => set({ notes: e.target.value })} />
+        <textarea rows={3} value={v.notes} placeholder="Who speaks, exhibits or attends, and with what" onChange={(e) => set({ notes: e.target.value })} />
       </Field>
     </FormDialog>
   );

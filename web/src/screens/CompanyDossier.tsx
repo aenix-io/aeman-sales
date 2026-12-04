@@ -8,6 +8,7 @@ import { AsyncButton, Chip, Empty, ExternalLink, RelDate, StageChip, linkedinUrl
 import { Link, useSales } from "../context";
 import { CompanyForm, MoveForm, PersonForm, PushForm, SignalForm } from "../forms";
 import { ContentSection, ScoresSection } from "../DossierParts";
+import { CustomersSection, DeliveredThrough, EventsSection } from "../DossierV4";
 import { attentionLabel, segmentLabel } from "../kinds";
 import { PeopleRows } from "../PeopleRows";
 import { LogButton } from "../QuickLog";
@@ -155,6 +156,12 @@ export function CompanyDossier({ id }: { id: string }) {
         peopleIds={[...ids]}
         suggest={company.suggest_piece ? `Warm and loud, and nothing is written for ${company.name} yet: a piece made for them would land now.` : undefined}
       />
+
+      <EventsSection companyId={company.id} personIds={[...ids]} />
+
+      <DeliveredThrough company={company} />
+
+      <CustomersSection company={company} />
 
       <Timeline
         touches={touches}

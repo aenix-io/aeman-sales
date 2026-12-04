@@ -4,7 +4,7 @@
 // server's derivation — nothing here re-derives one.
 
 import { dayDiff } from "./format";
-import { attentionRank, COMPANY_STAGES, PERSON_STAGES } from "./kinds";
+import { attentionRank, COMPANY_STAGES, PERSON_STAGES, urgencyOf } from "./kinds";
 import type { Attention, Company, Employment, Person, Signal, Touch } from "./types";
 
 export type Dir = "asc" | "desc";
@@ -204,8 +204,11 @@ export interface SignalFilters {
   category?: string;
   company?: string;
   appearances?: string;
-  min?: string;
+  events?: string; // "1": the presences at events only
+  min?: string; // the least urgency
+  u?: string; // one urgency: 3 act now, 2 worth a touch, 1 background
   period?: string;
+  sort?: string; // "date": newest first only; else the most urgent first
 }
 
 function newestFirst<T extends { at: string; created_at?: string }>(rows: readonly T[]): T[] {
@@ -222,19 +225,55 @@ function newestFirst<T extends { at: string; created_at?: string }>(rows: readon
     .map((x) => x.row);
 }
 
+/** filterSignals: the signals the filters keep, the most urgent first and the newest within (or newest first with sort=date). */
 export function filterSignals(signals: readonly Signal[], f: SignalFilters, today: string): Signal[] {
+  const u = Number(f.u) || 0;
+  const rows = newestFirst(baseSignals(signals, f, today).filter((s) => !u || urgencyOf(s) === u));
+  return f.sort === "date" ? rows : byUrgency(rows);
+}
+
+/** baseSignals: every filter but the one urgency. */
+function baseSignals(signals: readonly Signal[], f: SignalFilters, today: string): Signal[] {
   const min = Number(f.min) || 0;
   const period = Number(f.period) || 0;
-  return newestFirst(
-    signals.filter(
-      (s) =>
-        (!f.category || s.category === f.category) &&
-        (!f.company || s.company_id === f.company) &&
-        (!on(f.appearances) || s.category === "appearance") &&
-        (s.relevance ?? 1) >= min &&
-        (!period || dayDiff(s.at, today) <= period),
-    ),
+  return signals.filter(
+    (s) =>
+      (!f.category || s.category === f.category) &&
+      (!f.company || s.company_id === f.company) &&
+      (!on(f.appearances) || s.category === "appearance") &&
+      (!on(f.events) || !!s.event_id) &&
+      urgencyOf(s) >= min &&
+      (!period || dayDiff(s.at, today) <= period),
   );
+}
+
+/** byUrgency: the most urgent first, the order within kept. */
+export function byUrgency<T extends { urgency?: number; relevance?: number }>(rows: readonly T[]): T[] {
+  return rows
+    .map((row, i) => ({ row, i, u: urgencyOf(row) }))
+    .sort((a, b) => b.u - a.u || a.i - b.i)
+    .map((x) => x.row);
+}
+
+/** urgencyCounts: how many signals each urgency segment would show under the other filters ("0": all). */
+export function urgencyCounts(signals: readonly Signal[], f: SignalFilters, today: string): Record<"0" | "1" | "2" | "3", number> {
+  const out = { "0": 0, "1": 0, "2": 0, "3": 0 };
+  for (const s of baseSignals(signals, f, today)) {
+    out["0"]++;
+    out[String(urgencyOf(s)) as "1" | "2" | "3"]++;
+  }
+  return out;
+}
+
+/** deadlineTone: how a tender's days left read — danger under 7, warning under 14. Pure. */
+export function deadlineTone(daysLeft: number): "danger" | "warn" | "calm" | "past" {
+  if (daysLeft < 0) {
+    return "past";
+  }
+  if (daysLeft < 7) {
+    return "danger";
+  }
+  return daysLeft < 14 ? "warn" : "calm";
 }
 
 // ---- timeline ----

@@ -116,9 +116,11 @@ export const salesApi = {
   createSignal: (body: SignalInput) => request<unknown>("POST", "/api/signals", body),
   updateSignal: (id: string, body: Partial<SignalInput>) => request<unknown>("PATCH", `/api/signals/${enc(id)}`, body),
   deleteSignal: (id: string) => request<unknown>("DELETE", `/api/signals/${enc(id)}`),
+  linkSignalPerson: (id: string, personId: string) => request<unknown>("POST", `/api/signals/${enc(id)}/person`, { person_id: personId }),
+  addTenderBuyer: (id: string) => request<{ company: { id: string; name: string }; created: boolean }>("POST", `/api/signals/${enc(id)}/buyer`),
 
   createEvent: (body: EventInput) => request<unknown>("POST", "/api/events", body),
-  updateEvent: (id: string, body: Partial<EventInput>) => request<unknown>("PATCH", `/api/events/${enc(id)}`, body),
+  updateEvent: (id: string, body: EventInput) => request<unknown>("PATCH", `/api/events/${enc(id)}`, body),
   deleteEvent: (id: string) => request<unknown>("DELETE", `/api/events/${enc(id)}`),
 
   updateSettings: (body: Partial<Settings>) => request<unknown>("PATCH", "/api/settings", body),

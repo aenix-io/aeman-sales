@@ -41,6 +41,7 @@ export type SignalCategory =
   | "event"
   | "post"
   | "appearance"
+  | "tender"
   | "other";
 export type PersonStage =
   | "cold"
@@ -134,6 +135,26 @@ export interface Company {
   suggest_piece: boolean;
   provenance?: Record<string, Provenance>;
   sequence?: SequenceBrief; // the company's account sequence
+  integrators?: IntegratorLink[]; // the integrators it bought through
+  customers?: Customer[]; // derived, an integrator's: the companies that name it
+}
+
+/** An integrator a company bought through: tracked (company_id) or by name. */
+export interface IntegratorLink {
+  company_id?: string;
+  name: string;
+  what?: string;
+  url?: string;
+  at?: string; // a day, a month or a year
+}
+
+/** A company an integrator delivered to, as the customer's record says. */
+export interface Customer {
+  company_id: string;
+  name: string;
+  what?: string;
+  url?: string;
+  at?: string;
 }
 
 export interface Employment {
@@ -216,7 +237,30 @@ export interface Signal {
   source?: string; // agent | manual
   by?: string;
   created_at?: string;
+  // a tender's particulars
+  deadline?: string;
+  buyer?: string; // the contracting authority
+  platform?: string;
+  notice_id?: string;
+  value?: string;
+  lots?: string;
+  // a presence of ours at an event
+  event_id?: string;
+  presence?: Presence;
+  // derived
+  urgency?: Urgency; // relevance; act now for a tender closing within 14 days or an event within 30
+  days_left?: number; // a tender's days until the deadline
+  event_days?: number; // the days until the event a presence is at
 }
+
+export type Presence = "speaking" | "exhibiting" | "sponsoring" | "attending";
+
+/** 3 act now, 2 worth a touch, 1 background. */
+export type Urgency = 1 | 2 | 3;
+
+export type EventKind = "ours" | "conference" | "exhibition" | "meetup" | "webinar";
+export type EventRole = "organising" | "speaking" | "exhibiting" | "attending" | "considering";
+export type EventRegion = "na" | "eu" | "me" | "other";
 
 export interface SalesEvent {
   id: string;
@@ -227,6 +271,14 @@ export interface SalesEvent {
   url?: string;
   topics?: string[];
   notes?: string;
+  kind?: EventKind; // empty: ours
+  role?: EventRole;
+  cfp_deadline?: string;
+  cfp_url?: string;
+  region?: EventRegion;
+  cost?: string;
+  company_ids?: string[];
+  person_ids?: string[];
   created_at?: string;
 }
 
@@ -281,9 +333,10 @@ export interface ContentInput {
 export type FeedbackStatus = "open" | "done" | "wontfix";
 export interface Feedback {
   id: string;
-  element: string; // the data-fb id
+  element: string; // "<nearest data-fb or page> > <short CSS path>"
   route: string;
   label?: string;
+  quote?: string; // the text selected
   text: string;
   author: string;
   at: string;
@@ -294,10 +347,13 @@ export interface FeedbackInput {
   element: string;
   route: string;
   label?: string;
+  quote?: string;
   text: string;
 }
 
 export type ActionKind =
+  | "act_now"
+  | "cfp"
   | "push"
   | "approve"
   | "linkedin_task"
@@ -312,7 +368,7 @@ export type ActionKind =
 export interface ActionItem {
   person_id?: string;
   company_id?: string;
-  category: Segment;
+  category: Segment | ""; // "": an event's or a buyer's row, of no category
   owner?: string;
   reasons: string[];
   touch?: TouchKind; // what the do-button logs; none: the row opens
@@ -326,6 +382,7 @@ export interface ActionItem {
   people?: boolean;
   draft_id?: string; // an approve row's draft
   sequence?: string; // a task row's company
+  event_id?: string; // a CFP row's event
 }
 export interface ActionGroup {
   kind: ActionKind;
@@ -581,6 +638,7 @@ export interface CompanyInput {
   revenue_usd?: number;
   industry?: string;
   country?: string;
+  integrators?: IntegratorLink[];
 }
 export interface PersonInput {
   name?: string;
@@ -617,15 +675,32 @@ export interface SignalInput {
   summary?: string;
   relevance?: number;
   at?: string;
+  deadline?: string;
+  buyer?: string;
+  platform?: string;
+  notice_id?: string;
+  value?: string;
+  lots?: string;
+  event_id?: string;
+  presence?: Presence;
 }
+/** An event to add or edit: on an edit, the fields given change ("" clears), the lists given replace. */
 export interface EventInput {
-  name: string;
-  date: string;
+  name?: string;
+  date?: string;
   end_date?: string;
   location?: string;
   url?: string;
   topics?: string[];
   notes?: string;
+  kind?: EventKind;
+  role?: EventRole | "";
+  cfp_deadline?: string;
+  cfp_url?: string;
+  region?: EventRegion | "";
+  cost?: string;
+  company_ids?: string[];
+  person_ids?: string[];
 }
 export interface MoveInput {
   company_id?: string; // a tracked company

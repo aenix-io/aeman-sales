@@ -5,12 +5,17 @@
 import type {
   Attention,
   CompanyStage,
+  EventKind,
+  EventRegion,
+  EventRole,
+  Presence,
   PersonStage,
   Role,
   Segment,
   Seniority,
   SignalCategory,
   TouchKind,
+  Urgency,
 } from "./types";
 
 export interface KindOption {
@@ -237,6 +242,7 @@ export const SIGNAL_CATEGORIES: readonly SignalCategory[] = [
   "event",
   "post",
   "appearance",
+  "tender",
   "other",
 ];
 
@@ -250,12 +256,82 @@ const CATEGORY_LABEL: Record<SignalCategory, string> = {
   event: "Event",
   post: "Post",
   appearance: "Appearance",
+  tender: "Tender",
   other: "Other",
 };
 
 export function categoryLabel(category: SignalCategory | string): string {
   return CATEGORY_LABEL[category as SignalCategory] ?? category;
 }
+
+// ---- urgency: how the interface speaks of a signal's relevance ----
+
+export const URGENCIES: readonly Urgency[] = [3, 2, 1];
+
+const URGENCY_LABEL: Record<Urgency, string> = { 3: "Act now", 2: "Worth a touch", 1: "Background" };
+
+export function urgencyLabel(u: Urgency): string {
+  return URGENCY_LABEL[u];
+}
+
+/** urgencyOf: the server's urgency, else the relevance (1 when unset). Pure. */
+export function urgencyOf(s: { urgency?: number; relevance?: number }): Urgency {
+  const v = s.urgency ?? s.relevance ?? 1;
+  return Math.max(1, Math.min(3, Math.round(v || 1))) as Urgency;
+}
+
+// ---- events ----
+
+export const EVENT_KINDS: readonly EventKind[] = ["ours", "conference", "exhibition", "meetup", "webinar"];
+const EVENT_KIND_LABEL: Record<EventKind, string> = {
+  ours: "Ours",
+  conference: "Conference",
+  exhibition: "Exhibition",
+  meetup: "Meetup",
+  webinar: "Webinar",
+};
+export function eventKindLabel(k: EventKind | string | undefined): string {
+  return EVENT_KIND_LABEL[(k || "ours") as EventKind] ?? String(k);
+}
+
+export const EVENT_ROLES: readonly EventRole[] = ["organising", "speaking", "exhibiting", "attending", "considering"];
+const EVENT_ROLE_LABEL: Record<EventRole, string> = {
+  organising: "Organising",
+  speaking: "Speaking",
+  exhibiting: "Exhibiting",
+  attending: "Attending",
+  considering: "Considering",
+};
+export function eventRoleLabel(r: EventRole | string): string {
+  return EVENT_ROLE_LABEL[r as EventRole] ?? r;
+}
+
+export const EVENT_REGIONS: readonly EventRegion[] = ["na", "eu", "me", "other"];
+const EVENT_REGION_LABEL: Record<EventRegion, string> = { na: "North America", eu: "Europe", me: "Middle East", other: "Elsewhere" };
+export function eventRegionLabel(r: EventRegion | string): string {
+  return EVENT_REGION_LABEL[r as EventRegion] ?? r;
+}
+
+export const PRESENCES: readonly Presence[] = ["speaking", "exhibiting", "sponsoring", "attending"];
+const PRESENCE_LABEL: Record<Presence, string> = { speaking: "Speaking", exhibiting: "Exhibiting", sponsoring: "Sponsoring", attending: "Attending" };
+/** presenceLabel: what someone of ours does at an event, capitalised ("Speaking"). */
+export function presenceLabel(p: Presence | string): string {
+  return PRESENCE_LABEL[p as Presence] ?? p;
+}
+
+/** The tender platforms the research watches: the form's suggestions. */
+export const TENDER_PLATFORMS: readonly string[] = [
+  "TED",
+  "SAM.gov",
+  "CanadaBuys",
+  "simap.ch",
+  "service.bund.de",
+  "BOAMP",
+  "Contracts Finder",
+  "Find a Tender",
+  "Etimad",
+  "Tejari",
+];
 
 export const APPEARANCE_FORMATS: readonly string[] = [
   "talk",

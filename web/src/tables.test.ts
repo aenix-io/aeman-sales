@@ -5,6 +5,7 @@ import {
   byAttention,
   mapCompanies,
   companySortValue,
+  deadlineTone,
   filterCompanies,
   filterPeople,
   filterSignals,
@@ -14,6 +15,7 @@ import {
   searchSales,
   sortRows,
   timeline,
+  urgencyCounts,
 } from "./tables";
 import type { Company, Person, Signal, Touch } from "./types";
 
@@ -180,13 +182,35 @@ const signals = [
 ];
 
 describe("filterSignals", () => {
-  it("lists newest first", () => {
-    expect(filterSignals(signals, {}, TODAY).map((s) => s.id)).toEqual(["s1", "s3", "s2", "s4"]);
+  it("lists newest first when sorted by date", () => {
+    expect(filterSignals(signals, { sort: "date" }, TODAY).map((s) => s.id)).toEqual(["s1", "s3", "s2", "s4"]);
+  });
+
+  it("lists the most urgent first by default, the newest within", () => {
+    expect(filterSignals(signals, {}, TODAY).map((s) => s.id)).toEqual(["s1", "s2", "s3", "s4"]);
+    const tender = signal({ id: "t", at: "2026-01-01", category: "tender", relevance: 1, urgency: 3 });
+    expect(filterSignals([...signals, tender], {}, TODAY).map((s) => s.id)).toEqual(["s1", "t", "s2", "s3", "s4"]);
+  });
+
+  it("keeps one urgency and counts each under the other filters", () => {
+    expect(filterSignals(signals, { u: "1" }, TODAY).map((s) => s.id)).toEqual(["s3", "s4"]);
+    expect(urgencyCounts(signals, { period: "90" }, TODAY)).toEqual({ "0": 3, "1": 1, "2": 1, "3": 1 });
+  });
+
+  it("reads a tender's days left as a tone", () => {
+    expect([deadlineTone(-1), deadlineTone(0), deadlineTone(6), deadlineTone(7), deadlineTone(13), deadlineTone(14)]).toEqual([
+      "past",
+      "danger",
+      "danger",
+      "warn",
+      "warn",
+      "calm",
+    ]);
   });
 
   it("keeps the period's days, today included, and everything for 'all'", () => {
-    expect(filterSignals(signals, { period: "7" }, TODAY).map((s) => s.id)).toEqual(["s1", "s3"]);
-    expect(filterSignals(signals, { period: "90" }, TODAY).map((s) => s.id)).toEqual(["s1", "s3", "s2"]);
+    expect(filterSignals(signals, { period: "7", sort: "date" }, TODAY).map((s) => s.id)).toEqual(["s1", "s3"]);
+    expect(filterSignals(signals, { period: "90", sort: "date" }, TODAY).map((s) => s.id)).toEqual(["s1", "s3", "s2"]);
     expect(filterSignals(signals, { period: "" }, TODAY)).toHaveLength(4);
   });
 
