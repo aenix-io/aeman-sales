@@ -6,10 +6,26 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
+  gap: 4px;
+  min-width: 18px;
+  height: 22px;
   flex: none;
-  vertical-align: -3px;
+  vertical-align: -5px;
+}
+.sales-urg-word {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sales-urg-3 {
+  padding: 0 8px 0 5px;
+  border-radius: 999px;
+  background: #fff0e6;
+}
+.sales-urg-2 {
+  padding: 0 8px 0 5px;
+  border-radius: 999px;
+  background: #fff8e1;
 }
 .sales-urg-3 {
   color: #e8590c;
@@ -25,7 +41,8 @@
   background: var(--faint);
 }
 .sales-urg-row-3 {
-  box-shadow: inset 3px 0 0 #e8590c;
+  box-shadow: inset 4px 0 0 #e8590c;
+  background: #fffaf6;
 }
 .sales-feed-item.sales-urg-row-3,
 .sales-tl-item.sales-urg-row-3 {

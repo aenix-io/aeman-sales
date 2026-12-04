@@ -16,7 +16,7 @@ import type { Person, Signal } from "./types";
 
 function Flame() {
   return (
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+    <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false">
       <path
         d="M8.2 1c.4 2.1 2.4 3.3 3.5 5.2 1.4 2.5.6 5.9-2.2 7.3-.2-1.4-1-2.4-2-3.1-.4 1.3-1.2 2.1-2.4 2.6C3.4 11.9 2.9 9.6 3.9 7.8c.4.9 1 1.5 1.8 1.7C5.2 6.5 6.4 3.3 8.2 1z"
         fill="currentColor"
@@ -27,7 +27,7 @@ function Flame() {
 
 function Ember() {
   return (
-    <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" focusable="false">
+    <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false">
       <path d="M8 3.2c1.6 1.7 3.6 3.3 3.6 5.8A3.6 3.6 0 0 1 8 12.6 3.6 3.6 0 0 1 4.4 9c0-2.5 2-4.1 3.6-5.8z" fill="currentColor" />
       <circle cx="8" cy="9.4" r="1.4" fill="var(--sales-urg-core, #fff3)" />
     </svg>
@@ -41,6 +41,7 @@ export function UrgencyMark({ signal }: { signal: Pick<Signal, "urgency" | "rele
   return (
     <span className={`sales-urg sales-urg-${u}`} role="img" aria-label={label} title={label}>
       {u === 3 ? <Flame /> : u === 2 ? <Ember /> : <span className="sales-urg-dot" />}
+      {u >= 2 && <span className="sales-urg-word" aria-hidden="true">{label}</span>}
     </span>
   );
 }
