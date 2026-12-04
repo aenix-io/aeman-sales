@@ -119,4 +119,16 @@ func TestMCPFeedbackContentAndActions(t *testing.T) {
 	if len(dos["history"].([]any)) != 26 || len(dos["content"].([]any)) != 1 {
 		t.Fatalf("dossier: %v", dos)
 	}
+
+	// Bob, cold at a company of today's batch, is due his first comment;
+	// Anna, already in the share group, is not listed twice.
+	salestest.Must[model.Person](t)(f.Svc.CreatePerson("tim", service.PersonInput{Name: salestest.Str("Bob"), CompanyID: &co.ID}))
+	acts, _ = callTool(t, cs, "sales_actions", map[string]any{})
+	start := acts["groups"].([]any)[11].(map[string]any)
+	if start["kind"] != "start" || start["title"] != "Start warming" || len(start["items"].([]any)) != 1 {
+		t.Fatalf("start: %v", start)
+	}
+	if row := start["items"].([]any)[0].(map[string]any); row["person"] != "Bob" || row["company"] != "Acme" || row["touch"] != "comment_post" {
+		t.Fatalf("start row: %v", row)
+	}
 }

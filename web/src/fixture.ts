@@ -283,6 +283,7 @@ export function salesState(over: Partial<SalesState> = {}): SalesState {
         attention: ["write"],
         offer_reasons: ["Their talk: Scheduling VMs at scale"],
       }),
+      person({ id: "g1", name: "Greta Holm", title: "Head of Platform", company_id: "c3", linkedin: "https://www.linkedin.com/in/gretaholm", role: "decision_maker", stage: "cold", category: "dream100", warmth: 0, interest: 5 }),
       person({ id: "s2p", name: "Ravi Menon", title: "KCD organiser", employer: "KCD Pune", segment: "community", category: "community", stage: "warming", warmth: 16, interest: 22 }),
       // Delta Compute: fourteen people across every stage, two rings on the map.
       ...Array.from({ length: 14 }, (_, i) => {
@@ -330,6 +331,7 @@ export function salesState(over: Partial<SalesState> = {}): SalesState {
       { kind: "share", title: "Share the piece made for them", items: [] },
       { kind: "ping", title: "Ping", items: [] },
       { kind: "engage", title: "Like or comment", items: [{ person_id: "s2p", category: "community", reasons: ["Comment on their latest post"], touch: "comment_post", url: "https://www.linkedin.com/in/ravi/recent-activity/all/", warmth: 16, interest: 22 }] },
+      { kind: "start", title: "Start warming", items: [{ person_id: "g1", company_id: "c3", category: "dream100", reasons: ["First touch: comment on a recent post"], touch: "comment_post", url: "https://www.linkedin.com/in/gretaholm/recent-activity/all/", warmth: 0, interest: 5 }] },
       { kind: "news", title: "React to news", items: [{ company_id: "c1", category: "dream100", reasons: ["Acme Cloud raises Series B"], touch: "comment_company_post", signal: { id: "s1", at: "2026-11-28", title: "Acme Cloud raises Series B" }, warmth: 45, interest: 62 }] },
       { kind: "update", title: "Update data", items: [{ company_id: "c3", category: "dream100", reasons: ["People pass due (ours, on LinkedIn)"], people: true, warmth: 0, interest: 5 }] },
     ],

@@ -277,8 +277,12 @@ func (b *actionBuilder) actNow() {
 		return dayKey(rows[i].At) > dayKey(rows[j].At)
 	})
 	for _, s := range rows {
-		b.groups[ActionActNow] = append(b.groups[ActionActNow], b.signalItem(s))
+		it := b.signalItem(s)
+		b.groups[ActionActNow] = append(b.groups[ActionActNow], it)
 		b.shownSignals[s.ID] = true
+		if it.PersonID != "" {
+			b.shownPeople[it.PersonID] = true
+		}
 	}
 }
 

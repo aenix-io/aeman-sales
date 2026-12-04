@@ -30,6 +30,7 @@ const DO_LABEL: Partial<Record<ActionKind, string>> = {
   share: "Shared with them",
   ping: "Pinged",
   engage: "Commented",
+  start: "Commented",
   news: "Commented on their post",
 };
 
@@ -99,8 +100,11 @@ function Row({ group, item, onDone, onPush }: { group: ActionGroup; item: Action
   const signal = item.signal ? state.signals.find((s) => s.id === item.signal?.id) : undefined;
   const event = item.event_id ? state.events.find((e) => e.id === item.event_id) : undefined;
   const name = person?.name ?? company?.name ?? event?.name ?? signal?.buyer ?? "—";
+  const employer = person ? (company?.name ?? person.employer ?? segmentLabel(item.category || "other")) : "";
   const where = person
-    ? (company?.name ?? person.employer ?? segmentLabel(item.category || "other"))
+    ? group.kind === "start" && person.title
+      ? `${person.title} · ${employer}`
+      : employer
     : event
       ? eventDates(event)
       : signal && !company

@@ -363,6 +363,7 @@ export type ActionKind =
   | "share"
   | "ping"
   | "engage"
+  | "start"
   | "news"
   | "update";
 export interface ActionItem {

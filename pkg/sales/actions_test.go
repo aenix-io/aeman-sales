@@ -37,7 +37,7 @@ func TestActionGroupsInOrder(t *testing.T) {
 			t.Fatalf("every group has a title and a list: %+v", g)
 		}
 	}
-	want := []string{ActionActNow, ActionCFP, ActionPush, ActionApprove, ActionTask, ActionWrite, ActionConnect, ActionInvite, ActionShare, ActionPing, ActionEngage, ActionNews, ActionUpdate}
+	want := []string{ActionActNow, ActionCFP, ActionPush, ActionApprove, ActionTask, ActionWrite, ActionConnect, ActionInvite, ActionShare, ActionPing, ActionEngage, ActionStart, ActionNews, ActionUpdate}
 	if !reflect.DeepEqual(kinds, want) {
 		t.Fatalf("groups %v", kinds)
 	}
@@ -247,5 +247,78 @@ func TestSegmentInfos(t *testing.T) {
 	if len(v.Segments) != 7 || !reflect.DeepEqual(centred, []Segment{SegmentIndustry, SegmentScience, SegmentFoundation, SegmentCommunity}) ||
 		!reflect.DeepEqual(noDeals, []Segment{SegmentFoundation, SegmentCommunity}) {
 		t.Fatalf("segments %+v", v.Segments)
+	}
+}
+
+func TestStartPick(t *testing.T) {
+	pv := func(name string, role Role, tier int, level Seniority) PersonView {
+		return PersonView{Person: Person{ID: name, Name: name, Role: role, Tier: tier}, Level: level}
+	}
+	got := StartPick([]PersonView{
+		pv("user", RoleUser, 1, SeniorityCSuite),
+		pv("influencer", RoleInfluencer, 1, SeniorityCSuite),
+		pv("dm-untiered", RoleDecisionMaker, 0, SeniorityCSuite),
+		pv("dm-vp", RoleDecisionMaker, 2, SeniorityVP),
+		pv("dm-cto", RoleDecisionMaker, 2, SeniorityCSuite),
+		pv("dm-tier1", RoleDecisionMaker, 1, SeniorityManager),
+		pv("champion", RoleChampion, 3, SeniorityEntry),
+		pv("technical", RoleTechnical, 1, SeniorityHead),
+		pv("norole", "", 1, SeniorityCSuite),
+	})
+	want := []string{"dm-tier1", "dm-cto", "dm-vp", "dm-untiered", "champion", "technical", "influencer", "norole", "user"}
+	if ids := itemIDs(func() []ActionItem {
+		out := []ActionItem{}
+		for _, p := range got {
+			out = append(out, ActionItem{PersonID: p.ID})
+		}
+		return out
+	}()); !reflect.DeepEqual(ids, want) {
+		t.Fatalf("pick %v, want %v", ids, want)
+	}
+}
+
+func TestStartWarming(t *testing.T) {
+	st := DefaultSettings()
+	st.BatchSize = 2
+	co := func(id, researched string) Company {
+		c := company(id)
+		c.ResearchedAt, c.PeopleCheckedAt = researched, researched
+		return c
+	}
+	parked := co("parked", "")
+	parked.Parked = true
+	ppl := []Person{
+		{ID: "a-cto", Name: "a-cto", CompanyID: "a", Role: RoleDecisionMaker, Seniority: SeniorityCSuite, Title: "CTO", LinkedIn: "https://www.linkedin.com/in/acto/"},
+		{ID: "a-vp", Name: "a-vp", CompanyID: "a", Role: RoleDecisionMaker, Seniority: SeniorityVP},
+		{ID: "a-champ", Name: "a-champ", CompanyID: "a", Role: RoleChampion, Seniority: SeniorityManager},
+		{ID: "a-tech", Name: "a-tech", CompanyID: "a", Role: RoleTechnical, Seniority: SeniorityHead},
+		{ID: "a-gone", Name: "a-gone", CompanyID: "a", Role: RoleDecisionMaker, Alumni: true},
+		{ID: "b-touched", Name: "b-touched", CompanyID: "b", Role: RoleDecisionMaker},
+		{ID: "b-speaker", Name: "b-speaker", CompanyID: "b", Role: RoleDecisionMaker},
+		{ID: "b-dev", Name: "b-dev", CompanyID: "b", Role: RoleTechnical},
+		{ID: "c-out", Name: "c-out", CompanyID: "c", Role: RoleDecisionMaker},
+		{ID: "p-parked", Name: "p-parked", CompanyID: "parked", Role: RoleDecisionMaker},
+	}
+	d := Dataset{Settings: st,
+		// b's pass is the oldest, a never had one: the batch is a, b; c waits.
+		Companies: []Company{co("a", ""), co("b", "2026-11-01"), co("c", "2026-11-20"), parked},
+		People:    ppl,
+		Touches:   []Touch{touch("1", "b-touched", "b", "reacted", "2026-11-30")},
+		Events:    []Event{{ID: "e", Name: "Expo", Date: "2026-12-11"}},
+		Signals:   []Signal{{ID: "s", CompanyID: "b", PersonID: "b-speaker", Category: SignalEvent, EventID: "e", Presence: PresenceSpeaking, Title: "Speaking at Expo", At: "2026-11-30"}},
+	}
+	v := Derive(d, day)
+	if !reflect.DeepEqual(v.Today.Batch, []string{"a", "b"}) {
+		t.Fatalf("batch %v", v.Today.Batch)
+	}
+	rows := group(t, v, ActionStart)
+	if got, want := itemIDs(rows), []string{"a-cto", "a-vp", "a-champ", "b-dev"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("start %v, want %v (three a company, no alumni, no one touched or already listed)", got, want)
+	}
+	if rows[0].Touch != TouchCommentPost || rows[0].URL != "https://www.linkedin.com/in/acto/recent-activity/all/" || rows[0].CompanyID != "a" {
+		t.Fatalf("row %+v", rows[0])
+	}
+	if now := group(t, v, ActionActNow); len(now) != 1 || now[0].PersonID != "b-speaker" {
+		t.Fatalf("the speaker is in act now: %+v", now)
 	}
 }
