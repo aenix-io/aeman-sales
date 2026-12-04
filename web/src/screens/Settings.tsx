@@ -7,6 +7,7 @@ import { salesApi } from "../api";
 import { AsyncButton, Field } from "../components";
 import { segmentLabel } from "../kinds";
 import { useSales } from "../context";
+import { HelpTip } from "../HelpTip";
 import type { Settings } from "../types";
 
 interface FxRow {
@@ -127,14 +128,18 @@ export function SettingsScreen() {
     }
   };
 
-  const numField = (label: string, key: keyof typeof v, min = 0) => (
-    <Field label={label}>
+  const numField = (label: string, key: keyof typeof v, min = 0, help?: string) => (
+    <Field label={label} help={help}>
       <input type="number" min={min} value={v[key]} readOnly={ro} onChange={(e) => set({ [key]: e.target.value })} />
     </Field>
   );
 
   return (
     <div className="sales-page sales-narrow">
+      <div className="sales-filters" data-fb="settings.head">
+        <h1 className="sales-h2">Settings</h1>
+        <HelpTip id="nav.settings" className="help-screen" />
+      </div>
       <form
         className="sales-form sales-settings"
         onSubmit={(e) => {
@@ -142,29 +147,41 @@ export function SettingsScreen() {
           void save();
         }}
       >
-        <h2 className="sales-h2 sales-field-wide">Rhythm</h2>
-        {numField("Gone quiet after, days", "stale_days", 1)}
-        {numField("Public touches before connecting", "connect_after_touches")}
-        {numField("Reactions before connecting", "connect_after_reactions")}
-        {numField("Batch size (0 = automatic)", "batch_size")}
-        {numField("Research cycle, days", "research_cycle_days", 1)}
-        {numField("Offer window, days", "offer_window_days", 1)}
-        {numField("Event lookahead, days", "event_lookahead_days", 1)}
-        {numField("People to warm up per company", "people_per_company", 1)}
+        <h2 className="sales-h2 sales-field-wide">
+          Rhythm
+          <HelpTip id="settings.rhythm" />
+        </h2>
+        {numField("Gone quiet after, days", "stale_days", 1, "settings.stale_days")}
+        {numField("Public touches before connecting", "connect_after_touches", 0, "settings.connect_after_touches")}
+        {numField("Reactions before connecting", "connect_after_reactions", 0, "settings.connect_after_reactions")}
+        {numField("Batch size (0 = automatic)", "batch_size", 0, "settings.batch_size")}
+        {numField("Research cycle, days", "research_cycle_days", 1, "settings.research_cycle_days")}
+        {numField("Offer window, days", "offer_window_days", 1, "settings.offer_window_days")}
+        {numField("Event lookahead, days", "event_lookahead_days", 1, "settings.event_lookahead_days")}
+        {numField("People to warm up per company", "people_per_company", 1, "settings.people_per_company")}
 
-        <h2 className="sales-h2 sales-field-wide">Weekly targets</h2>
+        <h2 className="sales-h2 sales-field-wide">
+          Weekly targets
+          <HelpTip id="settings.targets" />
+        </h2>
         {numField("Touches", "t_touches")}
         {numField("Connections", "t_connections")}
         {numField("Guest invitations", "t_guest_invites")}
         {numField("Offers", "t_offers")}
         {numField("Meetings", "t_meetings")}
 
-        <h2 className="sales-h2 sales-field-wide">Money</h2>
-        <Field label="Report currency">
+        <h2 className="sales-h2 sales-field-wide">
+          Money
+          <HelpTip id="settings.money" />
+        </h2>
+        <Field label="Report currency" help="settings.currency">
           <input value={v.currency} maxLength={3} readOnly={ro} onChange={(e) => set({ currency: e.target.value })} />
         </Field>
         <div className="sales-field sales-field-wide">
-          <span className="sales-field-label">FX: units of {v.currency || "the report currency"} per unit of</span>
+          <span className="sales-field-label">
+            FX: units of {v.currency || "the report currency"} per unit of
+            <HelpTip id="settings.fx" />
+          </span>
           <div className="sales-fx">
             {fx.map((r, i) => (
               <div key={i} className="sales-fx-row">
@@ -203,11 +220,17 @@ export function SettingsScreen() {
           </div>
         </div>
 
-        <h2 className="sales-h2 sales-field-wide">Pipedrive</h2>
-        {numField("Pipeline id (any category)", "pipeline_id")}
-        {numField("Stage id (any category)", "stage_id")}
+        <h2 className="sales-h2 sales-field-wide">
+          Pipedrive
+          <HelpTip id="settings.pipedrive" />
+        </h2>
+        {numField("Pipeline id (any category)", "pipeline_id", 0, "settings.pipeline_id")}
+        {numField("Stage id (any category)", "stage_id", 0, "settings.stage_id")}
         <div className="sales-field sales-field-wide" data-fb="settings.pipedrive.targets">
-          <span className="sales-field-label">Where a hand-over lands, by category (pipeline id, stage id)</span>
+          <span className="sales-field-label">
+            Where a hand-over lands, by category (pipeline id, stage id)
+            <HelpTip id="settings.targets_by_category" />
+          </span>
           <div className="sales-fx">
             {dealSegments.map((seg) => (
               <div key={seg} className="sales-fx-row">
@@ -234,32 +257,41 @@ export function SettingsScreen() {
             ))}
           </div>
         </div>
-        <Field label="Deal title suffix" wide>
+        <Field label="Deal title suffix" help="settings.deal_title_suffix" wide>
           <input value={v.deal_title_suffix} readOnly={ro} onChange={(e) => set({ deal_title_suffix: e.target.value })} />
         </Field>
 
-        <h2 className="sales-h2 sales-field-wide" data-fb="settings.mail">Sequence email</h2>
-        {numField("Emails a day per warmed mailbox", "m_daily_cap", 1)}
-        {numField("A new mailbox's first day", "m_ramp_start")}
-        {numField("More each day after", "m_ramp_per_day")}
-        {numField("Warm-up score needed to send (0–100)", "m_warmup_floor")}
-        <Field label="Sender name ({{sender_name}})">
+        <h2 className="sales-h2 sales-field-wide" data-fb="settings.mail">
+          Sequence email
+          <HelpTip id="settings.mail" />
+        </h2>
+        {numField("Emails a day per warmed mailbox", "m_daily_cap", 1, "settings.mail.daily_cap")}
+        {numField("A new mailbox's first day", "m_ramp_start", 0, "settings.mail.ramp_start")}
+        {numField("More each day after", "m_ramp_per_day", 0, "settings.mail.ramp_per_day")}
+        {numField("Warm-up score needed to send (0–100)", "m_warmup_floor", 0, "settings.mail.warmup_floor")}
+        <Field label="Sender name ({{sender_name}})" help="settings.mail.sender_name">
           <input value={v.m_sender_name} readOnly={ro} onChange={(e) => set({ m_sender_name: e.target.value })} />
         </Field>
 
-        <h2 className="sales-h2 sales-field-wide" data-fb="settings.enrichment">Enrichment</h2>
-        {numField("Credits a month (Apollo, Clay)", "e_monthly_credits")}
+        <h2 className="sales-h2 sales-field-wide" data-fb="settings.enrichment">
+          Enrichment
+          <HelpTip id="settings.enrichment" />
+        </h2>
+        {numField("Credits a month (Apollo, Clay)", "e_monthly_credits", 0, "settings.enrichment.credits")}
         <p className="sales-muted sales-field-wide">
           Spent this month: {state.credits.spent} of {state.credits.budget}.
         </p>
-        <Field label="Clay routine: people">
+        <Field label="Clay routine: people" help="settings.enrichment.clay">
           <input value={v.e_clay_people} readOnly={ro} onChange={(e) => set({ e_clay_people: e.target.value })} />
         </Field>
         <Field label="Clay routine: companies">
           <input value={v.e_clay_company} readOnly={ro} onChange={(e) => set({ e_clay_company: e.target.value })} />
         </Field>
 
-        <h2 className="sales-h2 sales-field-wide">Research rules</h2>
+        <h2 className="sales-h2 sales-field-wide">
+          Research rules
+          <HelpTip id="settings.research_rules" />
+        </h2>
         <Field label="What the agent looks for and how" wide>
           <textarea rows={12} className="sales-mono" value={v.research_rules} readOnly={ro} onChange={(e) => set({ research_rules: e.target.value })} />
         </Field>

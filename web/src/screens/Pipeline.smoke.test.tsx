@@ -38,7 +38,8 @@ describe("the Pipeline screen", () => {
   it("shows a dash for a rate that has nothing to rest on", () => {
     const r = pipelineReport();
     const html = draw({ ...r, totals: { ...r.totals, win_rate_90d: null, avg_days_to_win: null } });
-    expect(html).toContain('<span class="sales-tile-label">Win rate, 90 d</span><span class="sales-tile-value">—</span>');
+    const plain = html.replace(/<span role="button"[^>]*class="help-tip"[^>]*>\?<\/span>/g, "");
+    expect(plain).toContain('<span class="sales-tile-label">Win rate, 90 d</span><span class="sales-tile-value">—</span>');
   });
 
   it("names currencies counted at par in one line under the tiles", () => {

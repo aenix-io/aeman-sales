@@ -19,6 +19,7 @@ import {
 import { Link, useSales } from "../context";
 import { absoluteDate } from "../format";
 import { PersonForm } from "../forms";
+import { HelpTip } from "../HelpTip";
 import { CategoryBar, useCategory } from "../category";
 import { PERSON_STAGES, ROLES, kindLabel, roleLabel, segmentLabel, stageLabel } from "../kinds";
 import { QuickLog } from "../QuickLog";
@@ -71,23 +72,23 @@ export function PeopleScreen() {
     },
     { key: "company", label: "Company", sort: sv("company"), render: (p) => <CompanyCell p={p} /> },
     { key: "title", label: "Title", className: "sales-ellipsis", sort: sv("title"), render: (p) => <span title={p.title}>{p.title}</span> },
-    { key: "role", label: "Role", sort: sv("role"), render: (p) => roleLabel(p.role) },
-    { key: "stage", label: "Stage", sort: sv("stage"), render: (p) => <StageChip stage={p.stage} /> },
-    { key: "attention", label: "Attention", sort: sv("attention"), render: (p) => <AttentionMark attention={p.attention} /> },
-    { key: "warmth", label: "Warmth", numeric: true, sort: sv("warmth"), render: (p) => <span title="Our relationship, 0–100">{Math.round(p.warmth)}</span> },
-    { key: "interest", label: "Interest", numeric: true, sort: sv("interest"), render: (p) => <span title="Their public interest, 0–100">{Math.round(p.interest)}</span> },
+    { key: "role", help: "people.col.role", label: "Role", sort: sv("role"), render: (p) => roleLabel(p.role) },
+    { key: "stage", help: "people.col.stage", label: "Stage", sort: sv("stage"), render: (p) => <StageChip stage={p.stage} /> },
+    { key: "attention", help: "people.col.attention", label: "Attention", sort: sv("attention"), render: (p) => <AttentionMark attention={p.attention} /> },
+    { key: "warmth", help: "people.col.warmth", label: "Warmth", numeric: true, sort: sv("warmth"), render: (p) => <span title="Our relationship, 0–100">{Math.round(p.warmth)}</span> },
+    { key: "interest", help: "people.col.interest", label: "Interest", numeric: true, sort: sv("interest"), render: (p) => <span title="Their public interest, 0–100">{Math.round(p.interest)}</span> },
     {
-      key: "touches",
+      key: "touches", help: "people.col.touches",
       label: "Ours / theirs",
       numeric: true,
       sort: sv("touches"),
       render: (p) => <TouchCount ours={p.our_touches} theirs={p.their_reactions} />,
     },
-    { key: "last", label: "Last touch", sort: sv("last"), render: (p) => <LastTouchCell p={p} /> },
-    { key: "quiet", label: "Quiet", numeric: true, sort: sv("quiet"), render: (p) => <Quiet days={p.quiet_days} /> },
-    { key: "next", label: "Next step", className: "sales-next", sort: sv("next"), render: (p) => p.next_step },
+    { key: "last", help: "people.col.last", label: "Last touch", sort: sv("last"), render: (p) => <LastTouchCell p={p} /> },
+    { key: "quiet", help: "people.col.quiet", label: "Quiet", numeric: true, sort: sv("quiet"), render: (p) => <Quiet days={p.quiet_days} /> },
+    { key: "next", help: "people.col.next", label: "Next step", className: "sales-next", sort: sv("next"), render: (p) => p.next_step },
     {
-      key: "act",
+      key: "act", help: "people.col.act",
       label: "",
       className: "sales-actions",
       render: (p) => (
@@ -103,6 +104,7 @@ export function PeopleScreen() {
     <div className="sales-page">
       <CategoryBar value={cat} onChange={setCat} counts={counts} />
       <div className="sales-filters" data-fb="people.filters">
+        <HelpTip id="nav.people" className="help-screen" />
         <select aria-label="Stage" value={q.stage ?? ""} onChange={(e) => setQuery({ stage: e.target.value })}>
           <option value="">All stages</option>
           {PERSON_STAGES.map((s) => (
@@ -111,6 +113,7 @@ export function PeopleScreen() {
             </option>
           ))}
         </select>
+        <HelpTip id="people.filter.stage" />
         <select aria-label="Role" value={q.role ?? ""} onChange={(e) => setQuery({ role: e.target.value })}>
           <option value="">All roles</option>
           {ROLES.map((r) => (
@@ -119,11 +122,13 @@ export function PeopleScreen() {
             </option>
           ))}
         </select>
+        <HelpTip id="people.filter.role" />
         <AttentionFilter value={q.attn ?? ""} of="person" onChange={(v) => setQuery({ attn: v })} />
-        <Toggle label="Gone quiet" on={q.quiet === "1"} onChange={(on) => setQuery({ quiet: on ? "1" : "" })} />
-        <Toggle label="Ready to connect" on={q.ready === "1"} onChange={(on) => setQuery({ ready: on ? "1" : "" })} />
-        <Toggle label="Has reasons" on={q.reasons === "1"} onChange={(on) => setQuery({ reasons: on ? "1" : "" })} />
-        <Toggle label="Alumni" on={q.alumni === "1"} onChange={(on) => setQuery({ alumni: on ? "1" : "" })} />
+        <HelpTip id="people.filter.attention" />
+        <Toggle label="Gone quiet" help="people.filter.quiet" on={q.quiet === "1"} onChange={(on) => setQuery({ quiet: on ? "1" : "" })} />
+        <Toggle label="Ready to connect" help="people.filter.ready" on={q.ready === "1"} onChange={(on) => setQuery({ ready: on ? "1" : "" })} />
+        <Toggle label="Has reasons" help="people.filter.reasons" on={q.reasons === "1"} onChange={(on) => setQuery({ reasons: on ? "1" : "" })} />
+        <Toggle label="Alumni" help="people.filter.alumni" on={q.alumni === "1"} onChange={(on) => setQuery({ alumni: on ? "1" : "" })} />
         <input
           type="search"
           className="sales-filter-text"
@@ -132,6 +137,7 @@ export function PeopleScreen() {
           value={q.q ?? ""}
           onChange={(e) => setQuery({ q: e.target.value })}
         />
+        <HelpTip id="people.filter.search" />
         <span className="sales-filters-end">
           <Chip>
             {rows.length} of {state.people.length}
@@ -141,6 +147,7 @@ export function PeopleScreen() {
               Add person
             </button>
           )}
+          <HelpTip id="people.add" />
         </span>
       </div>
       <DataTable
@@ -173,7 +180,7 @@ export function AlumniScreen() {
       ),
     },
     {
-      key: "leftco",
+      key: "leftco", help: "alumni.col.leftco",
       label: "Left",
       sort: (p) => lastLeft(p)?.company_name,
       render: (p) => {
@@ -189,7 +196,7 @@ export function AlumniScreen() {
       },
     },
     {
-      key: "left",
+      key: "left", help: "alumni.col.left",
       label: "When",
       sort: sv("left"),
       render: (p) => {
@@ -197,10 +204,10 @@ export function AlumniScreen() {
         return until ? <span title={absoluteDate(until)}>{until.slice(0, 7)}</span> : <span className="sales-muted">—</span>;
       },
     },
-    { key: "now", label: "Now at", sort: (p) => companyName(p, companies), render: (p) => <CompanyCell p={p} /> },
-    { key: "stage", label: "Stage", sort: sv("stage"), render: (p) => <StageChip stage={p.stage} /> },
-    { key: "last", label: "Last touch", sort: sv("last"), render: (p) => <LastTouchCell p={p} /> },
-    { key: "quiet", label: "Quiet", numeric: true, sort: sv("quiet"), render: (p) => <Quiet days={p.quiet_days} /> },
+    { key: "now", help: "alumni.col.now", label: "Now at", sort: (p) => companyName(p, companies), render: (p) => <CompanyCell p={p} /> },
+    { key: "stage", help: "alumni.col.stage", label: "Stage", sort: sv("stage"), render: (p) => <StageChip stage={p.stage} /> },
+    { key: "last", help: "alumni.col.last", label: "Last touch", sort: sv("last"), render: (p) => <LastTouchCell p={p} /> },
+    { key: "quiet", help: "alumni.col.quiet", label: "Quiet", numeric: true, sort: sv("quiet"), render: (p) => <Quiet days={p.quiet_days} /> },
     {
       key: "act",
       label: "",
@@ -215,6 +222,12 @@ export function AlumniScreen() {
   ];
   return (
     <div className="sales-page">
+      <div className="sales-filters" data-fb="alumni.filters">
+        <HelpTip id="nav.alumni" className="help-screen" />
+        <span className="sales-filters-end">
+          <Chip>{rows.length} alumni</Chip>
+        </span>
+      </div>
       <DataTable
         rows={sortRows(rows, sv("name"), "asc")}
         columns={columns}

@@ -5,6 +5,7 @@
 import { useEffect } from "react";
 
 import { useSales } from "./context";
+import { HelpTip } from "./HelpTip";
 import { segmentPlural } from "./kinds";
 import type { Segment } from "./types";
 
@@ -98,6 +99,7 @@ export function CategoryBar({ value, onChange, allowAll = false, counts }: {
           {counts && counts[c] !== undefined && <span className="sales-catbar-n">{counts[c]}</span>}
         </button>
       ))}
+      <HelpTip id="common.category" />
     </div>
   );
 }

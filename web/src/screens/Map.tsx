@@ -11,6 +11,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 
 import { AttentionRing, StageChip } from "../components";
 import { CategoryBar, useCategory } from "../category";
+import { HelpTip } from "../HelpTip";
 import { sequenceStatusLabel } from "../sequence";
 import { useSales } from "../context";
 import {
@@ -86,8 +87,26 @@ function Legend({ personCentred }: { personCentred: boolean }) {
   const of = personCentred ? "person" : "company";
   return (
     <div className="sales-map-legend" aria-label="Legend" data-fb="map.legend">
+      <div className="sales-map-legend-group" data-fb="map.legend.axes">
+        <span className="sales-map-legend-title">Axes</span>
+        <span>
+          Across: our relationship
+          <HelpTip id="map.axis.x" />
+        </span>
+        <span>
+          Up: their public interest
+          <HelpTip id="map.axis.y" />
+        </span>
+        <span>
+          Quadrants
+          <HelpTip id="map.quadrants" />
+        </span>
+      </div>
       <div className="sales-map-legend-group">
-        <span className="sales-map-legend-title">Fill: stage</span>
+        <span className="sales-map-legend-title">
+          Fill: stage
+          <HelpTip id="map.legend.fill" />
+        </span>
         <ul className="sales-legend sales-legend-wrap">
           {stages.map((s) => (
             <li key={s}>
@@ -100,7 +119,10 @@ function Legend({ personCentred }: { personCentred: boolean }) {
         </ul>
       </div>
       <div className="sales-map-legend-group">
-        <span className="sales-map-legend-title">Ring: what it wants</span>
+        <span className="sales-map-legend-title">
+          Ring: what it wants
+          <HelpTip id="map.legend.ring" />
+        </span>
         <ul className="sales-legend sales-legend-wrap">
           {rings.map((a) => (
             <li key={a}>
@@ -111,7 +133,10 @@ function Legend({ personCentred }: { personCentred: boolean }) {
         </ul>
       </div>
       <div className="sales-map-legend-group">
-        <span className="sales-map-legend-title">Size</span>
+        <span className="sales-map-legend-title">
+          Size
+          <HelpTip id="map.legend.size" />
+        </span>
         <span className="sales-muted">{personCentred ? "seniority" : "head count (people appear around a company when you zoom in)"}</span>
         {!personCentred && (
           <span className="sales-map-legend-arc">
@@ -165,6 +190,7 @@ export function MapScreen() {
         counts={counts}
       />
       <div className="sales-filters" data-fb="map.filters">
+        <HelpTip id="nav.map" className="help-screen" />
         <select aria-label="Attention" value={q.attn ?? ""} onChange={(e) => setQuery({ attn: e.target.value })}>
           <option value="">Any attention state</option>
           <option value="any">Needs attention</option>
@@ -174,6 +200,7 @@ export function MapScreen() {
             </option>
           ))}
         </select>
+        <HelpTip id="map.filter.attention" />
         <select aria-label="Stage" value={q.stage ?? ""} onChange={(e) => setQuery({ stage: e.target.value })}>
           <option value="">Every stage</option>
           {stages.map((s) => (
@@ -182,6 +209,7 @@ export function MapScreen() {
             </option>
           ))}
         </select>
+        <HelpTip id="map.filter.stage" />
         <select aria-label="Owner" value={q.owner ?? ""} onChange={(e) => setQuery({ owner: e.target.value })}>
           <option value="">Every owner</option>
           {owners.map((o) => (
@@ -190,7 +218,8 @@ export function MapScreen() {
             </option>
           ))}
         </select>
-        <Toggle label="Needs attention only" on={attentionOnly} onChange={(on) => setQuery({ attn: on ? "any" : "" })} />
+        <HelpTip id="map.filter.owner" />
+        <Toggle label="Needs attention only" help="map.filter.attention_only" on={attentionOnly} onChange={(on) => setQuery({ attn: on ? "any" : "" })} />
         <span className="sales-filters-end sales-muted">
           {shown} {personCentred ? (shown === 1 ? "node" : "nodes") : shown === 1 ? "company" : "companies"} · {wanting} need attention
         </span>
@@ -198,6 +227,7 @@ export function MapScreen() {
       <div className="sales-filters sales-map-facets" data-fb="map.facets">
         <FacetBar
           label="Region"
+          help="map.region"
           value={q.region ?? ""}
           options={REGIONS.map((r) => ({ id: r, label: REGION_LABEL[r], count: regionCounts[r] }))}
           onChange={(v) => setQuery({ region: v })}
@@ -205,6 +235,7 @@ export function MapScreen() {
         {!personCentred && (
           <FacetBar
             label="Sector"
+            help="map.sector"
             value={q.sector ?? ""}
             options={SECTORS.map((x) => ({ id: x, label: SECTOR_LABEL[x], count: sectorCounts[x] }))}
             onChange={(v) => setQuery({ sector: v })}
@@ -226,11 +257,13 @@ export function MapScreen() {
 /** FacetBar: one facet as a row of buttons with counts; a second click clears it. */
 function FacetBar({
   label,
+  help,
   value,
   options,
   onChange,
 }: {
   label: string;
+  help: string;
   value: string;
   options: { id: string; label: string; count: number }[];
   onChange: (v: string) => void;
@@ -238,7 +271,10 @@ function FacetBar({
   const total = options.reduce((a, o) => a + o.count, 0);
   return (
     <div className="sales-facet" role="group" aria-label={label}>
-      <span className="sales-facet-label">{label}</span>
+      <span className="sales-facet-label">
+        {label}
+        <HelpTip id={help} />
+      </span>
       <div className="sales-seg">
         <button type="button" className={value ? "" : "sales-seg-on"} aria-pressed={!value} onClick={() => onChange("")}>
           All <span className="sales-facet-n">{total}</span>
@@ -684,6 +720,7 @@ function MapPlane({
           Fit
         </button>
         <span className="sales-muted sales-map-zoom-k">{showPeople ? (showNames ? "people and names" : "people shown") : "zoom in for people"}</span>
+        <HelpTip id="map.zoom" />
       </div>
 
       <svg

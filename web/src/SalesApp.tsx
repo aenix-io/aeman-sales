@@ -25,6 +25,7 @@ import { EventsScreen } from "./screens/Events";
 import { TodayScreen } from "./screens/Today";
 import { ActionsScreen } from "./screens/Actions";
 import { FeedbackScreen } from "./screens/Feedback";
+import { HelpScreen } from "./screens/Help";
 import { MailboxesScreen } from "./screens/Mailboxes";
 import { SequencesScreen } from "./screens/Sequences";
 import { FeedbackHighlight, FeedbackLayer } from "./feedback";
@@ -39,6 +40,7 @@ import "./actions.css";
 import "./feedback.css";
 import "./signals.css";
 import "./v3.css";
+import "./help.css";
 
 const POLL_MS = 60_000;
 
@@ -101,6 +103,8 @@ function Screen({ route }: { route: Route }) {
       return <MailboxesScreen />;
     case "today":
       return <TodayScreen />;
+    case "help":
+      return <HelpScreen />;
     default:
       return <ActionsScreen />;
   }

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { salesApi } from "../api";
 import { AsyncButton, Chip, Empty, Field } from "../components";
 import { Link, useSales } from "../context";
+import { HelpTip } from "../HelpTip";
 import { SEGMENTS, segmentLabel } from "../kinds";
 import { routeHref } from "../routes";
 import type { ImportResult, Segment } from "../types";
@@ -98,8 +99,12 @@ export function ImportScreen() {
 
   return (
     <div className="sales-page sales-narrow">
+      <div className="sales-filters" data-fb="import.head">
+        <h1 className="sales-h2">Import from Apollo</h1>
+        <HelpTip id="nav.import" className="help-screen" />
+      </div>
       <div className="sales-form sales-import-form">
-        <Field label="Segment">
+        <Field label="Segment" help="import.segment">
           <select
             value={segment}
             onChange={(e) => {
@@ -114,7 +119,7 @@ export function ImportScreen() {
             ))}
           </select>
         </Field>
-        <Field label="Tier">
+        <Field label="Tier" help="import.tier">
           <select
             value={tier}
             onChange={(e) => {
@@ -129,7 +134,7 @@ export function ImportScreen() {
             ))}
           </select>
         </Field>
-        <Field label="Apollo CSV export" wide>
+        <Field label="Apollo CSV export" help="import.file" wide>
           <input
             type="file"
             accept=".csv,text/csv"
@@ -146,7 +151,7 @@ export function ImportScreen() {
             }}
           />
         </Field>
-        <Field label={fileName ? `Contents of ${fileName}` : "Or paste the CSV"} wide>
+        <Field label={fileName ? `Contents of ${fileName}` : "Or paste the CSV"} help="import.paste" wide>
           <textarea
             rows={8}
             className="sales-mono"
@@ -165,12 +170,16 @@ export function ImportScreen() {
           <AsyncButton className="btn btn-primary" disabled={!preview} onClick={() => go(false)} pendingText="Importing…">
             Import
           </AsyncButton>
+          <HelpTip id="import.preview" />
         </div>
       </div>
 
       {preview && (
         <section className="sales-section" aria-label="Preview" data-fb="import.preview">
-          <h2 className="sales-h2">Preview</h2>
+          <h2 className="sales-h2">
+            Preview
+            <HelpTip id="import.result" />
+          </h2>
           <Counts result={preview} />
           <ResultTable result={preview} />
         </section>

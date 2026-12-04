@@ -9,6 +9,7 @@ import { Link, useSales } from "../context";
 import { CompanyForm, MoveForm, PersonForm, PushForm, SignalForm } from "../forms";
 import { ContentSection, ScoresSection } from "../DossierParts";
 import { CustomersSection, DeliveredThrough, EventsSection } from "../DossierV4";
+import { HelpTip } from "../HelpTip";
 import { attentionLabel, segmentLabel } from "../kinds";
 import { PeopleRows } from "../PeopleRows";
 import { LogButton } from "../QuickLog";
@@ -48,9 +49,11 @@ export function CompanyDossier({ id }: { id: string }) {
       <header className="sales-dossier-head" data-fb="company.head">
         <div className="sales-dossier-title">
           <h1>{company.name}</h1>
+          <HelpTip id="nav.company" className="help-screen" />
           <StageChip stage={company.stage} of="company" />
           <Chip>{segmentLabel(company.segment)}</Chip>
           {company.tier && <Chip>Tier {company.tier}</Chip>}
+          <HelpTip id="company.badges" />
         </div>
         <div className="sales-dossier-meta">
           {company.domain && <ExternalLink href={`https://${company.domain.replace(/^https?:\/\//, "")}`}>{company.domain}</ExternalLink>}
@@ -65,6 +68,7 @@ export function CompanyDossier({ id }: { id: string }) {
           <span className="sales-muted">
             People pass: <RelDate at={company.people_checked_at} empty="never" />
           </span>
+          <HelpTip id="company.passes" />
         </div>
         <div className="sales-dossier-actions" data-fb="company.actions">
           {canWrite && (
@@ -72,12 +76,15 @@ export function CompanyDossier({ id }: { id: string }) {
               <button type="button" className="btn" onClick={() => setOpen("edit")}>
                 Edit
               </button>
+              <HelpTip id="company.edit" />
               <AsyncButton className="btn" onClick={() => run(() => salesApi.updateCompany(company.id, { parked: !company.parked }))}>
                 {company.parked ? "Unpark" : "Park"}
               </AsyncButton>
+              <HelpTip id="company.park" />
               <LogButton kind="comment_company_post" companyId={company.id} className="btn">
                 Commented on a company post
               </LogButton>
+              <HelpTip id="company.page_touch" />
             </>
           )}
           <span className="sales-push">
@@ -95,6 +102,7 @@ export function CompanyDossier({ id }: { id: string }) {
                   <button type="button" className="btn btn-primary" disabled={!canPush} onClick={() => setOpen("push")}>
                     Push to Pipedrive
                   </button>
+                  <HelpTip id="company.push" />
                   {!canPush && pushBlocker && <span className="sales-blocker">{pushBlocker}</span>}
                 </>
               )
@@ -107,7 +115,10 @@ export function CompanyDossier({ id }: { id: string }) {
         <div className="sales-notes">
           {company.research_note && (
             <div>
-              <h2 className="sales-h3">Research note</h2>
+              <h2 className="sales-h3">
+                Research note
+                <HelpTip id="company.research_note" />
+              </h2>
               <p>{company.research_note}</p>
             </div>
           )}
@@ -126,10 +137,12 @@ export function CompanyDossier({ id }: { id: string }) {
         <div className="sales-section-head">
           <h2 className="sales-h2">
             People <span className="sales-count">{people.length}</span>
+            <HelpTip id="company.people" />
           </h2>
           <span className={company.attention.includes("coverage") ? "sales-quiet-stale" : "sales-muted"} data-fb="dossier.coverage">
             {company.covered} of {company.coverage_target} people engaged
             {company.attention.includes("coverage") && ` — ${attentionLabel("coverage", "company")}`}
+            <HelpTip id="company.coverage" />
           </span>
           {canWrite && (
             <button type="button" className="btn" onClick={() => setOpen("person")}>
@@ -140,6 +153,7 @@ export function CompanyDossier({ id }: { id: string }) {
         <PeopleRows
           people={people}
           showRole
+          help="company.people"
           empty={<Empty>No people tracked here yet.</Empty>}
           extra={(p) =>
             canWrite && (

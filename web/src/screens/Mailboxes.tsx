@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { salesApi } from "../api";
 import { AsyncButton, ConfirmButton, Empty, RelDate } from "../components";
 import { useSales } from "../context";
+import { HelpTip } from "../HelpTip";
 import type { MailboxView } from "../types";
 
 /** MAILBOX_MESSAGE: what the sign-in popup posts back when it is done. */
@@ -106,7 +107,10 @@ export function MailboxesScreen() {
     <div className="sales-page sales-mailboxes" data-fb="mailboxes">
       <section className="sales-section" data-fb="mailboxes.connect">
         <div className="sales-section-head">
-          <h2 className="sales-h2">Mailboxes</h2>
+          <h2 className="sales-h2">
+            Mailboxes
+            <HelpTip id="nav.mailboxes" />
+          </h2>
           <span className="sales-muted">
             Sequence emails go from these Google Workspace mailboxes, only after approval and within each mailbox's daily cap.
           </span>
@@ -123,6 +127,7 @@ export function MailboxesScreen() {
             <AsyncButton className="btn btn-primary" onClick={connect} fb="mailboxes.connect.button">
               Connect a Google mailbox
             </AsyncButton>
+            <HelpTip id="mailboxes.connect" />
           </form>
         )}
         {!caps.can_connect && <p className="sales-note">{caps.why || "Mailboxes cannot be connected on this server."}</p>}
@@ -137,10 +142,21 @@ export function MailboxesScreen() {
             <thead>
               <tr>
                 <th scope="col" data-fb="mailboxes.col.mailbox">Mailbox</th>
-                <th scope="col" data-fb="mailboxes.col.cap">Sent today</th>
-                <th scope="col" data-fb="mailboxes.col.warmup">Warm-up</th>
-                <th scope="col" data-fb="mailboxes.col.state">State</th>
-                <th scope="col" aria-label="Actions" />
+                <th scope="col" data-fb="mailboxes.col.cap">
+                  Sent today
+                  <HelpTip id="mailboxes.col.cap" />
+                </th>
+                <th scope="col" data-fb="mailboxes.col.warmup">
+                  Warm-up
+                  <HelpTip id="mailboxes.col.warmup" />
+                </th>
+                <th scope="col" data-fb="mailboxes.col.state">
+                  State
+                  <HelpTip id="mailboxes.col.state" />
+                </th>
+                <th scope="col" aria-label="Actions">
+                  <HelpTip id="mailboxes.col.actions" />
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -188,12 +204,14 @@ export function MailboxesScreen() {
       <p className="sales-muted sales-mb-rule" data-fb="mailboxes.rule">
         A company's email goes from the mailbox that wrote to it before, else from the least used one today whose warm-up score is at least {floor}. A new
         mailbox starts at {state.settings.mail.ramp_start} a day and adds {state.settings.mail.ramp_per_day} a day up to {state.settings.mail.daily_cap}.
+        <HelpTip id="mailboxes.rule" />
       </p>
       {canWrite && state.mailboxes.length > 0 && state.connectors.warmup.configured && (
         <AsyncButton className="btn sales-btn-sm" onClick={() => run(() => salesApi.refreshMailboxes())}>
           Read warm-up scores now
         </AsyncButton>
       )}
+      {canWrite && state.mailboxes.length > 0 && state.connectors.warmup.configured && <HelpTip id="mailboxes.read_scores" />}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { ColumnChart, StackedColumnChart } from "../charts";
 import { Empty, StageChip } from "../components";
 import { Link, useSales } from "../context";
 import { absoluteDate } from "../format";
+import { HelpTip } from "../HelpTip";
 import { PERSON_STAGES, SEGMENTS, segmentLabel, stageLabel } from "../kinds";
 import { personHref } from "../routes";
 import type { Progress, ProgressActivity } from "../types";
@@ -38,7 +39,10 @@ function Funnel({ now }: { now: Progress["now"] }) {
   ];
   return (
     <section className="sales-funnel" aria-label="Companies now" data-fb="progress.funnel">
-      <h2 className="sales-h3">Companies now</h2>
+      <h2 className="sales-h3">
+        Companies now
+        <HelpTip id="progress.funnel" />
+      </h2>
       <ol className="sales-funnel-rows">
         {rows.map((r) => (
           <li key={r.key} className="sales-funnel-row">
@@ -129,7 +133,10 @@ export function ProgressView({ progress }: { progress: Progress }) {
       <div className="sales-progress-top">
         <Funnel now={progress.now} />
         <section className="sales-progress-pace" aria-label="This week" data-fb="progress.pace">
-          <h2 className="sales-h3">This week against the targets</h2>
+          <h2 className="sales-h3">
+            This week against the targets
+            <HelpTip id="progress.pace" />
+          </h2>
           {progress.pace.length === 0 ? (
             <Empty>No weekly targets set.</Empty>
           ) : (
@@ -145,6 +152,7 @@ export function ProgressView({ progress }: { progress: Progress }) {
       <div className="sales-charts sales-charts-one">
         <StackedColumnChart
           title="People by stage"
+          help="progress.people_by_stage"
           subtitle="as each week ended"
           categories={categories}
           keys={stages.map((s) => ({ key: s, label: stageLabel(s), className: `sales-sfill-${s}` }))}
@@ -153,7 +161,10 @@ export function ProgressView({ progress }: { progress: Progress }) {
         />
       </div>
 
-      <h2 className="sales-h3 sales-progress-h">Done per week</h2>
+      <h2 className="sales-h3 sales-progress-h">
+        Done per week
+        <HelpTip id="progress.done_per_week" />
+      </h2>
       <div className="sales-charts sales-charts-three">
         {ACTIVITY.map((a) => (
           <ColumnChart
@@ -172,6 +183,7 @@ export function ProgressView({ progress }: { progress: Progress }) {
       <div className="sales-charts">
         <ColumnChart
           title="Moved up a stage"
+          help="progress.moved_up"
           subtitle="people per week"
           categories={categories}
           series={[{ key: "advanced", label: "Moved up", slot: 1, values: weeks.map((w) => w.advanced) }]}
@@ -182,6 +194,7 @@ export function ProgressView({ progress }: { progress: Progress }) {
         <section className="sales-chart sales-movers" aria-label="Moved up this week" data-fb="progress.movers">
           <div className="sales-chart-head">
             <span className="sales-chart-title">Moved up this week</span>
+            <HelpTip id="progress.movers" />
             <span className="sales-count">{movers.length}</span>
           </div>
           {movers.length === 0 ? (
@@ -241,6 +254,7 @@ export function ProgressScreen() {
     <div className="sales-page" data-fb="progress">
       <div className="sales-filters" data-fb="progress.filters">
         <h1 className="sales-h2">Progress</h1>
+        <HelpTip id="nav.progress" className="help-screen" />
         <select aria-label="Segment" value={segment} onChange={(e) => setQuery({ segment: e.target.value === "dream100" ? "" : e.target.value })}>
           {SEGMENTS.map((s) => (
             <option key={s} value={s}>
@@ -249,6 +263,7 @@ export function ProgressScreen() {
           ))}
           <option value="all">All segments</option>
         </select>
+        <HelpTip id="progress.segment" />
         <span className="sales-filters-end sales-muted">last {WEEKS} weeks</span>
       </div>
       {load.kind === "loading" && <p className="sales-muted">Loading…</p>}

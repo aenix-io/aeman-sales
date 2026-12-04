@@ -14,9 +14,12 @@ export function PeopleRows({
   showRole,
   extra,
   empty,
+  help,
 }: {
   people: readonly Person[];
   showRole?: boolean;
+  /** help: the help-key prefix of the column headers' marks ("company.people"); none without. */
+  help?: string;
   extra?: (p: Person) => ReactNode;
   empty?: ReactNode;
 }) {
@@ -55,7 +58,12 @@ export function PeopleRows({
       ),
     },
   ];
-  const fixed = columns.map((c) => ({ ...c, className: `sales-col-${c.key} ${c.className ?? ""}`.trim() }));
+  const helped = new Set(["role", "stage", "touches", "next", "quiet", "act"]);
+  const fixed = columns.map((c) => ({
+    ...c,
+    className: `sales-col-${c.key} ${c.className ?? ""}`.trim(),
+    help: help && helped.has(c.key) ? `${help}.col.${c.key}` : undefined,
+  }));
   return (
     <div className="sales-people-rows">
       <DataTable

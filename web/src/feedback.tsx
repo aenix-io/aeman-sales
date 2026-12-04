@@ -46,6 +46,7 @@ export function screenName(route: string): string {
     feedback: "Feedback",
     import: "Import",
     settings: "Settings",
+    help: "Help",
   };
   return names[parts[0]] ?? parts[0];
 }

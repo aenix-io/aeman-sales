@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { salesApi } from "./api";
 import { ConfirmButton, Empty, ExternalLink, RelDate, Segmented } from "./components";
 import { Link, useSales } from "./context";
+import { HelpTip } from "./HelpTip";
 import { categoryLabel, isTheirs, kindLabel, urgencyOf } from "./kinds";
 import { companyHref, personHref } from "./routes";
 import { AddBuyer, EventPresence, SignalPerson, TenderFacts, UrgencyMark } from "./SignalParts";
@@ -30,7 +31,10 @@ export function Timeline({
   return (
     <section className="sales-section" aria-label="Timeline" data-fb="timeline">
       <div className="sales-section-head">
-        <h2 className="sales-h2">Timeline</h2>
+        <h2 className="sales-h2">
+          Timeline
+          <HelpTip id="dossier.timeline" />
+        </h2>
         <span className="sales-section-tools">
         <Segmented
           label="Show"

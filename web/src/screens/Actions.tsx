@@ -11,6 +11,7 @@ import { AsyncButton, Empty, ExternalLink } from "../components";
 import { Link, useSales } from "../context";
 import { absoluteDate } from "../format";
 import { PushForm } from "../forms";
+import { HelpTip } from "../HelpTip";
 import { eventDates } from "../events";
 import { categoryLabel, kindLabel, segmentLabel } from "../kinds";
 import { eventHref } from "../routes";
@@ -214,6 +215,7 @@ function Group({
           {group.title} <span className="sales-count">{rows.length}</span>
           {empty && <span className="sales-muted sales-act-none"> · nothing to do</span>}
         </button>
+        <HelpTip id={`actions.group.${group.kind}`} />
       </h2>
       {open && !empty && (
         <ul id={id} className="sales-act-rows">
@@ -280,6 +282,7 @@ export function ActionsScreen() {
     <div className="sales-page sales-actions-page">
       <CategoryBar value={cat} onChange={setCat} allowAll counts={counts} />
       <div className="sales-filters" data-fb="actions.filters">
+        <HelpTip id="nav.actions" className="help-screen" />
         <select aria-label="Owner" value={owner} onChange={(e) => setQuery({ owner: e.target.value })}>
           <option value="">Everyone's</option>
           {owners.map((o) => (
@@ -288,8 +291,10 @@ export function ActionsScreen() {
             </option>
           ))}
         </select>
+        <HelpTip id="actions.filter.owner" />
         <span className="sales-filters-end sales-muted">
           {total} to do today · {absoluteDate(state.today.date)}
+          <HelpTip id="actions.rows" />
         </span>
       </div>
       {groups.map((g) => (
@@ -324,6 +329,7 @@ export function ActionsScreen() {
               {state.today.due_total > batch.length && ` · ${state.today.due_total} due in all`}
             </span>
           </button>
+          <HelpTip id="actions.batch" />
         </h2>
         {batchOpen &&
           (batchShown.length === 0 ? (

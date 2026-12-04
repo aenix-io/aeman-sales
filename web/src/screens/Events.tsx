@@ -11,6 +11,7 @@ import { Link, useSales } from "../context";
 import { attendees, byMonth, cfpLeft, eventDates, eventKind, filterEvents, splitEvents, type Attendee } from "../events";
 import { monthLabel } from "../format";
 import { EventForm } from "../forms";
+import { HelpLegend, HelpTip } from "../HelpTip";
 import { EVENT_KINDS, EVENT_REGIONS, EVENT_ROLES, eventKindLabel, eventRegionLabel, eventRoleLabel, presenceLabel } from "../kinds";
 import { companyHref, personHref } from "../routes";
 import { deadlineText } from "../SignalParts";
@@ -82,16 +83,31 @@ function EventRow({ e, marked, onEdit }: { e: SalesEvent; marked: boolean; onEdi
   );
 }
 
-function Filter({ label, value, options, onChange }: { label: string; value: string; options: readonly { value: string; label: string }[]; onChange: (v: string) => void }) {
+function Filter({
+  label,
+  help,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  help: string;
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onChange: (v: string) => void;
+}) {
   return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{label}: any</option>
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
+    <>
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{label}: any</option>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <HelpTip id={help} />
+    </>
   );
 }
 
@@ -112,9 +128,10 @@ export function EventsScreen() {
   return (
     <div className="sales-page" data-fb="events">
       <div className="sales-filters" data-fb="events.filters">
-        <Filter label="Kind" value={q.kind ?? ""} options={EVENT_KINDS.map((k) => ({ value: k, label: eventKindLabel(k) }))} onChange={(v) => setQuery({ kind: v })} />
-        <Filter label="Our role" value={q.role ?? ""} options={EVENT_ROLES.map((r) => ({ value: r, label: eventRoleLabel(r) }))} onChange={(v) => setQuery({ role: v })} />
-        <Filter label="Region" value={q.region ?? ""} options={EVENT_REGIONS.map((r) => ({ value: r, label: eventRegionLabel(r) }))} onChange={(v) => setQuery({ region: v })} />
+        <HelpTip id="nav.events" className="help-screen" />
+        <Filter label="Kind" help="events.kind" value={q.kind ?? ""} options={EVENT_KINDS.map((k) => ({ value: k, label: eventKindLabel(k) }))} onChange={(v) => setQuery({ kind: v })} />
+        <Filter label="Our role" help="events.role" value={q.role ?? ""} options={EVENT_ROLES.map((r) => ({ value: r, label: eventRoleLabel(r) }))} onChange={(v) => setQuery({ role: v })} />
+        <Filter label="Region" help="events.region" value={q.region ?? ""} options={EVENT_REGIONS.map((r) => ({ value: r, label: eventRegionLabel(r) }))} onChange={(v) => setQuery({ region: v })} />
         <span className="sales-filters-end">
           <Chip>{upcoming.length} upcoming</Chip>
           {canWrite && (
@@ -122,9 +139,17 @@ export function EventsScreen() {
               Add event
             </button>
           )}
+          <HelpTip id="events.add" />
         </span>
       </div>
 
+      <HelpLegend
+        fb="events.legend"
+        items={[
+          { id: "events.row.cfp", label: "Call for papers" },
+          { id: "events.row.presence", label: "Ours there" },
+        ]}
+      />
       {upcoming.length === 0 ? (
         <Empty>{state.events.length === 0 ? "No events on record yet." : "No upcoming events match these filters."}</Empty>
       ) : (
@@ -149,6 +174,7 @@ export function EventsScreen() {
               </span>
               Past <span className="sales-count">{past.length}</span>
             </button>
+            <HelpTip id="events.past" />
           </h2>
           {pastOpen && (
             <ul className="sales-event-list sales-event-past">

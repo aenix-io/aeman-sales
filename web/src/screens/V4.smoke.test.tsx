@@ -34,7 +34,7 @@ describe("Signals in v4", () => {
     const html = signals({ category: "tender" });
     expect(html).toContain("City of Lisbon");
     expect(html).toContain("sales-deadline-danger");
-    expect(html).toContain("Add as company");
+    expect(html).toContain(">Add as company</button>");
     expect(html).not.toContain("Acme Cloud raises");
   });
 
@@ -55,7 +55,7 @@ describe("Signals in v4", () => {
     expect(html).toContain(">Link</button>");
     const ro = signals({}, { ...v4State(), can_write: false });
     expect(ro).not.toContain(">Link</button>");
-    expect(ro).not.toContain("Add as company");
+    expect(ro).not.toContain(">Add as company</button>");
   });
 });
 

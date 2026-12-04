@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSales } from "../context";
+import { HelpTip } from "../HelpTip";
 import {
   addIdentity,
   emptyPolicy,
@@ -216,7 +217,10 @@ export function AccessScreen() {
   return (
     <section className="sales-page access-screen" data-fb="access">
       <div className="sales-page-head">
-        <h1>Access</h1>
+        <h1>
+          Access
+          <HelpTip id="nav.access" />
+        </h1>
         <p className="sales-muted">
           Manage who can sign in and what they can do.
         </p>
@@ -225,7 +229,10 @@ export function AccessScreen() {
         disabled={!loaded || busy || lost}
         className="access-editor sales-form"
       >
-        <h2>Users</h2>
+        <h2>
+          Users
+          <HelpTip id="access.users" />
+        </h2>
         <p className="sales-muted">
           Viewer: read. Editor: read and edit. Admin: full access.
         </p>
@@ -234,8 +241,14 @@ export function AccessScreen() {
             <thead>
               <tr>
                 <th>User ID</th>
-                <th>Identities</th>
-                <th>Role</th>
+                <th>
+                  Identities
+                  <HelpTip id="access.users.identities" />
+                </th>
+                <th>
+                  Role
+                  <HelpTip id="access.users.role" />
+                </th>
                 <th />
               </tr>
             </thead>
@@ -368,7 +381,10 @@ export function AccessScreen() {
             </tbody>
           </table>
         </div>
-        <h2>Groups</h2>
+        <h2>
+          Groups
+          <HelpTip id="access.groups" />
+        </h2>
         <p className="sales-muted">
           Match verified email domains or GitHub organizations.
         </p>
@@ -492,7 +508,10 @@ export function AccessScreen() {
             problems.some((p) => p.path.startsWith("roles/")) ? true : undefined
           }
         >
-          <summary>Advanced: custom roles</summary>
+          <summary>
+            Advanced: custom roles
+            <HelpTip id="access.custom_roles" />
+          </summary>
           <p className="sales-muted">
             Permissions add together. Assign custom roles using the role
             selectors above.
@@ -585,7 +604,10 @@ export function AccessScreen() {
         </div>
       </fieldset>
       <p role="status">{message || (!loaded ? "Loading access…" : "")}</p>
-      <h2>Who can do what</h2>
+      <h2>
+        Who can do what
+        <HelpTip id="access.review" />
+      </h2>
       <p className="sales-muted">
         Saved permissions. Group permissions depend on verified sign-in details
         and add to user permissions.

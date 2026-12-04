@@ -6,17 +6,19 @@ import { useMemo, useState } from "react";
 import { AttentionMark, Chip, DataTable, Empty, Quiet, RelDate, StageChip, useSort, type Column } from "../components";
 import { Link, useSales } from "../context";
 import { CompanyForm } from "../forms";
+import { HelpTip } from "../HelpTip";
 import { CategoryBar, useCategory } from "../category";
 import { attentionLabel, COMPANY_ATTENTION, COMPANY_STAGES, PERSON_ATTENTION, kindLabel, segmentLabel, stageLabel } from "../kinds";
 import { companyHref, routeHref } from "../routes";
 import { companySortValue, filterCompanies } from "../tables";
 import type { Company } from "../types";
 
-export function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
+export function Toggle({ label, on, onChange, help }: { label: string; on: boolean; onChange: (on: boolean) => void; help?: string }) {
   return (
     <label className="sales-toggle">
       <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
       {label}
+      {help && <HelpTip id={help} />}
     </label>
   );
 }
@@ -63,14 +65,14 @@ export function CompaniesScreen() {
       ),
     },
     {
-      key: "attention",
+      key: "attention", help: "companies.col.attention",
       label: "Attention",
       sort: (c) => companySortValue(c, "attention"),
       render: (c) => <AttentionMark attention={c.attention} of="company" />,
     },
-    { key: "stage", label: "Stage", sort: (c) => companySortValue(c, "stage"), render: (c) => <StageChip stage={c.stage} of="company" /> },
+    { key: "stage", help: "companies.col.stage", label: "Stage", sort: (c) => companySortValue(c, "stage"), render: (c) => <StageChip stage={c.stage} of="company" /> },
     {
-      key: "people",
+      key: "people", help: "companies.col.people",
       label: "People",
       numeric: true,
       sort: (c) => companySortValue(c, "people"),
@@ -81,21 +83,21 @@ export function CompaniesScreen() {
       ),
     },
     {
-      key: "warmth",
+      key: "warmth", help: "companies.col.warmth",
       label: "Warmth",
       numeric: true,
       sort: (c) => companySortValue(c, "warmth"),
       render: (c) => <span title="Our relationship, 0–100">{Math.round(c.warmth)}</span>,
     },
     {
-      key: "interest",
+      key: "interest", help: "companies.col.interest",
       label: "Interest",
       numeric: true,
       sort: (c) => companySortValue(c, "interest"),
       render: (c) => <span title="Their public interest, 0–100">{Math.round(c.interest)}</span>,
     },
     {
-      key: "coverage",
+      key: "coverage", help: "companies.col.coverage",
       label: "Coverage",
       numeric: true,
       sort: (c) => companySortValue(c, "coverage"),
@@ -106,7 +108,7 @@ export function CompaniesScreen() {
       ),
     },
     {
-      key: "last",
+      key: "last", help: "companies.col.last",
       label: "Last touch",
       sort: (c) => companySortValue(c, "last"),
       render: (c) =>
@@ -122,9 +124,9 @@ export function CompaniesScreen() {
           <span className="sales-muted">—</span>
         ),
     },
-    { key: "quiet", label: "Quiet", numeric: true, sort: (c) => companySortValue(c, "quiet"), render: (c) => <Quiet days={c.quiet_days} /> },
+    { key: "quiet", help: "companies.col.quiet", label: "Quiet", numeric: true, sort: (c) => companySortValue(c, "quiet"), render: (c) => <Quiet days={c.quiet_days} /> },
     {
-      key: "signal",
+      key: "signal", help: "companies.col.signal",
       label: "Latest signal",
       className: "sales-ellipsis",
       sort: (c) => companySortValue(c, "signal"),
@@ -137,9 +139,9 @@ export function CompaniesScreen() {
           <span className="sales-muted">—</span>
         ),
     },
-    { key: "research", label: "Research", sort: (c) => companySortValue(c, "research"), render: (c) => <RelDate at={c.researched_at} /> },
+    { key: "research", help: "companies.col.research", label: "Research", sort: (c) => companySortValue(c, "research"), render: (c) => <RelDate at={c.researched_at} /> },
     {
-      key: "people_pass",
+      key: "people_pass", help: "companies.col.people_pass",
       label: "People pass",
       sort: (c) => companySortValue(c, "people_pass"),
       render: (c) => <RelDate at={c.people_checked_at} />,
@@ -151,6 +153,7 @@ export function CompaniesScreen() {
     <div className="sales-page">
       <CategoryBar value={cat} onChange={setCat} counts={counts} />
       <div className="sales-filters" data-fb="companies.filters">
+        <HelpTip id="nav.companies" className="help-screen" />
         <select aria-label="Stage" value={q.stage ?? ""} onChange={(e) => setQuery({ stage: e.target.value })}>
           <option value="">All stages</option>
           {COMPANY_STAGES.map((s) => (
@@ -159,6 +162,7 @@ export function CompaniesScreen() {
             </option>
           ))}
         </select>
+        <HelpTip id="companies.filter.stage" />
         <select aria-label="Owner" value={q.owner ?? ""} onChange={(e) => setQuery({ owner: e.target.value })}>
           <option value="">All owners</option>
           {owners.map((o) => (
@@ -167,9 +171,11 @@ export function CompaniesScreen() {
             </option>
           ))}
         </select>
+        <HelpTip id="companies.filter.owner" />
         <AttentionFilter value={q.attn ?? ""} of="company" onChange={(v) => setQuery({ attn: v })} />
-        <Toggle label="Due today" on={q.due === "1"} onChange={(on) => setQuery({ due: on ? "1" : "" })} />
-        <Toggle label={`Quiet ${stale}+ d`} on={q.quiet === "1"} onChange={(on) => setQuery({ quiet: on ? "1" : "" })} />
+        <HelpTip id="companies.filter.attention" />
+        <Toggle label="Due today" help="companies.filter.due" on={q.due === "1"} onChange={(on) => setQuery({ due: on ? "1" : "" })} />
+        <Toggle label={`Quiet ${stale}+ d`} help="companies.filter.quiet" on={q.quiet === "1"} onChange={(on) => setQuery({ quiet: on ? "1" : "" })} />
         <input
           type="search"
           className="sales-filter-text"
@@ -178,6 +184,7 @@ export function CompaniesScreen() {
           value={q.q ?? ""}
           onChange={(e) => setQuery({ q: e.target.value })}
         />
+        <HelpTip id="companies.filter.search" />
         <span className="sales-filters-end">
           <Chip>
             {rows.length} of {state.companies.length}
@@ -187,6 +194,7 @@ export function CompaniesScreen() {
               Add company
             </button>
           )}
+          <HelpTip id="companies.add" />
         </span>
       </div>
       {state.companies.length === 0 ? (
