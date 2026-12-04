@@ -2361,11 +2361,6 @@ span.sales-fill-2 {
 }
 
 
-.sales-map-label-grid {
-  font-size: 10.5px;
-  font-weight: 400;
-}
-
 .sales-mapn-company .sales-map-label:not(.sales-map-label-grid) {
   paint-order: stroke;
   stroke: var(--bg);
