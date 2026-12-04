@@ -184,8 +184,8 @@ in words.
 
 **Today's batch**: a company (not parked) is *due* when either pass
 (`researched_at`, `people_checked_at`) is missing or older than
-`research_cycle_days` (7). The batch is every company with a pass made today,
-then the due ones, oldest pass first (never first), up to `batch_size`
+`research_cycle_days` (7). The batch is the companies with a pass made today
+(by name), then the due ones, oldest pass first (never first), up to `batch_size`
 (default: a fifth of the active companies, at least 20 and at most 30, so the
 whole list turns over in a working week).
 
