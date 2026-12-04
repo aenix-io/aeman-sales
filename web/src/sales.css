@@ -2360,54 +2360,15 @@ span.sales-fill-2 {
   margin-left: 2px;
 }
 
-.sales-map-still {
-  margin-top: 12px;
-  padding: 12px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+
+.sales-map-label-grid {
+  font-size: 10.5px;
+  font-weight: 400;
 }
 
-.sales-map-still h3 {
-  margin: 0 0 4px;
-  font-size: 13px;
-}
-
-.sales-map-still p {
-  margin: 0 0 10px;
-  font-size: 12px;
-}
-
-.sales-map-still ul {
-  list-style: none;
-  margin: 0 0 8px;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-}
-
-.sales-map-still li button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font: inherit;
-  font-size: 12px;
-  padding: 2px 8px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--bg);
-  color: var(--fg);
-  cursor: pointer;
-}
-
-.sales-map-still li button:hover,
-.sales-map-still li button:focus-visible {
-  border-color: var(--muted);
-}
-
-.sales-map-still-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--st, var(--faint));
+.sales-mapn-company .sales-map-label:not(.sales-map-label-grid) {
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }

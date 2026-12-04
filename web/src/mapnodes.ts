@@ -6,7 +6,7 @@
 
 import { REGIONS, SECTORS, companyRegion, companySector, personRegion, personSector, type Region, type Sector } from "./facets";
 import { attentionRank } from "./kinds";
-import { collide, companyRadius, personRadius, worldOf } from "./mapgeom";
+import { WORLD, collide, companyRadius, personRadius, worldOf } from "./mapgeom";
 import type { Attention, Company, CompanyStage, Person, PersonStage, SegmentInfo } from "./types";
 
 export interface MapFilters {
@@ -45,6 +45,8 @@ export interface MapNode {
   subtitle?: string;
   region: Region;
   sector: Sector;
+  /** cellW: set for a node of the cold grid, the width of its cell (world units), its label's room. */
+  cellW?: number;
 }
 
 /** MapNodes: what the map draws, and what it keeps off the plane. */
@@ -52,12 +54,8 @@ export interface MapNodes {
   personCentred: boolean;
   /** nodes: on the plane, laid out. */
   nodes: MapNode[];
-  /**
-   * still: nodes with no relationship and no public interest yet. They would
-   * all sit on the plane's corner and the collision pass would smear them
-   * across it, so the map lists them beside the plane instead.
-   */
-  still: MapNode[];
+  /** cold: how many nodes have no relationship and no public interest yet (laid out as a grid). */
+  cold: number;
   /** facet counts over the category after every filter but the facet's own. */
   regionCounts: Record<Region, number>;
   sectorCounts: Record<Sector, number>;
@@ -165,18 +163,51 @@ export function buildMapNodes(
     }
   }
   const kept = nodes.filter((n) => (!f.region || n.region === f.region) && (!f.sector || n.sector === f.sector));
-  const isStill = (n: (typeof kept)[number]) => n.warmth <= 0 && n.interest <= 0;
-  const onPlane = kept.filter((n) => !isStill(n));
-  const placed = new Map(collide(onPlane.map((n) => ({ id: n.key, x: n.ax, y: n.ay, r: n.r + 1.5 }))).map((c) => [c.id, c]));
+  const isCold = (n: (typeof kept)[number]) => n.warmth <= 0 && n.interest <= 0;
+  const moving = kept.filter((n) => !isCold(n));
+  const placed = new Map(collide(moving.map((n) => ({ id: n.key, x: n.ax, y: n.ay, r: n.r + 1.5 }))).map((c) => [c.id, c]));
   const order = (a: MapNode, b: MapNode) => a.priority - b.priority || a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  const grid = coldGrid(kept.filter(isCold));
   return {
     personCentred,
-    nodes: onPlane.map((n) => ({ ...n, x: placed.get(n.key)?.x ?? n.ax, y: placed.get(n.key)?.y ?? n.ay })).sort(order),
-    still: kept
-      .filter(isStill)
-      .map((n) => ({ ...n, x: n.ax, y: n.ay }))
-      .sort((a, b) => b.size - a.size || a.name.localeCompare(b.name, undefined, { sensitivity: "base" })),
+    nodes: [
+      ...moving.map((n) => ({ ...n, x: placed.get(n.key)?.x ?? n.ax, y: placed.get(n.key)?.y ?? n.ay })),
+      ...grid,
+    ].sort(order),
+    cold: grid.length,
     regionCounts,
     sectorCounts,
   };
+}
+
+/**
+ * coldGrid: nodes with no relationship and no interest yet all score (0, 0);
+ * left to the collision pass they would smear across the plane. They are laid
+ * out instead as an even grid in the cold, quiet quadrant (bottom left),
+ * grouped by sector, biggest first, so each one stays visible and clickable.
+ */
+export function coldGrid<T extends Omit<MapNode, "x" | "y">>(cold: readonly T[]): (T & { x: number; y: number })[] {
+  if (cold.length === 0) {
+    return [];
+  }
+  // The bottom half of the plane, in cells about five times wider than tall:
+  // room for a dot and its name.
+  // A strip on the left stays free for the nodes that have just started to
+  // move (a first signal puts them at relationship 0, low interest).
+  const left = 90;
+  const w = WORLD.w - left;
+  const h = WORLD.h / 2;
+  const cols = Math.max(1, Math.ceil(Math.sqrt((cold.length * w) / (5 * h))));
+  const cellW = w / cols;
+  const rows = Math.ceil(cold.length / cols);
+  const cellH = Math.min(cellW / 2.5, h / rows);
+  const sorted = [...cold].sort(
+    (a, b) => a.sector.localeCompare(b.sector) || b.size - a.size || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+  );
+  return sorted.map((n, i) => {
+    const r = Math.max(2, Math.min(n.r, cellH / 2 - 1.5));
+    const x = left + (i % cols) * cellW + r + 2;
+    const y = WORLD.h - cellH / 2 - Math.floor(i / cols) * cellH;
+    return { ...n, r, ax: x, ay: y, x, y, cellW };
+  });
 }

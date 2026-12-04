@@ -30,15 +30,23 @@ describe("buildMapNodes", () => {
     expect(buildMapNodes(s, "dream100", { owner: "nobody" }).nodes).toHaveLength(0);
   });
 
-  it("keeps nodes with no relationship and no interest off the plane, biggest first", () => {
+  it("lays nodes with no relationship and no interest out as a labelled grid in the bottom half, all of them", () => {
     const s = salesState();
-    s.companies.push(
-      { ...s.companies.find((c) => c.id === "c3")!, id: "z1", name: "Zero Small", warmth: 0, interest: 0, size: 10 },
-      { ...s.companies.find((c) => c.id === "c3")!, id: "z2", name: "Zero Big", warmth: 0, interest: 0, size: 90 },
-    );
+    const base = s.companies.find((c) => c.id === "c3")!;
+    for (let i = 0; i < 40; i++) {
+      s.companies.push({ ...base, id: `z${i}`, name: `Zero ${i}`, warmth: 0, interest: 0, size: i });
+    }
     const m = buildMapNodes(s, "dream100", {});
-    expect(m.nodes.map((n) => n.id)).not.toContain("z1");
-    expect(m.still.map((n) => n.id)).toEqual(["z2", "z1"]);
+    const zeros = m.nodes.filter((n) => n.id.startsWith("z"));
+    expect(zeros).toHaveLength(40);
+    expect(m.cold).toBe(40);
+    for (const n of zeros) {
+      expect(n.x).toBeLessThanOrEqual(WORLD.w);
+      expect(n.y).toBeGreaterThanOrEqual(WORLD.h / 2);
+      expect(n.cellW).toBeGreaterThan(n.r * 4);
+    }
+    const spots = new Set(zeros.map((n) => `${Math.round(n.x)},${Math.round(n.y)}`));
+    expect(spots.size).toBe(40);
   });
 
   it("filters by region and sector and counts each facet without its own filter", () => {

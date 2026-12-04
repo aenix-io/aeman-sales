@@ -132,7 +132,7 @@ export function MapScreen() {
   const [cat, setCat] = useCategory(false);
   const q = route.query;
   const attentionOnly = q.attn === "any";
-  const { personCentred, nodes, still, regionCounts, sectorCounts } = useMemo(
+  const { personCentred, nodes, regionCounts, sectorCounts } = useMemo(
     () => buildMapNodes(state, cat, { attn: q.attn, stage: q.stage, owner: q.owner, region: q.region, sector: q.sector }),
     [state, cat, q.attn, q.stage, q.owner, q.region, q.sector],
   );
@@ -149,8 +149,8 @@ export function MapScreen() {
     }
     return out;
   }, [state]);
-  const wanting = [...nodes, ...still].filter((n) => n.attention.length > 0).length;
-  const shown = nodes.length + still.length;
+  const wanting = nodes.filter((n) => n.attention.length > 0).length;
+  const shown = nodes.length;
   const codes = personCentred ? PERSON_ATTENTION : COMPANY_ATTENTION;
   const stages = personCentred ? PERSON_STAGES : COMPANY_STAGES.filter((s) => s !== "parked");
 
@@ -218,10 +218,18 @@ export function MapScreen() {
         onOpen={(n) => openPanel(n.kind, n.id)}
         onOpenPerson={(id) => openPanel("person", id)}
       />
-      <StillList nodes={still} personCentred={personCentred} onOpen={(n) => openPanel(n.kind, n.id)} />
       <Legend personCentred={personCentred} />
     </div>
   );
+}
+
+/** gridLabel: a cold-grid node's name cut to the room it has (pixels), or "" when not even a few letters fit. */
+export function gridLabel(name: string, room: number): string {
+  const fit = Math.floor(room / 6);
+  if (fit < 4) {
+    return "";
+  }
+  return name.length <= fit ? name : `${name.slice(0, fit - 1)}…`;
 }
 
 /** FacetBar: one facet as a row of buttons with counts; a second click clears it. */
@@ -262,45 +270,6 @@ function FacetBar({
   );
 }
 
-const STILL_FIRST = 60;
-
-/**
- * StillList: the nodes with no relationship and no public interest yet,
- * biggest first. On the plane they would all share one corner.
- */
-function StillList({ nodes, personCentred, onOpen }: { nodes: MapNode[]; personCentred: boolean; onOpen: (n: MapNode) => void }) {
-  const [all, setAll] = useState(false);
-  if (nodes.length === 0) {
-    return null;
-  }
-  const list = all ? nodes : nodes.slice(0, STILL_FIRST);
-  return (
-    <section className="sales-map-still" data-fb="map.still" aria-label="Not on the map yet">
-      <h3>
-        Not on the map yet: {nodes.length} {personCentred ? "" : nodes.length === 1 ? "company" : "companies"}
-      </h3>
-      <p className="sales-muted">
-        No relationship and no public signals so far, so they would all sit in the bottom-left corner. A {personCentred ? "node" : "company"} moves onto
-        the map with its first touch or its first signal from research.
-      </p>
-      <ul>
-        {list.map((n) => (
-          <li key={n.key}>
-            <button type="button" onClick={() => onOpen(n)} title={n.subtitle}>
-              <span className={`sales-map-still-dot ${n.kind === "person" ? "sales-mapst-" : "sales-mapco-"}${n.stage}`} aria-hidden="true" />
-              {n.name}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {nodes.length > STILL_FIRST && (
-        <button type="button" className="sales-linklike" onClick={() => setAll(!all)}>
-          {all ? "Show fewer" : `Show all ${nodes.length}`}
-        </button>
-      )}
-    </section>
-  );
-}
 
 function MapPlane({
   nodes,
@@ -428,7 +397,7 @@ function MapPlane({
 
   // Labels never overlap: culled by attention, then size.
   const labels = useMemo(() => {
-    const boxes: LabelBox[] = screen.map((s) => ({
+    const boxes: LabelBox[] = screen.filter((s) => !s.n.cellW).map((s) => ({
       id: s.n.key,
       x: s.x + s.n.r + 4,
       y: s.y - 7,
@@ -443,7 +412,7 @@ function MapPlane({
     }
     // Every mark is an obstacle a label must not cover.
     const marks: LabelBox[] = [
-      ...screen.map((s) => ({ id: `m:${s.n.key}`, x: s.x - s.n.r, y: s.y - s.n.r, w: s.n.r * 2, h: s.n.r * 2, priority: -1 })),
+      ...screen.filter((s) => !s.n.cellW).map((s) => ({ id: `m:${s.n.key}`, x: s.x - s.n.r, y: s.y - s.n.r, w: s.n.r * 2, h: s.n.r * 2, priority: -1 })),
     ];
     const kept = cullLabels([...marks, ...boxes]);
     return new Set([...kept].filter((k) => !k.startsWith("m:")));
@@ -654,18 +623,23 @@ function MapPlane({
                 onBlur={() => setHover((h) => (h === n.key ? null : h))}
               >
                 <circle className="sales-map-hit" cx={s.x} cy={s.y} r={Math.max(12, n.r + 6)} />
-                {n.target !== undefined && n.target > 0 && (
+                {!n.cellW && n.target !== undefined && n.target > 0 && (
                   <>
                     <circle className="sales-map-arc-track" cx={s.x} cy={s.y} r={n.r + 3} />
                     <path className="sales-map-arc" d={arcPath(s.x, s.y, n.r + 3, (n.covered ?? 0) / n.target)} />
                   </>
                 )}
-                {code && <circle className={`sales-map-ring sales-attn-${of}-${code}`} cx={s.x} cy={s.y} r={n.r + (n.target ? 7 : 4)} />}
+                {code && !(n.cellW && code === "research") && <circle className={`sales-map-ring sales-attn-${of}-${code}`} cx={s.x} cy={s.y} r={n.r + (n.target ? 7 : 4)} />}
                 <circle className="sales-map-disc" cx={s.x} cy={s.y} r={n.r} />
                 <circle className="sales-map-focusring" cx={s.x} cy={s.y} r={n.r + (n.target ? 11 : 8)} />
                 {labels.has(n.key) && (
                   <text className={`sales-map-label${code ? " sales-map-label-wants" : ""}`} x={s.x + n.r + 5} y={s.y} dy="0.32em">
                     {n.name}
+                  </text>
+                )}
+                {n.cellW && gridLabel(n.name, n.cellW * t.k - n.r * t.k - 12) && (
+                  <text className="sales-map-label sales-map-label-grid" x={s.x + n.r + 4} y={s.y} dy="0.32em">
+                    {gridLabel(n.name, n.cellW * t.k - n.r * t.k - 12)}
                   </text>
                 )}
               </g>
