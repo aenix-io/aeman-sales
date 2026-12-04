@@ -46,8 +46,13 @@ func TestPresencesAtEvents(t *testing.T) {
 		t.Fatalf("one signal per presence: %d", len(v.Signals))
 	}
 	for _, s := range v.Signals {
-		if s.Category != model.SignalEvent || s.EventID != ev.ID || s.Urgency != model.UrgencyNow || s.EventDays == nil || *s.EventDays != 19 {
-			t.Fatalf("an event in 19 days is act now: %+v", s)
+		// In 19 days Anna's talk is act now, every other presence worth a touch.
+		want := model.UrgencyTouch
+		if s.PersonID == anna.ID {
+			want = model.UrgencyNow
+		}
+		if s.Category != model.SignalEvent || s.EventID != ev.ID || s.Urgency != want || s.EventDays == nil || *s.EventDays != 19 {
+			t.Fatalf("an event in 19 days: %+v", s)
 		}
 		if s.PersonID == anna.ID && (s.Title != "Speaking at KubeCon EU" || s.Summary != "Keynote" || s.URL != "https://kubecon") {
 			t.Fatalf("Anna's signal: %+v", s)
@@ -64,8 +69,8 @@ func TestPresencesAtEvents(t *testing.T) {
 		t.Fatalf("add with an event: %+v", res2)
 	}
 	for _, s := range f.Svc.View().Signals {
-		if s.EventID == far.ID && s.Urgency != model.UrgencyTouch {
-			t.Fatalf("an event in 76 days is worth a touch: %+v", s)
+		if s.EventID == far.ID && s.Urgency != model.UrgencyBackground {
+			t.Fatalf("a booth at an event in 76 days is background: %+v", s)
 		}
 	}
 	if _, err := f.Svc.MatchEventAttendees("tim", "agent", "nope", nil, nil); err == nil {

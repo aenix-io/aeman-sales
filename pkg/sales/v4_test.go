@@ -31,31 +31,52 @@ func TestUrgency(t *testing.T) {
 
 func TestUrgencyOfAPresenceAtAnEvent(t *testing.T) {
 	now := mustDayOf(day)
-	s := Signal{Category: SignalEvent, EventID: "e", Relevance: 1}
+	talk := Signal{Category: SignalEvent, EventID: "e", Presence: PresenceSpeaking, PersonID: "p", Relevance: 3}
+	named := Signal{Category: SignalEvent, EventID: "e", Presence: PresenceSpeaking, PersonName: "Anna Novak", Relevance: 3}
+	booth := Signal{Category: SignalEvent, EventID: "e", Presence: PresenceExhibiting, Relevance: 3}
+	slot := Signal{Category: SignalEvent, EventID: "e", Presence: PresenceSpeaking, Relevance: 3}
+	visit := Signal{Category: SignalEvent, EventID: "e", Presence: PresenceAttending, PersonID: "p", Relevance: 3}
+	sponsor := Signal{Category: SignalEvent, EventID: "e", Presence: PresenceSponsoring, Relevance: 1}
 	cases := []struct {
 		name string
+		s    Signal
 		e    *Event
 		want int
 	}{
-		{"in 30 days: act now", &Event{Date: "2026-12-31"}, UrgencyNow},
-		{"under way: act now", &Event{Date: "2026-11-30", EndDate: "2026-12-02"}, UrgencyNow},
-		{"in 31 days: worth a touch", &Event{Date: "2027-01-01"}, UrgencyTouch},
-		{"in 90 days: worth a touch", &Event{Date: "2027-03-01"}, UrgencyTouch},
-		{"in 91 days: the stored relevance", &Event{Date: "2027-03-02"}, UrgencyBackground},
-		{"over: the stored relevance", &Event{Date: "2026-11-01"}, UrgencyBackground},
-		{"unknown event: the stored relevance", nil, UrgencyBackground},
+		{"a talk in 30 days: act now", talk, &Event{Date: "2026-12-31"}, UrgencyNow},
+		{"a talk by a named person in 30 days: act now", named, &Event{Date: "2026-12-31"}, UrgencyNow},
+		{"a talk under way: act now", talk, &Event{Date: "2026-11-30", EndDate: "2026-12-02"}, UrgencyNow},
+		{"a talk in 31 days: worth a touch", talk, &Event{Date: "2027-01-01"}, UrgencyTouch},
+		{"a talk in 90 days: worth a touch", talk, &Event{Date: "2027-03-01"}, UrgencyTouch},
+		{"a talk in 91 days: background", talk, &Event{Date: "2027-03-02"}, UrgencyBackground},
+		{"a talk over: background", talk, &Event{Date: "2026-11-01"}, UrgencyBackground},
+		{"a booth in 30 days: worth a touch", booth, &Event{Date: "2026-12-31"}, UrgencyTouch},
+		{"a booth under way: worth a touch", booth, &Event{Date: "2026-11-30", EndDate: "2026-12-02"}, UrgencyTouch},
+		{"a booth in 31 days: background", booth, &Event{Date: "2027-01-01"}, UrgencyBackground},
+		{"a company's speaking slot in 10 days: worth a touch", slot, &Event{Date: "2026-12-11"}, UrgencyTouch},
+		{"a person attending in 10 days: worth a touch", visit, &Event{Date: "2026-12-11"}, UrgencyTouch},
+		{"a sponsorship in 10 days: worth a touch", sponsor, &Event{Date: "2026-12-11"}, UrgencyTouch},
+		{"a sponsorship in 60 days: background", sponsor, &Event{Date: "2027-01-30"}, UrgencyBackground},
+		{"unknown event: the stored relevance", booth, nil, UrgencyNow},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := Urgency(s, tc.e, now); got != tc.want {
+			if got := Urgency(tc.s, tc.e, now); got != tc.want {
 				t.Fatalf("urgency %d, want %d", got, tc.want)
 			}
 		})
 	}
-	v := Derive(Dataset{Settings: DefaultSettings(), Companies: []Company{company("c")}, Events: []Event{{ID: "e", Name: "Expo", Date: "2026-12-11"}},
-		Signals: []Signal{{ID: "s", CompanyID: "c", Category: SignalEvent, EventID: "e", Presence: PresenceExhibiting, Title: "Exhibiting at Expo", At: "2026-10-01"}}}, day)
-	if v.Signals[0].EventDays == nil || *v.Signals[0].EventDays != 10 || len(group(t, v, ActionActNow)) != 1 {
-		t.Fatalf("an old record of a near event is act now: %+v", v.Signals[0])
+	d := Dataset{Settings: DefaultSettings(), Companies: []Company{company("c")}, People: []Person{person("p", "c")}, Events: []Event{{ID: "e", Name: "Expo", Date: "2026-12-11"}},
+		Signals: []Signal{
+			{ID: "s", CompanyID: "c", Category: SignalEvent, EventID: "e", Presence: PresenceExhibiting, Title: "Exhibiting at Expo", At: "2026-10-01"},
+			{ID: "t", CompanyID: "c", PersonID: "p", Category: SignalEvent, EventID: "e", Presence: PresenceSpeaking, Title: "Speaking at Expo", At: "2026-10-01"},
+		}}
+	v := Derive(d, day)
+	if v.Signals[0].EventDays == nil || *v.Signals[0].EventDays != 10 || v.Signals[0].Urgency != UrgencyTouch {
+		t.Fatalf("a booth at a near event is worth a touch: %+v", v.Signals[0])
+	}
+	if now := group(t, v, ActionActNow); len(now) != 1 || now[0].Signal.ID != "t" || now[0].PersonID != "p" {
+		t.Fatalf("an old record of a talk at a near event is act now, the booth is not: %+v", now)
 	}
 }
 

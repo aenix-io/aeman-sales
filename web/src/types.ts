@@ -248,7 +248,7 @@ export interface Signal {
   event_id?: string;
   presence?: Presence;
   // derived
-  urgency?: Urgency; // relevance; act now for a tender closing within 14 days or an event within 30
+  urgency?: Urgency; // relevance; act now for a tender closing within 14 days or a talk of a person of ours within 30 days
   days_left?: number; // a tender's days until the deadline
   event_days?: number; // the days until the event a presence is at
 }
