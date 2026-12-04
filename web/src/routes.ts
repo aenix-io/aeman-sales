@@ -19,7 +19,8 @@ export type View =
   | "sequences"
   | "mailboxes"
   | "settings"
- | "access";
+  | "access"
+  | "help";
 
 export type Tab = Exclude<View, "company" | "person" | "today">;
 
@@ -42,6 +43,7 @@ export const TABS: readonly { tab: Tab; label: string }[] = [
   { tab: "sequences", label: "Sequences" },
   { tab: "mailboxes", label: "Mailboxes" },
   { tab: "feedback", label: "Feedback" },
+  { tab: "help", label: "Help" },
   { tab: "import", label: "Import" },
   { tab: "settings", label: "Settings" },
   { tab: "access", label: "Access" },
@@ -51,7 +53,7 @@ export const TABS: readonly { tab: Tab; label: string }[] = [
 export const ADMIN_TABS: ReadonlySet<Tab> = new Set<Tab>(["mailboxes", "import", "settings", "access"]);
 
 /** today: the old landing, now a section of Actions; its address still works. */
-const LISTS = new Set<string>(["today", "map", "progress", "companies", "people", "signals", "events", "alumni", "pipeline", "feedback", "import", "settings", "sequences", "mailboxes", "access"]);
+const LISTS = new Set<string>(["today", "map", "progress", "companies", "people", "signals", "events", "alumni", "pipeline", "feedback", "import", "settings", "sequences", "mailboxes", "access", "help"]);
 
 /** SALES_BASE: all screens live at the standalone origin root. */
 export const SALES_BASE = "";

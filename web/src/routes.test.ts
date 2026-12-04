@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dealUrl, isSalesPath, panelValue, parsePanel, parseRoute, routeHref, TABS, tabOf, withQuery } from "./routes";
+import { ADMIN_TABS, dealUrl, isSalesPath, panelValue, parsePanel, parseRoute, routeHref, TABS, tabOf, withQuery } from "./routes";
 
 // The module's address is its state: every screen and every filter lives in
 // /... and its query string, so a view can be linked and the back
@@ -87,6 +87,18 @@ describe("withQuery", () => {
 describe("TABS", () => {
   it("lands on Actions, then Map and Progress", () => {
     expect(TABS.slice(0, 4).map((t) => t.tab)).toEqual(["actions", "map", "progress", "companies"]);
+  });
+
+  it("ends the daily tabs with Help, before the Admin menu", () => {
+    const daily = TABS.filter((t) => !ADMIN_TABS.has(t.tab)).map((t) => t.tab);
+    expect(daily[daily.length - 1]).toBe("help");
+  });
+});
+
+describe("the Help page's address", () => {
+  it("parses /help and writes it back", () => {
+    expect(parseRoute("/help", "")).toEqual({ view: "help", query: {} });
+    expect(routeHref({ view: "help", query: {} })).toBe("/help");
   });
 });
 
