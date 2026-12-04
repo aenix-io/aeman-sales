@@ -83,3 +83,12 @@ describe("the Map screen", () => {
     expect(html).toContain("warm up more people here");
   });
 });
+
+describe("gridLabel", () => {
+  it("cuts a name to its room and drops it when not even a few letters fit", async () => {
+    const { gridLabel } = await import("./Map");
+    expect(gridLabel("Siemens", 200)).toBe("Siemens");
+    expect(gridLabel("Bundesrechenzentrum", 60)).toBe("Bundesrec…");
+    expect(gridLabel("Siemens", 10)).toBe("");
+  });
+});
